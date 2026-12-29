@@ -1,0 +1,5 @@
+-- SYNTHETIC local seed, run by `supabase db reset`. It never runs on a hosted project
+-- (`supabase db push` does not execute seed.sql).
+--
+-- Empty for now: there are no tables yet (docs/DATA_MODEL.md). When rows are added here they must be generated,
+-- never copied from real grant paperwork — no real programme contacts, applicant names, NIPs or budget figures.

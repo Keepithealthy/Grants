@@ -1,0 +1,63 @@
+# Grants local stack (Supabase CLI). Trimmed: every key the CLI does not find here keeps its default.
+# Full reference: https://supabase.com/docs/guides/local-development/cli/config
+#
+# Ports are 5433x, NOT the Supabase default 5432x, so this stack runs next to RPWZL-CRM's on the same machine.
+# Only the `api` schema is exposed through the Data API; tables live in an unexposed schema (docs/DATA_MODEL.md).
+project_id = "grants"
+
+[api]
+enabled = true
+port = 54331
+schemas = ["api"]
+extra_search_path = ["extensions"]
+max_rows = 1000
+
+[db]
+port = 54332
+shadow_port = 54330
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[studio]
+enabled = true
+port = 54333
+api_url = "http://127.0.0.1"
+
+[local_smtp]
+enabled = true
+port = 54334
+
+[analytics]
+enabled = false
+
+[realtime]
+enabled = false
+
+[storage]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[auth]
+enabled = true
+# No app yet. When app/ exists, point these at its dev and preview ports (5174 / 4174 keeps them clear of
+# RPWZL-CRM's 5173 / 4173).
+site_url = "http://127.0.0.1:5174"
+additional_redirect_urls = ["http://127.0.0.1:5174", "http://127.0.0.1:4174"]
+jwt_expiry = 3600
+enable_signup = false
+enable_anonymous_sign_ins = false
+minimum_password_length = 12
+
+[auth.email]
+# Enables the e-mail provider (sign-in); new sign-ups stay blocked by [auth] enable_signup = false.
+enable_signup = true
+enable_confirmations = false
+double_confirm_changes = true
