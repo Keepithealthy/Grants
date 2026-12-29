@@ -39,4 +39,7 @@ scripts/check.sh                # SQL lint, db reset, pgTAP (+ app checks once a
 Ports are deliberately 5433x, not the Supabase default 5432x, so this stack can run next to
 [RPWZL-CRM](https://github.com/Keepithealthy/RPWZL-CRM) on the same machine.
 
+There is no CI: this project does not use GitHub Actions, so `scripts/check.sh` on a developer machine is
+the only gate.
+
 Real grant paperwork, budgets and institution correspondence never go into this repository (see `CLAUDE.md`).

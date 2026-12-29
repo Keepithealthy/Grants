@@ -50,5 +50,7 @@ side. Never use port 5432 (another project's database runs there).
   imported columns. Decide the split in `docs/CONTRACT.md` before the first migration.
 - Minimal, task-scoped diffs: no drive-by refactors, reformatting or dependency bumps. Dependencies are pinned
   exactly — ask before adding one.
-- Commit, push or open a PR only when the owner asks. Work on the branch the session assigns, never on `main`.
+- **No GitHub Actions in this project**: no `.github/workflows/`, no CI on push, no workflow file of any
+  kind. Every check runs locally through `scripts/check.sh` against the local stack.
+- Commit, push or open a PR only when the owner asks. Work on the branch the session assigns.
 - Report only results of commands actually run in the session; say "not run" otherwise.
