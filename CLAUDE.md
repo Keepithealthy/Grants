@@ -11,8 +11,9 @@ English.
 `docs/SPEC.md` (what we are building — currently a list of open questions, not an agreed spec),
 `docs/DATA_MODEL.md` (tables, security, size budget), `docs/CONTRACT.md` (RPCs, directory ownership).
 
-The repository is a **skeleton**: layout and local stack only. Do not invent product behaviour, tables or screens
-from the repo name — the spec is written with the owner first, then built.
+The database schema is migrated from the owner's "Programy finansowania 2027" dashboard and is described in
+`docs/DATA_MODEL.md`. `app/` does not exist yet and `docs/SPEC.md` is still a list of open questions: do not
+invent screens or product behaviour — agree them with the owner first.
 
 ## Layout
 
@@ -21,6 +22,8 @@ from the repo name — the spec is written with the owner first, then built.
 - `docs/` — specification and the owner manual.
 - `scripts/check.sh` — every automated check against the local stack; `scripts/lint_sql_where.py` guards
   `UPDATE`/`DELETE` without `WHERE` (pg_safeupdate).
+- `scripts/import/` — loads the dashboard's JSON exports (`run.sh <dir> [database url]`). It writes only
+  import-owned columns, so it can be re-run without overwriting anyone's work.
 - `app/` — does not exist yet. When the spec is agreed, mirror RPWZL-CRM: Vite + React + TypeScript SPA,
   supabase-js, vitest, Playwright, `src/lib/contract.ts` as the typed contract.
 
