@@ -108,7 +108,7 @@ function Answers({ project, row, today, isOwner, decide, pending }: AnswersProps
       return says(`Bierzemy. Prowadzi${row.owner ? ` ${row.owner}` : ': nie wskazano'}, ${inline(resultText(row.status))}`,
         isOwner && button('Zmień decyzję', to('decyzja')));
     case 'pytanie':
-      return says(row.question ? `Claude sprawdza: ${row.question}` : 'Claude sprawdza', button('Oceń bez czekania', to('decyzja')));
+      return says(row.question ? `Pytanie do Claude’a: ${row.question}` : 'Pytanie do Claude’a', button('Oceń bez czekania', to('decyzja')));
     case 'odrzucone_claude': {
       const why = blockers(row)[0] ?? row.why;
       return says(`Claude odrzucił wstępnie${why ? `: ${inline(why)}` : ''}`, <>

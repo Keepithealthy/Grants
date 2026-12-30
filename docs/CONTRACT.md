@@ -185,4 +185,6 @@ the errors below. The first two arrive together, joined with `; `, so consent co
 `private.backup() → jsonb` returns what people did: members and their access, decisions, opinions, notes, programmes
 typed in, and the moments that wake an observed programme. Facts the import brings back are left out, and so are accounts.
 `private.restore(jsonb)` puts such a copy into a database with the migrations and nothing else (`not_empty` otherwise).
-Then load the newest export: the list looks exactly as it did. Only the database owner may run either.
+Then load the exports in order, starting with the one that was current when the copy was made: the first brings the list
+back exactly as it was, and the later ones wake what they woke before. If one of them takes over a programme typed in
+after the copy, leave out its `zastepuje`. Only the database owner may run either function.

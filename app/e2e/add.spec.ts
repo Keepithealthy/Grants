@@ -12,7 +12,7 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 test('a name, a link and a date are enough; it opens in the queue', async ({ page }) => {
   await signIn(page, 'member', '#/kih/programy');
   await open(page);
-  await expect(form(page)).toContainText('Resztę danych Claude uzupełni do następnego dnia roboczego.');
+  await expect(form(page)).toContainText('Resztę danych uzupełni Claude.');
   await form(page).getByLabel('Nazwa').fill('Grant z rozmowy na targach');
   await form(page).getByLabel('Link do naboru').fill('https://example.test/targi');
   await form(page).getByLabel('Termin, jeśli znany').fill(inDays(40));

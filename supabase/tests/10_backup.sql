@@ -1,6 +1,6 @@
 -- A backup holds what people did; the programmes themselves come back with the next import.
 begin;
-select plan(12);
+select plan(13);
 
 insert into grants.member (id, email, name, role, auth_id) values
   ('11111111-1111-1111-1111-111111111111', 'jan@example.test', 'Jan Testowy', 'owner', '99999999-9999-9999-9999-999999999991'),
@@ -16,7 +16,7 @@ create temporary table export as
 select 'OPP-92' || lpad(n::text, 2, '0') || '-K' as key, jsonb_build_object(
   'key', 'OPP-92' || lpad(n::text, 2, '0') || '-K', 'typ', 'program', 'program', 'Nabór ' || n, 'nabor', 'aktywny',
   'termin0', private.today() + 30, 'naklad_dni', 5, 'wartosc', 'do 100', 'kto', 'firmy', 'dlaczego', 'pasuje',
-  'status0', case when n = 4 then 'obserwuje' else 'decyzja' end) as "row"
+  'status0', case when n in (4, 6) then 'obserwuje' else 'decyzja' end) as "row"
 from generate_series(1, 12) n;
 insert into export values ('APP-9201', '{"key":"APP-9201","typ":"zgłoszenie","program":"Dawny wniosek",
   "status0":"wyjasnic","powiazany":"OPP-9205-K"}');
@@ -63,6 +63,10 @@ select set_eq($$ select to_jsonb(i) from api.items('alfa') i $$, $$ select to_js
   'every programme looks as it did');
 select set_eq($$ select k.key, h.at, h.kind, h.author, h.from_status, h.to_status, h.body from seen k cross join lateral api.history('alfa', k.key) h $$,
   $$ select key, at, kind, author, from_status, to_status, body from told $$, 'with its history and opinions');
+update export set "row" = "row" || jsonb_build_object('termin0', private.today() + 70) where key = 'OPP-9206-K';
+update grants.item set imported_at = now() - interval '1 day' where legacy_key = 'OPP-9206-K';
+select pg_temp.load();
+select is((select state from api.items('alfa') where key = 'OPP-9206-K'), 'ocena', 'an export that came after the copy still wakes what it woke');
 select lives_ok($$ select api.add_opinion('alfa', 'OPP-9203-K', 'Nadal warto') $$, 'people go on working');
 select isnt(api.add_item('alfa', 'Następny', 'program'), (select key from own), 'and a new row gets a number of its own');
 select is(has_function_privilege('authenticated', 'private.backup()', 'execute')

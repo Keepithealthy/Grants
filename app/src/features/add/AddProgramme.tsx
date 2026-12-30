@@ -54,7 +54,7 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
   return (
     <dialog ref={dialog} className="adder" aria-labelledby={heading} onClose={closed}>
       <h2 id={heading}>Dodaj program</h2>
-      <p className="meta">Resztę danych Claude uzupełni do następnego dnia roboczego.</p>
+      <p className="meta">Resztę danych uzupełni Claude.</p>
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); void save(false); }}>
         <label>Nazwa
           <input required maxLength={120} autoComplete="off" pattern=".*\S.*" title="Wpisz nazwę programu"

@@ -25,7 +25,7 @@ test.describe('deciding', () => {
     await expect(message(page)).toContainText('EuroPrevent, konkurs 3: pytanie do Claude');
     await tab(page, 'Pytania').click();
     await rowOf(page, 'EuroPrevent, konkurs 3').click();
-    await expect(bar(page)).toContainText('Claude sprawdza: Kto prowadzi konsorcja i czy szukają partnera od żywienia?');
+    await expect(bar(page)).toContainText('Pytanie do Claude’a: Kto prowadzi konsorcja i czy szukają partnera od żywienia?');
     await press(page, 'Oceń bez czekania');
     await expect(title(page)).toHaveText('EuroPrevent, konkurs 3');
     await expect(tab(page, 'Do oceny')).toHaveAttribute('aria-pressed', 'true');

@@ -1,7 +1,11 @@
 # Instrukcja dla właściciela — Grants
 
-**Stan: w budowie, aplikacja nie jest jeszcze opublikowana.** Projekt w chmurze (Supabase) istnieje i jest połączony
-z repozytorium. Gotowa jest nowa baza i ekrany z zaakceptowanej makiety, na razie na wymyślonych danych.
+**Stan: start dla dwóch osób.** W chmurze (Supabase) są prawdziwe dane, a decyzje zapisują się na stałe. Logujesz się
+adresem e-mail i hasłem.
+
+**Nic jeszcze nie dzieje się samo.** Na pytania z „Nie wiem" Claude odpowiada, a programy dodane ręcznie uzupełnia dopiero
+wtedy, gdy o to poprosisz w rozmowie. Wystarczy: „odpowiedz na pytania w Grantach". Sam zacznie to robić po następnym
+etapie, razem ze Slackiem i codzienną kopią.
 
 ## Czym to jest
 
@@ -20,7 +24,7 @@ bez dostępu wygląda dla tej osoby tak, jakby go nie było. Ty widzisz oba.
 „Bierzemy" zatwierdzasz tylko Ty, i tylko Ty możesz to potem zmienić. Całą resztę może zrobić każdy, kto ma dostęp do
 projektu: odrzucić, zadać pytanie, zaproponować, odłożyć na później, dopisać program albo opinię.
 
-Żeby dodać osobę albo zmienić jej dostęp, poproś o to Claude'a: podaj adres e-mail, imię i projekty.
+Jak dodać osobę albo zmienić jej dostęp, opisuje część „Nowa osoba".
 
 ## Ekrany
 
@@ -69,14 +73,14 @@ karcie programu. Przy programach w toku i zakończonych ten przycisk masz tylko 
   e-maili, telefonów, NIP-ów ani korespondencji. Repozytorium przechowuje kod i dokumentację; dane leżą w bazie.
 - **Nic nie zmienia się na produkcji bez Twojej zgody.** Claude nie wypycha zmian do bazy w chmurze i nie wdraża
   niczego, dopóki wyraźnie o to nie poprosisz.
-  Jedyny stały wyjątek: gdy aplikacja ruszy, Claude sam wczytuje fakty o programach i odpowiedzi na pytania.
+  Jedyny stały wyjątek zacznie działać razem z automatyzacją: Claude sam wczyta fakty o programach i odpowiedzi na pytania.
 - **Usunąć można tylko to, co ktoś dopisał ręcznie.** Naboru z importu nie da się skasować — następny import i
   tak by go przywrócił. Zamiast tego wybierz „Nie dla nas" albo „Odpuszczamy". Program, o którym ktoś już zdecydował,
   możesz usunąć tylko Ty. Na ekranach nie ma przycisku do usuwania: poproś o to Claude'a.
 - **Wczytanie nowych danych nigdy nie zmienia decyzji ani opinii.** Jeśli miałoby usunąć program albo zmienić termin
   lub ocenę ponad 20% programów, zatrzymuje się i nic nie zapisuje, dopóki się nie zgodzisz.
-- **Projekt Supabase na darmowym planie zasypia** po tygodniu bez ruchu. Przed wdrożeniem trzeba to rozwiązać
-  (RPWZL-CRM robi to zaplanowanym zapytaniem co kilka dni).
+- **Projekt Supabase na darmowym planie zasypia** po tygodniu bez ruchu i wtedy nie da się zalogować. Dane zostają.
+  Wejdź na stronę projektu w Supabase i kliknij *Restore project* albo poproś o to Claude'a.
 
 ## Nowa osoba
 
@@ -85,7 +89,10 @@ karcie programu. Przy programach w toku i zakończonych ten przycisk masz tylko 
 2. Napisz do Claude'a, kto to jest i które projekty ma widzieć: Keep It Healthy, Senior czy oba. Claude wpisze to na listę
    osób. Bez tego wpisu samo konto nic nie pokazuje.
 
-Gdy ktoś odchodzi, usuń jego konto w tym samym miejscu i napisz do Claude'a, żeby zabrał dostęp. Decyzje i opinie zostają.
+Gdy ktoś odchodzi, najpierw napisz do Claude'a, żeby zabrał dostęp: działa od razu. Potem usuń konto w tym samym miejscu.
+Decyzje i opinie tej osoby zostają.
+
+Gdy ktoś zapomni hasła, usuń jego konto i dodaj je od nowa z tym samym adresem i nowym hasłem. Dostęp i decyzje zostają.
 
 ## Kopia zapasowa
 
