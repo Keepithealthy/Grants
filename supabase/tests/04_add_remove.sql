@@ -56,7 +56,7 @@ select throws_ok($$ select api.remove_item('alfa', 'OPP-9001-A') $$,
                  'an imported row cannot be removed, the next import would bring it back');
 
 -- history of a status change
-select api.save('alfa', array['OPP-9001-A'], '{"status":"decyzja"}'::jsonb);
+select api.decide('alfa', array['OPP-9001-A'], 'decyzja', '{"OPP-9001-A":"odrzucone_claude"}');
 select is((select author from api.history('alfa', 'OPP-9001-A') limit 1), 'Tester',
           'the history says who made the change');
 

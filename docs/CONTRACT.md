@@ -24,15 +24,15 @@ Columns on `grants.item` fall in two groups and nothing crosses between them:
 
 - **Import-owned**: everything prefixed `seed_`, plus `sort_score`, `fit`, `effort`, `chance`, `value_score`,
   `assessment`, `why`, `blocker`, `application_note`, `applies_to`. Written by `scripts/import/`, never by an RPC.
-- **Person-owned**: the fields listed in `api.save` below. Written by RPCs, never by the import.
+- **Person-owned**: the fields written by `api.save` and `api.decide` below. Written by RPCs, never by the import.
 
 The reading RPCs return `coalesce(person, seed)` so the application never has to know which is which.
 
 ## 3. Functions
 
 ### `api.me() → member`
-The caller's row from the allowlist: `id, email, name, role`, and `projects`, the codes the caller may see. On the first call for an allowlisted e-mail it
-binds that row to the signed-in account. Raises `not_a_member` if the e-mail is not on the list.
+The caller's row from the allowlist: `id, email, name, role`, and `projects`, the codes the caller may see. On the
+first call for an allowlisted e-mail it binds that row to the signed-in account. Raises `not_a_member` if the e-mail is not on the list.
 
 ### `api.people(p_project text) → setof person_row`
 `id, name` of everyone who can see the project, by name: the people who can lead work in it.
@@ -62,17 +62,40 @@ previous_deadline_on, new_edition, question, owner_id, decided_at, decided_by_na
 `key, resource_group, name, type_text, country, description, state_note, url, verification, checked_on,
 purpose, usefulness, opportunity_keys (text[])`.
 
+### `api.decide(p_project, p_keys text[], p_to text, p_seen jsonb, p_reason text, p_question text, p_person uuid) → integer`
+The only way a status changes. Moves every row in `p_keys` to `p_to` and returns how many there were; if one of them
+cannot move, none does. `p_seen` maps each key to the `state` the person had on screen: when a row has moved on since,
+the call raises `changed_meanwhile: KEY, KEY` and writes nothing. Two calls at once run one after the other.
+
+*Open* means the states `ocena`, `zgoda`, `pytanie`, `obserwujemy`, `odpuszczone`, `nie_dla_nas`, `odrzucone_claude`
+and `minal`.
+
+| `p_to` | from | who | also |
+|---|---|---|---|
+| `nie` | open | anyone | `p_reason`, 1–300 characters |
+| `wyjasnic` | open | anyone | `p_question`, 1–1000 characters |
+| `zgoda`, `obserwuje`, `odpuszczone` | open | anyone | |
+| `decyzja` | open | anyone | clears who leads and the submission date |
+| `decyzja` | `w_toku` | owner | the same |
+| `decyzja` | `zakonczone` | owner; anyone when `new_edition` | the same |
+| `przygotowanie` | any state | owner | `p_person` with access to the project, unless somebody leads already or the row is an application; clears the submission date |
+| `zlozone` | `w_toku`, `zakonczone` | anyone | fills `submitted_on` with today when nothing is known |
+| `przyznane`, `odrzucone` | `w_toku`, `zakonczone` | anyone | |
+| `cofnij` | the caller's own last decision, at most 15 minutes old | whoever made it | restores the row as it was; `p_seen` is ignored |
+
+An application takes only the four stages and `cofnij`; a task takes nothing. The reason and the question live as long
+as the decision they belong to; the history keeps them. Raises `unknown_project`, `unknown_item`, `bad_value`,
+`not_an_owner` or `changed_meanwhile`.
+
 ### `api.save(p_project text, p_keys text[], p_patch jsonb) → integer`
 Applies one patch to one or more rows of a workspace and returns how many rows changed. Only these keys are
 accepted; any other key raises `unknown_field`:
 
-`status, priority, due_on, working_deadline, next_step, next_step_due, owner, owner_before, note, folder_url,
-reason, submitted_on, pinned, reviewed_at, handed_over_at, handover_text,
-step_regulamin, step_warunki, step_budzet, step_dokumenty, step_wniosek, step_kontrola, step_wyslany`
+`owner, priority, working_deadline, note, folder_url, submitted_on, pinned, reviewed_at, handed_over_at, handover_text`
 
-A JSON `null` or an empty string clears the field. `changed_at` is set automatically, and every status change
-is written to `grants.status_change`. Raises `unknown_project`, `unknown_item`, `unknown_field` or
-`bad_value` (a value the column's check constraint refuses).
+`owner` is the id of a person who can see the project; anything else raises `bad_value`. A JSON `null` or an empty
+string clears the field. `changed_at` is set automatically. Raises `unknown_project`, `unknown_item`, `unknown_field`
+or `bad_value` (a value the column's check constraint refuses).
 
 ### `api.add_item(p_project text, p_title text, p_item_type text, p_related_key text) → text`
 Adds a row a person typed in — a task, or a programme the import does not know — and returns its key
@@ -96,4 +119,4 @@ Adds the caller's opinion, 1–2000 characters after trimming. Raises `unknown_i
 
 Every error above arrives as its exact code in the message, so the application can switch on it without
 parsing Polish or Postgres text: `not_a_member`, `not_an_owner`, `unknown_project`, `unknown_item`,
-`unknown_field`, `bad_value`, `not_your_row`. Nothing else is raised deliberately.
+`unknown_field`, `bad_value`, `not_your_row`, `changed_meanwhile`. Nothing else is raised deliberately.

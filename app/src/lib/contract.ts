@@ -22,6 +22,7 @@ export const ERR = {
   UNKNOWN_FIELD: 'unknown_field',
   BAD_VALUE: 'bad_value',
   NOT_YOUR_ROW: 'not_your_row',
+  CHANGED: 'changed_meanwhile',
 } as const;
 export type ErrorCode = (typeof ERR)[keyof typeof ERR];
 
@@ -33,6 +34,7 @@ export const ERROR_TEXT_PL: Record<ErrorCode, string> = {
   unknown_field: 'Tego pola nie da się zapisać z poziomu aplikacji.',
   bad_value: 'Ta wartość tu nie pasuje.',
   not_your_row: 'Usuwać można tylko pozycje dopisane ręcznie.',
+  changed_meanwhile: 'Ktoś właśnie to zmienił. Pokazuję aktualny stan.',
 };
 
 /** Turns whatever supabase-js hands back into Polish the owner can act on. */
@@ -216,29 +218,33 @@ export interface HistoryRow {
 
 /** Everything api.save accepts. Anything else is refused by the database with unknown_field. */
 export interface SavePatch {
-  status?: Status | null;
-  priority?: Priority | null;
-  due_on?: string | null;
-  working_deadline?: string | null;
-  next_step?: string | null;
-  next_step_due?: string | null;
+  /** The id of a person from api.people. */
   owner?: string | null;
-  owner_before?: string | null;
+  priority?: Priority | null;
+  working_deadline?: string | null;
   note?: string | null;
   folder_url?: string | null;
-  reason?: string | null;
   submitted_on?: string | null;
   pinned?: boolean;
   reviewed_at?: string | null;
   handed_over_at?: string | null;
   handover_text?: string | null;
-  step_regulamin?: boolean;
-  step_warunki?: boolean;
-  step_budzet?: boolean;
-  step_dokumenty?: boolean;
-  step_wniosek?: boolean;
-  step_kontrola?: boolean;
-  step_wyslany?: boolean;
+}
+
+/** Where a decision moves a row: a status, or `cofnij`, which undoes the caller's own decision within 15 minutes. */
+export type DecideTo = 'decyzja' | 'zgoda' | 'przygotowanie' | 'zlozone' | 'przyznane' | 'odrzucone' | 'obserwuje'
+  | 'wyjasnic' | 'odpuszczone' | 'nie' | 'cofnij';
+
+export interface DecideArgs {
+  to: DecideTo;
+  /** The state of each row as the person saw it; the call is refused when one has changed since. */
+  seen: Record<string, State | null>;
+  /** Required for `nie`, 1–300 characters. */
+  reason?: string;
+  /** Required for `wyjasnic`, 1–1000 characters. */
+  question?: string;
+  /** Who leads; required for `przygotowanie` when nobody does yet. */
+  person?: string;
 }
 
 export const RPC = {
@@ -247,6 +253,7 @@ export const RPC = {
   items: 'items',
   resources: 'resources',
   save: 'save',
+  decide: 'decide',
   addItem: 'add_item',
   removeItem: 'remove_item',
   history: 'history',

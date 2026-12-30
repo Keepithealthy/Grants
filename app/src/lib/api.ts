@@ -1,6 +1,6 @@
 /** Every call the app makes. One place, so the contract is honoured in one place too. */
 import { RPC, errorTextPl } from './contract';
-import type { HistoryRow, ItemRow, MemberRow, PersonRow, ProjectCode, ResourceRow, SavePatch } from './contract';
+import type { HistoryRow, ItemRow, MemberRow, PersonRow, ProjectCode, ResourceRow, SavePatch, DecideArgs } from './contract';
 import { supabase } from './supabase';
 
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
@@ -17,6 +17,11 @@ export const api = {
   history: (project: ProjectCode, key: string) => rpc<HistoryRow[]>(RPC.history, { p_project: project, p_key: key }),
   addOpinion: (project: ProjectCode, key: string, body: string) =>
     rpc<null>(RPC.addOpinion, { p_project: project, p_key: key, p_body: body }),
+  decide: (project: ProjectCode, keys: string[], { to, seen, reason, question, person }: DecideArgs) =>
+    rpc<number>(RPC.decide, {
+      p_project: project, p_keys: keys, p_to: to, p_seen: seen,
+      p_reason: reason ?? null, p_question: question ?? null, p_person: person ?? null,
+    }),
   save: (project: ProjectCode, keys: string[], patch: SavePatch) =>
     rpc<number>(RPC.save, { p_project: project, p_keys: keys, p_patch: patch }),
   addItem: (project: ProjectCode, title: string, itemType: 'zadanie' | 'zgloszenie', relatedKey: string | null = null) =>

@@ -12,6 +12,19 @@ create index member_project_by_project on grants.member_project (project_id);
 comment on table grants.member_project is
   'Projects granted to members. Rows are added by the owner; the owner needs none.';
 
+create function private.sees_project(p_member grants.member, p_project uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_member.role = 'owner'
+      or exists (select 1 from grants.member_project a
+                 where a.member_id = p_member.id and a.project_id = p_project)
+$$;
+revoke all on function private.sees_project(grants.member, uuid) from public;
+
 -- The first statement of every api function that takes a project.
 create function private.require_project(p_project text)
 returns uuid
@@ -27,10 +40,7 @@ begin
 
   select p.id into v_project
   from grants.project p
-  where p.code = p_project
-    and (v_member.role = 'owner'
-         or exists (select 1 from grants.member_project a
-                    where a.member_id = v_member.id and a.project_id = p.id));
+  where p.code = p_project and private.sees_project(v_member, p.id);
   if v_project is null then
     raise exception 'unknown_project';
   end if;
@@ -55,9 +65,7 @@ begin
     coalesce((
       select array_agg(p.code order by p.position, p.code)
       from grants.project p
-      where v_member.role = 'owner'
-         or exists (select 1 from grants.member_project a
-                    where a.member_id = v_member.id and a.project_id = p.id)
+      where private.sees_project(v_member, p.id)
     ), array[]::text[]);
 end;
 $$;
@@ -76,8 +84,7 @@ begin
   return query
   select m.id, m.name
   from grants.member m
-  where m.role = 'owner'
-     or exists (select 1 from grants.member_project a where a.member_id = m.id and a.project_id = v_project)
+  where private.sees_project(m, v_project)
   order by m.name, m.id;
 end;
 $$;
