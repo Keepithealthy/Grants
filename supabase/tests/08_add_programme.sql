@@ -1,6 +1,6 @@
 -- A programme typed in by a person: its key, where it lands, and recognising one we already have.
 begin;
-select plan(24);
+select plan(34);
 
 insert into grants.member (id, email, name, role, auth_id) values
   ('11111111-1111-1111-1111-111111111112', 'ola@example.test', 'Ola Testowa', 'member',
@@ -45,6 +45,21 @@ select lives_ok($$ select api.add_item('alfa', 'Tylko w beta', 'program', null, 
                 'a programme of another project does not get in the way');
 select lives_ok($$ select api.add_item('alfa', 'Nowy nabór', 'zadanie') $$,
                 'a task may have the name of a programme');
+
+select throws_ok(format($$ select api.add_item('alfa', 'Coś innego', 'program', null, %L) $$, u),
+                 'P0001', 'already_exists: OPP-9001-A', 'the same page written differently: ' || u)
+from unnest(array['http://example.test/odrzucony', 'https://www.example.test/odrzucony/',
+                  'https://example.test/odrzucony?utm_source=newsletter&utm_medium=email',
+                  'https://example.test/odrzucony/?fbclid=abc#warunki']) u;
+select throws_ok($$ select api.add_item('alfa', '  ODRZUCONY' || chr(10), 'program') $$,
+                 'P0001', 'already_exists: OPP-9001-A', 'and a name with other spaces');
+select is(private.name_key('Nowy' || chr(160) || ' Nabór'), private.name_key('nowy nabór'), 'a space copied from a web page is a space');
+select isnt(private.link_key(a), private.link_key(b), 'another page: ' || b)
+from (values ('https://example.test/nabor?id=1', 'https://example.test/nabor?id=2'),
+             ('https://example.test/#/nabor/1',  'https://example.test/#/nabor/2'),
+             ('https://example.test/a',          'https://example.test/b')) v(a, b);
+select is(private.link_key('https://example.test/nabor?id=1&utm_campaign=x'), private.link_key('http://example.test/nabor/?id=1'),
+          'what selects the page is kept');
 
 -- refusals
 select throws_ok($$ select api.add_item('alfa', 'Zły link', 'program', null, 'javascript:alert(1)') $$,

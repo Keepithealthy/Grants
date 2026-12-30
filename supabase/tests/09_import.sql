@@ -1,7 +1,7 @@
 -- Loading facts: a repeated load changes nothing, a new fact never touches a person's work, and a suspicious
 -- load is refused as a whole.
 begin;
-select plan(63);
+select plan(101);
 
 insert into grants.member (id, email, name, role, auth_id) values
   ('11111111-1111-1111-1111-111111111111', 'jan@example.test',  'Jan Testowy', 'owner',
@@ -10,6 +10,9 @@ insert into grants.project (id, code, name, position) values
   ('22222222-2222-2222-2222-222222222222', 'alfa', 'Projekt Alfa', 11),
   ('33333333-3333-3333-3333-333333333333', 'beta', 'Projekt Beta', 12);
 set local request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999991","email":"jan@example.test"}';
+
+-- the demo programmes of the two real workspaces are not part of these loads
+update grants.item set deleted_at = now() where project_id in (select id from grants.project where code in ('kih', 'senior'));
 
 -- what the dashboard would export; a test edits it and loads it again
 create temporary table export (project text, src text, key text, "row" jsonb);
@@ -117,6 +120,13 @@ update grants.opportunity set opened_at = null where opp_no = 'OPP-9104';
 select pg_temp.edit('OPP-9104-K', '{"nabor":"aktywny"}');
 select pg_temp.load();
 select is((pg_temp.opp('OPP-9104')).opened_at, null, 'one that was always open has not');
+select pg_temp.edit('OPP-9104-K', '{"nabor":"niepotwierdzony"}');
+select pg_temp.load();
+select pg_temp.edit('OPP-9104-K', '{"nabor":"stały"}');
+select pg_temp.load();
+select is((pg_temp.opp('OPP-9104')).opened_at, now(), 'a continuous call that starts has');
+select pg_temp.edit('OPP-9104-K', '{"nabor":"aktywny"}');
+select pg_temp.load();
 
 -- ---- a suspicious load
 create temporary table before_bad as select * from export;
@@ -142,10 +152,28 @@ select is((select seed_status from grants.item where legacy_key = 'OPP-9107-K'),
 select lives_ok($$ select pg_temp.load(true) $$, 'unless the owner agreed');
 select is(pg_temp.st('OPP-9107-K'), 'odrzucone_claude', 'then the new verdict shows');
 
+-- Claude's verdict may change; whether a programme is being worked on is for people to say
+select pg_temp.edit('OPP-9108-K', '{"status0":"przygotowanie"}');
+select pg_temp.load(true);
+select is(pg_temp.st('OPP-9108-K'), 'ocena', 'a load cannot put a programme in progress');
+update grants.item set seed_status = 'zlozone' where legacy_key = 'OPP-9109-K';
+select pg_temp.load(true);
+select is(pg_temp.st('OPP-9109-K'), 'w_toku', 'nor take one out of it');
+select is(pg_temp.load(), (select r from zero), 'and does not count it as a change either');
+update grants.item set seed_status = 'decyzja' where legacy_key = 'OPP-9109-K';
+select pg_temp.edit('OPP-9108-K', '{"status0":"decyzja"}');
+
 delete from before_bad where true; insert into before_bad select * from export;
 delete from export where key = 'OPP-9109-K';
 select pg_temp.edit('OPP-9110-K', '{"wartosc":"jeszcze inna"}');
 select throws_ok($$ select pg_temp.load() $$, 'P0001', 'would_remove: 1', 'a programme left out stops the load');
+create temporary table one_problem as select * from export;
+select pg_temp.edit(key, jsonb_build_object('termin0', private.today() + 200, 'dopasowanie', 0)) from export
+ where key in ('OPP-9102-K', 'OPP-9104-K', 'OPP-9105-K');
+select throws_ok($$ select pg_temp.load() $$, 'P0001',
+  'would_remove: 1; too_many_changes: deadlines 3 of 9; too_many_changes: scores 3 of 9',
+  'everything the owner would agree to is named at once');
+delete from export where true; insert into export select * from one_problem;
 select is((pg_temp.opp('OPP-9110')).value_text, 'inna kwota', 'and nothing is written');
 select lives_ok($$ select pg_temp.load(true) $$, 'when the owner agreed, the rest is loaded');
 select is(pg_temp.st('OPP-9109-K'), 'ocena', 'and the missing programme stays where it was');
@@ -158,6 +186,20 @@ select lives_ok($$ select pg_temp.load() $$, 'a finished task may disappear from
 select pg_temp.restore();
 select pg_temp.load(true);
 
+-- a deadline the export loses for one load
+select pg_temp.edit('OPP-9101-K', '{"termin0":null}');
+select pg_temp.load();
+select pg_temp.edit('OPP-9101-K', jsonb_build_object('termin0', private.today() + 30));
+select pg_temp.load();
+select results_eq($$ select previous_deadline_on, deadline_on, deadline_changed_at from grants.opportunity where opp_no = 'OPP-9101' $$,
+  $$ values (null::date, private.today() + 30, null::timestamptz) $$, 'the same deadline coming back is not a new one');
+select pg_temp.edit('OPP-9101-K', '{"termin0":null}');
+select pg_temp.load();
+select pg_temp.edit('OPP-9101-K', jsonb_build_object('termin0', private.today() + 90));
+select pg_temp.load();
+select results_eq($$ select previous_deadline_on, deadline_on, deadline_changed_at from grants.opportunity where opp_no = 'OPP-9101' $$,
+  $$ values (private.today() + 30, private.today() + 90, now()) $$, 'another one is, and the last known one is kept');
+
 -- ---- answers
 create temporary table answers as select jsonb_agg(jsonb_build_object('project', 'alfa', 'src', 'answers', 'row',
   jsonb_build_object('key', 'OPP-9101-K', 'ref', 'odp-1', 'pytanie_z', decided_at, 'odpowiedz', 'Nie trzeba.'))) as a
@@ -169,10 +211,21 @@ select is(pg_temp.st('OPP-9101-K'), 'ocena', 'the answer brings the programme ba
 select results_eq($$ select kind, author, body from api.history('alfa', 'OPP-9101-K') $$,
   $$ values ('odpowiedz', 'Claude', 'Nie trzeba.') $$, 'and is in the history, signed by Claude');
 select is((select private.import_facts(a) from answers), (select r from zero), 'the same answer lands once');
-select throws_ok($$ select private.import_facts('[{"project":"alfa","src":"answers","row":{"key":"OPP-9999-K","ref":"odp-2","odpowiedz":"x"}}]') $$,
+select is((select private.import_facts(jsonb_set(a, '{0,row,odpowiedz}', '"Jednak trzeba."'))->>'answers' from answers), '1',
+  'a corrected one replaces it');
+select throws_ok($$ select private.import_facts(jsonb_set(a, '{0,row,key}', '"OPP-9102-K"')) from answers $$,
+  'P0001', 'bad_value: OPP-9102-K', 'a reference used for another programme is refused, not lost');
+select throws_ok($$ select private.import_facts(a || a) from answers $$,
+  'P0001', 'bad_value: OPP-9101-K', 'and so is one used twice');
+select throws_ok($$ select private.import_facts('[{"project":"alfa","src":"answers","row":{"key":"OPP-9999-K","ref":"odp-2","pytanie_z":"2026-12-01T10:00:00Z","odpowiedz":"x"}}]') $$,
   'P0001', 'unknown_item: OPP-9999-K', 'an answer to nothing is refused');
-select throws_ok($$ select private.import_facts('[{"project":"alfa","src":"answers","row":{"key":"OPP-9101-K","odpowiedz":"x"}}]') $$,
-  'P0001', 'bad_value: OPP-9101-K', 'and so is one without a reference');
+select throws_ok(format($$ select private.import_facts('[{"project":"alfa","src":"answers","row":%s}]') $$, a),
+  'P0001', 'bad_value: OPP-9101-K', 'and so is one ' || why)
+from (values
+  ('without a reference',       '{"key":"OPP-9101-K","pytanie_z":"2026-12-01T10:00:00Z","odpowiedz":"x"}'),
+  ('that names no question',    '{"key":"OPP-9101-K","ref":"odp-3","odpowiedz":"x"}'),
+  ('with a date that is not one','{"key":"OPP-9101-K","ref":"odp-3","pytanie_z":"wczoraj","odpowiedz":"x"}'),
+  ('without a text',            '{"key":"OPP-9101-K","ref":"odp-3","pytanie_z":"2026-12-01T10:00:00Z","odpowiedz":" "}')) v(why, a);
 
 -- ---- taking over a programme somebody typed in
 create temporary table own as select
@@ -182,7 +235,7 @@ create temporary table own as select
   api.add_item('alfa', 'Dopisany czwarty', 'program') as d;
 select is(pg_temp.load(), (select r from zero), 'a typed-in programme is not something the export has to know');
 select api.add_opinion('alfa', (select a from own), 'Warto');
-select api.decide('alfa', array[(select a from own)], 'obserwuje', jsonb_build_object((select a from own), 'ocena'));
+select api.decide('alfa', array[(select a from own)], 'obserwuje', jsonb_build_object((select a from own), '{"state":"ocena","decided_at":null}'::jsonb));
 insert into export
 select 'alfa', 'items', 'OPP-9120-K', jsonb_build_object('key', 'OPP-9120-K', 'typ', 'program', 'program', 'Pełna nazwa',
   'nabor', 'aktywny', 'status0', 'decyzja', 'dopasowanie', 5, 'zastepuje', a) from own;
@@ -196,6 +249,8 @@ insert into grants.opportunity (opp_no, name) values ('OPP-9121', 'Z drugiego pr
 insert into grants.item (project_id, item_type, legacy_key, title, opportunity_id)
 select '33333333-3333-3333-3333-333333333333', 'program', 'OPP-9121-L', 'Z drugiego projektu', id
 from grants.opportunity where opp_no = 'OPP-9121';
+insert into export values ('beta', 'items', 'OPP-9121-L',
+  '{"key":"OPP-9121-L","typ":"program","program":"Z drugiego projektu"}');
 insert into export
 select 'alfa', 'items', 'OPP-9121-K', jsonb_build_object('key', 'OPP-9121-K', 'typ', 'program', 'program', 'Wspólny',
   'status0', 'decyzja', 'zastepuje', b) from own;
@@ -215,11 +270,91 @@ select 'alfa', 'items', 'OPP-9122-K', jsonb_build_object('key', 'OPP-9122-K', 't
   'status0', 'nie', 'zastepuje', d) from own;
 select is(pg_temp.load()->'items', '{"added":1,"updated":0}'::jsonb, 'a removed row is left alone and the programme comes as new');
 
+delete from export where key in ('OPP-9122-K');
+update grants.item set deleted_at = now() where legacy_key = 'OPP-9122-K';
+select pg_temp.edit('OPP-9101-K', '{"zastepuje":null}');
+
+-- what the person typed stays until the export knows better
+create temporary table typed as select
+  api.add_item('alfa', 'Z terminem', 'program', null, 'https://example.test/z-terminem', private.today() + 40) as a,
+  api.add_item('alfa', 'Wspólny dopisany', 'program', null, 'https://example.test/wspolny', private.today() + 50) as shared_alfa,
+  api.add_item('beta', 'Wspólny dopisany', 'program') as shared_beta;
+insert into export
+select 'alfa', 'items', 'OPP-9123-K', jsonb_build_object('key', 'OPP-9123-K', 'typ', 'program', 'program', 'Z terminem',
+  'status0', 'decyzja', 'zastepuje', a) from typed;
+select pg_temp.load();
+create function pg_temp.typed_facts(p_key text) returns table (d integer, u text) language sql as $$
+  select deadline_on - private.today(), url from api.items('alfa') where key = p_key $$;
+select results_eq($$ select * from pg_temp.typed_facts('OPP-9123-K') $$, $$ values (40, 'https://example.test/z-terminem') $$,
+  'taking over keeps the deadline and the link the export does not know');
+select is(pg_temp.load(), (select r from zero), 'the next load leaves them too');
+select results_eq($$ select * from pg_temp.typed_facts('OPP-9123-K') $$, $$ values (40, 'https://example.test/z-terminem') $$, 'as they were');
+select pg_temp.edit('OPP-9123-K', jsonb_build_object('termin0', private.today() + 70, 'url', 'https://example.test/operator'));
+select pg_temp.load();
+select results_eq($$ select * from pg_temp.typed_facts('OPP-9123-K') $$, $$ values (70, 'https://example.test/operator') $$,
+  'a fact from the operator replaces them');
+select pg_temp.edit('OPP-9123-K', '{"termin0":null}');
+select pg_temp.load();
+select results_eq($$ select * from pg_temp.typed_facts('OPP-9123-K') $$, $$ values (null::integer, 'https://example.test/operator') $$,
+  'and when it is withdrawn, the typed one does not come back');
+
+-- one programme typed in by both projects
+insert into export
+select p, 'items', k, jsonb_build_object('key', k, 'typ', 'program', 'program', 'Wspólny pełny', 'status0', 'decyzja', 'zastepuje', z)
+from typed, lateral (values ('alfa', 'OPP-9124-K', shared_alfa), ('beta', 'OPP-9124-L', shared_beta)) v(p, k, z);
+select lives_ok($$ select pg_temp.load() $$, 'a programme both projects typed in is taken over in one load');
+select is((select count(distinct opportunity_id)::int from grants.item where legacy_key in ('OPP-9124-K', 'OPP-9124-L')), 1,
+  'and has one set of facts');
+select results_eq($$ select * from pg_temp.typed_facts('OPP-9124-K') $$, $$ values (50, 'https://example.test/wspolny') $$,
+  'with what either of them typed');
+
+-- the same morning run answers a question asked under the old key
+create temporary table asked as select api.add_item('alfa', 'Z pytaniem', 'program') as a;
+select api.decide('alfa', array[a], 'wyjasnic', jsonb_build_object(a, '{"state":"ocena","decided_at":null}'::jsonb), null, 'Czy warto?')
+from asked;
+insert into export
+select 'alfa', 'items', 'OPP-9125-K', jsonb_build_object('key', 'OPP-9125-K', 'typ', 'program', 'program', 'Z pytaniem',
+  'status0', 'decyzja', 'zastepuje', a) from asked
+union all
+select 'alfa', 'answers', 'odp-9125', jsonb_build_object('key', a, 'ref', 'odp-9125', 'pytanie_z', i.decided_at, 'odpowiedz', 'Warto.')
+from asked join grants.item i on i.legacy_key = a;
+select lives_ok($$ select pg_temp.load() $$, 'an answer may name the key the question was asked under');
+select is(pg_temp.st('OPP-9125-K'), 'ocena', 'and brings the programme back under its new one');
+select lives_ok($$ select pg_temp.load() $$, 'the next load as well');
+delete from export where key = 'odp-9125';
+
+-- a whole project left out
+create temporary table all_projects as select * from export;
+delete from export where project = 'beta';
+select throws_ok($$ select pg_temp.load() $$, 'P0001', 'would_remove: 2', 'a project left out altogether counts as left out');
+delete from export where true; insert into export select * from all_projects;
+select is((select array_agg(code order by position) from grants.project where code in ('kih', 'senior')), array['kih', 'senior'],
+  'where the two projects disagree about a shared fact, kih comes first');
+select isnt((select position from grants.project where code = 'kih'), (select position from grants.project where code = 'senior'),
+  'and not by accident');
+
 -- ---- malformed loads, and who may call it
 select throws_ok($$ select private.import_facts('[{"project":"nie-ma","src":"items","row":{}}]') $$,
   'P0001', 'unknown_project: nie-ma', 'an unknown project');
 select throws_ok($$ select private.import_facts('[{"project":"alfa","src":"items","row":{"key":"OPP-9130-K","typ":"cos"}}]') $$,
   'P0001', 'bad_value: OPP-9130-K', 'an unknown type');
+select throws_ok(format($$ select private.import_facts('[{"project":"alfa","src":"items","row":%s}]', true) $$, r),
+  'P0001', 'bad_value: ' || (r::jsonb->>'key'), why)
+from (values
+  ('a programme without a name',      '{"key":"OPP-9130-K","typ":"program","status0":"decyzja"}'),
+  ('a date that is not one',          '{"key":"OPP-9130-K","typ":"program","program":"X","termin0":"wkrótce"}'),
+  ('a date written the Polish way',   '{"key":"OPP-9130-K","typ":"program","program":"X","termin0":"01.02.2027"}'),
+  ('a date that does not exist',      '{"key":"OPP-9130-K","typ":"program","program":"X","otwarcie":"2027-02-30"}'),
+  ('a number that is not one',        '{"key":"OPP-9130-K","typ":"program","program":"X","naklad_dni":"dużo"}'),
+  ('a number that does not fit',      '{"key":"OPP-9130-K","typ":"program","program":"X","dopasowanie":99999999}'),
+  ('a programme number with a digit too many', '{"key":"OPP-91301-K","typ":"program","program":"X"}'),
+  ('the key of a row a person typed', '{"key":"OWN-0001","typ":"zadanie","program":"X"}')) v(why, r);
+select throws_ok($$ select private.import_facts('[{"project":"alfa","src":"resources","row":{"key":"RES-9130","grupa":"huby"}}]') $$,
+  'P0001', 'bad_value: RES-9130', 'a resource without a name');
+select throws_ok($$ select private.import_facts('[{"project":"alfa","src":"items","row":{"key":"OPP-9130-K","typ":"program","program":"X","nabor":"chyba otwarty"}}]', true) $$,
+  'P0001', 'bad_value: opportunity_call_state_check', 'a word outside the vocabulary names the rule it breaks');
+select throws_ok($$ select private.import_facts('[{"src":"items","row":{"key":"OPP-9130-K","typ":"program","program":"X"}}]') $$,
+  'P0001', 'unknown_project', 'a row that names no project');
 select throws_ok($$ select private.import_facts('{}') $$, 'P0001', 'bad_value', 'not a list');
 insert into export select * from export where key = 'OPP-9110-K';
 select throws_ok($$ select pg_temp.load() $$, 'P0001', 'bad_value: OPP-9110-K', 'the same key twice');

@@ -47,7 +47,8 @@ Własną decyzję można cofnąć przez 15 minut.
   niczego, dopóki wyraźnie o to nie poprosisz.
   Jedyny stały wyjątek: gdy aplikacja ruszy, Claude sam wczytuje fakty o programach i odpowiedzi na pytania.
 - **Usunąć można tylko to, co ktoś dopisał ręcznie.** Naboru z importu nie da się skasować — następny import i
-  tak by go przywrócił. Zamiast tego wybierz „Nie dla nas" albo „Odpuszczamy".
+  tak by go przywrócił. Zamiast tego wybierz „Nie dla nas" albo „Odpuszczamy". Program, o którym ktoś już zdecydował,
+  możesz usunąć tylko Ty.
 - **Wczytanie nowych danych nigdy nie zmienia decyzji ani opinii.** Jeśli miałoby usunąć program albo zmienić termin
   lub ocenę ponad 20% programów, zatrzymuje się i nic nie zapisuje, dopóki się nie zgodzisz.
 - **Projekt Supabase na darmowym planie zasypia** po tygodniu bez ruchu. Przed wdrożeniem trzeba to rozwiązać

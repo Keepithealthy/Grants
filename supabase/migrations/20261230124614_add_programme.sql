@@ -6,6 +6,28 @@ select setval('grants.own_key_seq',
               coalesce((select max(substring(i.legacy_key from 5)::bigint) from grants.item i
                         where i.legacy_key ~ '^OWN-[0-9]{1,15}$'), 0) + 1, false);
 
+-- The same page however it was copied: without http or https, www, a slash at the end, the part after # and what a
+-- newsletter adds. An address after #/ is a page of its own. What selects the page (?id=1) stays.
+create function private.link_key(p_url text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select nullif(rtrim(split_part(u.bare, '?', 1), '/') || coalesce('?' || (
+           select string_agg(q.part, '&' order by q.n)
+           from regexp_split_to_table(substring(u.bare from '\?(.*)$'), '&') with ordinality q(part, n)
+           where q.part <> '' and q.part !~ '^(utm_[a-z_]+|fbclid|gclid|mc_cid|mc_eid)(=|$)'), ''), '')
+  from (select regexp_replace(regexp_replace(lower(btrim(p_url)), '^https?://(www\.)?', ''), '#([^/!].*)?$', '') as bare) u
+$$;
+
+create function private.name_key(p_name text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$ select lower(btrim(regexp_replace(p_name, '\s+', ' ', 'g'))) $$;
+
 drop function api.add_item(text, text, text, text);
 create function api.add_item(
   p_project text, p_title text, p_item_type text, p_related_key text default null,
@@ -27,7 +49,7 @@ begin
 
   if p_item_type is null or p_item_type not in ('program', 'zadanie', 'zgloszenie')
      or v_title = ''
-     or v_url !~* '^https?://[^[:space:]/]+[^[:space:]]*$'
+     or not private.is_link(v_url)
      or (p_item_type <> 'program' and (v_url is not null or p_deadline is not null)) then
     raise exception 'bad_value';
   end if;
@@ -50,16 +72,16 @@ begin
       from grants.item i
       join grants.opportunity o on o.id = i.opportunity_id
       where i.project_id = v_project and i.deleted_at is null
-        and (lower(rtrim(o.url, '/')) = lower(rtrim(v_url, '/')) or lower(btrim(i.title)) = lower(v_title))
-      order by (lower(rtrim(o.url, '/')) = lower(rtrim(v_url, '/'))) is true desc, i.legacy_key
+        and (private.link_key(o.url) = private.link_key(v_url) or private.name_key(i.title) = private.name_key(v_title))
+      order by (private.link_key(o.url) = private.link_key(v_url)) is true desc, i.legacy_key
       limit 1;
       if v_key is not null then
         raise exception 'already_exists: %', v_key;
       end if;
     end if;
 
-    insert into grants.opportunity (name, url, deadline_on)
-    values (v_title, v_url, p_deadline)
+    insert into grants.opportunity (name, url, deadline_on, typed_url, typed_deadline_on)
+    values (v_title, v_url, p_deadline, v_url, p_deadline)
     returning id into v_opportunity;
   end if;
 
@@ -76,5 +98,6 @@ begin
 end;
 $$;
 
+revoke all on function private.link_key(text), private.name_key(text) from public;
 revoke all on all functions in schema api from public, anon;
 grant execute on function api.add_item(text, text, text, text, text, date, boolean) to authenticated;

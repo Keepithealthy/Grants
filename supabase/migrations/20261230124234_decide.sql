@@ -10,6 +10,8 @@ set search_path = ''
 as $$
   select case
     when p_item_type = 'zadanie' then 'bad_value'
+    -- a new edition of a finished programme has not been filed, and is the owner's to take
+    when p_to = 'zlozone' and p_state = 'zakonczone' and p_new_edition then 'bad_value'
     -- stages: only for what the owner has taken, or a past application
     when p_to in ('zlozone', 'przyznane', 'odrzucone') then
       case when p_state in ('w_toku', 'zakonczone') then null else 'bad_value' end
@@ -26,7 +28,8 @@ as $$
 $$;
 
 -- Moves rows to p_to, or undoes the caller's own last decision ('cofnij'). All rows move or none does.
--- p_seen maps each key to the state the caller had on screen; if a row has moved on since, nothing is written.
+-- p_seen maps each key to what the caller had on screen, {"state": …, "decided_at": …, "deadline_on": …} as api.items
+-- returned them; if a row has been decided on or has moved since, or its deadline has, nothing is written.
 create function api.decide(
   p_project text, p_keys text[], p_to text, p_seen jsonb,
   p_reason text default null, p_question text default null, p_person uuid default null)
@@ -54,6 +57,7 @@ begin
      or p_to not in ('decyzja', 'zgoda', 'przygotowanie', 'zlozone', 'przyznane', 'odrzucone', 'obserwuje',
                      'wyjasnic', 'odpuszczone', 'nie', 'cofnij')
      or (p_to <> 'cofnij' and coalesce(jsonb_typeof(p_seen), '') <> 'object')
+     or (p_to <> 'cofnij' and exists (select 1 from jsonb_each(p_seen) s where jsonb_typeof(s.value) <> 'object'))
      or (p_to = 'nie' and length(v_reason) not between 1 and 300)
      or (p_to = 'wyjasnic' and length(v_question) not between 1 and 1000) then
     raise exception 'bad_value';
@@ -103,8 +107,11 @@ begin
         status       = last.before->>'status',
         reason       = last.before->>'reason',
         question     = last.before->>'question',
-        owner_id     = (last.before->>'owner_id')::uuid,
-        submitted_on = (last.before->>'submitted_on')::date,
+        -- api.save writes these two as well: what somebody changed after the decision is theirs and stays
+        owner_id     = case when i.owner_id is not distinct from (last.before->'written'->>'owner_id')::uuid
+                            then (last.before->>'owner_id')::uuid else i.owner_id end,
+        submitted_on = case when i.submitted_on is not distinct from (last.before->'written'->>'submitted_on')::date
+                            then (last.before->>'submitted_on')::date else i.submitted_on end,
         decided_at   = (last.before->>'decided_at')::timestamptz,
         decided_by   = (last.before->>'decided_by')::uuid,
         changed_at   = now()
@@ -117,24 +124,36 @@ begin
     return v_count;
   end if;
 
-  select
-    string_agg(w.legacy_key, ', ' order by w.legacy_key)
-      filter (where w.item_type <> 'zadanie' and w.state is distinct from (p_seen->>w.legacy_key)),
-    -- both are possible in one bulk change; a missing right is the more useful thing to say
-    max(w.problem)
-  into v_stale, v_problem
+  begin
+    select string_agg(i.legacy_key, ', ' order by i.legacy_key) into v_stale
+    from grants.item i
+    left join grants.opportunity o on o.id = i.opportunity_id
+    cross join lateral (select p_seen->i.legacy_key as row) seen
+    where i.project_id = v_project and i.legacy_key = any (v_keys) and i.item_type <> 'zadanie'
+      and (private.item_state(i, o, v_today) is distinct from (seen.row->>'state')
+           -- to the millisecond, which is all JavaScript keeps
+           or date_trunc('milliseconds', i.decided_at)
+              is distinct from date_trunc('milliseconds', (seen.row->>'decided_at')::timestamptz)
+           -- a programme parked after its deadline moved would never wake for that deadline
+           or coalesce(i.due_on, o.deadline_on, i.seed_due_on) is distinct from (seen.row->>'deadline_on')::date);
+  exception
+    when invalid_datetime_format or datetime_field_overflow then
+      raise exception 'bad_value';
+  end;
+  if v_stale is not null then
+    raise exception 'changed_meanwhile: %', v_stale;
+  end if;
+
+  -- both are possible in one bulk change; a missing right is the more useful thing to say
+  select max(w.problem) into v_problem
   from (
-    select i.legacy_key, i.item_type, s.state,
-      private.decision_problem(i.item_type, s.state, p_to, v_member.role = 'owner',
-        private.reopened(o, coalesce(i.decided_at, i.imported_at), v_today)) as problem
+    select private.decision_problem(i.item_type, s.state, p_to, v_member.role = 'owner',
+        private.reopened(o, private.decided_since(i), v_today)) as problem
     from grants.item i
     left join grants.opportunity o on o.id = i.opportunity_id
     cross join lateral (select private.item_state(i, o, v_today) as state) s
     where i.project_id = v_project and i.legacy_key = any (v_keys)
   ) w;
-  if v_stale is not null then
-    raise exception 'changed_meanwhile: %', v_stale;
-  end if;
   if v_problem = 'not_an_owner' then
     raise exception 'not_an_owner' using errcode = '42501';
   elsif v_problem is not null then
@@ -158,7 +177,7 @@ begin
                           else i.owner_id end,
       submitted_on = case when p_to in ('przyznane', 'odrzucone') then i.submitted_on
                           when p_to = 'zlozone' then
-                            coalesce(i.submitted_on, case when i.seed_submitted_on is null then v_today end) end,
+                            coalesce(i.submitted_on, case when private.submitted_on(i) is null then v_today end) end,
       decided_at   = now(),
       decided_by   = v_member.id,
       changed_at   = now()
@@ -167,7 +186,8 @@ begin
     returning i.id, i.owner_id, coalesce(was.status, was.seed_status) as from_status,
       jsonb_build_object(
         'status', was.status, 'reason', was.reason, 'question', was.question, 'owner_id', was.owner_id,
-        'submitted_on', was.submitted_on, 'decided_at', was.decided_at, 'decided_by', was.decided_by) as before
+        'submitted_on', was.submitted_on, 'decided_at', was.decided_at, 'decided_by', was.decided_by,
+        'written', jsonb_build_object('owner_id', i.owner_id, 'submitted_on', i.submitted_on)) as before
   )
   insert into grants.status_change (item_id, from_status, to_status, detail, before, changed_by)
   select d.id, d.from_status, p_to,
@@ -179,6 +199,14 @@ begin
   return v_count;
 end;
 $$;
+
+-- An address a person may store: anything else would run or break when somebody clicks it.
+create function private.is_link(p_url text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$ select p_url ~* '^https?://[^[:space:]/]+[^[:space:]]*$' $$;
 
 -- Applies one patch to one or more rows. Only person-owned columns can be named; the import's columns are not
 -- reachable from here at all, because each one below is written out by hand. Nor is anything that belongs to a
@@ -211,12 +239,34 @@ begin
     raise exception 'unknown_field: %', array_to_string(v_bad, ', ');
   end if;
 
+  if not private.is_link(nullif(p_patch->>'folder_url', '')) then
+    raise exception 'bad_value';
+  end if;
+
   begin
     if nullif(p_patch->>'owner', '') is not null then
       select m.id into v_owner
       from grants.member m
       where m.id = (p_patch->>'owner')::uuid and private.sees_project(m, v_project);
       if v_owner is null then
+        raise exception 'bad_value';
+      end if;
+    end if;
+    -- in the same order as api.decide, so that the two wait for each other instead of blocking each other
+    perform 1 from grants.item i
+    where i.project_id = v_project and i.legacy_key = any (p_keys) and i.deleted_at is null
+    order by i.id
+    for update;
+
+    -- the owner names who leads when taking a programme, so while it is in progress the name is the owner's to change
+    if p_patch ? 'owner' and exists (
+      select 1 from grants.item i
+      where i.project_id = v_project and i.legacy_key = any (p_keys) and i.deleted_at is null
+        and i.item_type = 'program' and coalesce(i.status, i.seed_status) in ('przygotowanie', 'zlozone')
+    ) then
+      if (private.require_member()).role <> 'owner' then
+        raise exception 'not_an_owner' using errcode = '42501';
+      elsif v_owner is null then
         raise exception 'bad_value';
       end if;
     end if;
@@ -249,6 +299,9 @@ begin
 end;
 $$;
 
-revoke all on function private.decision_problem(text, text, text, boolean, boolean) from public;
+revoke all on function
+  private.decision_problem(text, text, text, boolean, boolean),
+  private.is_link(text)
+from public;
 revoke all on all functions in schema api from public, anon;
 grant execute on function api.decide(text, text[], text, jsonb, text, text, uuid) to authenticated;

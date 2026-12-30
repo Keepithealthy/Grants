@@ -1,6 +1,6 @@
 -- Writing fields: only person-owned ones, never the status, and what a bad value does.
 begin;
-select plan(18);
+select plan(20);
 
 insert into grants.member (id, email, name, role, auth_id) values
   ('11111111-1111-1111-1111-111111111111', 'tester@example.test', 'Tester', 'owner',
@@ -60,6 +60,10 @@ select throws_ok($$ select api.save('alfa', array['OPP-9001-A'], '{"priority":"P
 select throws_ok($$ select api.save('alfa', array['nie-ma'], '{"priority":"P1"}'::jsonb) $$,
                  'P0001', 'unknown_item',
                  'an unknown key is refused');
+
+select throws_ok($$ select api.save('alfa', array['OPP-9001-A'], '{"folder_url":"javascript:alert(1)"}'::jsonb) $$,
+                 'P0001', 'bad_value', 'a folder is an http or https address');
+select is(api.save('alfa', array['OPP-9001-A'], '{"folder_url":"https://example.test/folder"}'::jsonb), 1, 'like this one');
 
 -- who leads
 select api.save('alfa', array['OPP-9001-A'], '{"owner":"11111111-1111-1111-1111-111111111112"}'::jsonb);

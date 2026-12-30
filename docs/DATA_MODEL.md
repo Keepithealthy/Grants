@@ -2,7 +2,7 @@
 
 Migrated from the "Programy finansowania 2027" dashboard. Two ideas run through the schema:
 
-1. **A programme's facts are stored once.** 246 of the 597 programmes appear in both workspaces with identical
+1. **A programme's facts are stored once.** 260 of the 634 programmes appear in both workspaces with identical
    facts, so those live in `grants.opportunity` and each workspace keeps only its own assessment.
 2. **One writer per field.** Columns prefixed `seed_` are written by the import and never by a person; the
    matching unprefixed column is written by a person and never by the import. The application shows
@@ -23,17 +23,17 @@ on the member's first sign-in.
 
 ## 2. Tables
 
-| table | rows after import | what it holds |
+| table | rows, 2026-12-30 | what it holds |
 |---|---|---|
 | `project` | 2 | a workspace: `kih`, `senior` |
 | `member_project` | — | which projects a member may see; the owner sees all without a row |
-| `opportunity` | 597 | programme facts as read at the operator, shared by both workspaces |
-| `item` | 970 | one row per thing a workspace tracks: 843 programmes, 100 applications, 27 tasks |
+| `opportunity` | 634 | programme facts as read at the operator, shared by both workspaces |
+| `item` | 1,021 | one row per thing a workspace tracks: 894 programmes, 100 applications, 27 tasks |
 | `item_link` | 28 | synergy / exclusion / dependency / double-funding risk between two programmes |
 | `status_change` | 0 | history of decisions and undos, each with the values it replaced (`before`) |
 | `opinion` | 0 | the team's opinions, and Claude's answers to questions (`kind = 'odpowiedz'`, no author) |
-| `resource` | 40 | organisations, hubs, partners, call sources, coverage gaps |
-| `project_resource` | 80 | what a resource is for in this workspace, and how useful (1–3) |
+| `resource` | 56 | organisations, hubs, partners, call sources, coverage gaps |
+| `project_resource` | 96 | what a resource is for in this workspace, and how useful (1–3) |
 | `resource_opportunity` | 165 | which programmes a resource points at |
 
 `item.item_type` is `program`, `zgloszenie` or `zadanie`. A programme row always has an `opportunity_id` and
@@ -51,13 +51,13 @@ Enforced with check constraints, not Postgres enums, so they can grow with one m
 - Priority: `P0`–`P4`. Assessment (`ocena`): `tak`, `warunkowo`, `nie`, `do sprawdzenia`.
 - Call state (`nabor`): `aktywny`, `zapowiedziany`, `cykliczny`, `niepotwierdzony`, `stały`,
   `zakończony`.
-- `kind` (`rodzaj`, 21 values), `operator`, `country_text` and resource `type_text` are uncontrolled text in
+- `kind` (`rodzaj`, 20 values), `operator`, `country_text` and resource `type_text` are uncontrolled text in
   the source and stay text here.
 
 ### Amounts
 
 There is no numeric amount anywhere in the source. `value_text` and `contribution_text` hold Polish prose with
-ranges, pools, percentages and conditions, in 8 currencies; 127 values contain no digit at all. They stay text.
+ranges, pools, percentages and conditions, in 8 currencies; 101 values contain no digit at all. They stay text.
 Adding numeric columns would need a separate, reviewed extraction and is only worth it if we want to sort or
 total by amount.
 
@@ -73,14 +73,16 @@ place that turns one into the other. With `s = coalesce(status, seed_status)`, t
 | 3 | `s` is `przyznane` or `odrzucone`, or the row is an application | `zakonczone` |
 | 4 | `s` is `zgoda` / `odpuszczone` | the same word |
 | 5 | `s` is `nie` | `odrzucone_claude` when only the import said so, else `nie_dla_nas` |
-| 6 | `s` is `wyjasnic` and no answer has `asked_at >= decided_at` | `pytanie` |
+| 6 | `s` is `wyjasnic` and no answer has `asked_at >= decided_at`, to the millisecond | `pytanie` |
 | 7 | `s` is `obserwuje` and the call has not reopened since the decision (or the first load) | `obserwujemy` |
 | 8 | the deadline has passed, or the call is `zakończony` | `minal` |
 | 9 | anything else | `ocena` |
 
 A call has *reopened* (`private.reopened`) when its deadline changed after that moment and still lies ahead, or when
-it turned `aktywny` after it. The import records both: `opportunity.deadline_changed_at` with
-`previous_deadline_on`, and `opened_at`.
+it opened (`aktywny` or `stały`) after it. The import records both: `opportunity.deadline_changed_at` with
+`previous_deadline_on`, and `opened_at`. "That moment" is `private.decided_since`: the last decision, or the first load
+before any; for a finished programme the day it was marked as filed, because the result is typed in months later, when
+the next edition may be known already.
 
 `private.start_by(deadline, effort_days)` is the last day work can start: the deadline minus `effort × 7 / 5` days,
 rounded up. "Today" is the day in `Europe/Warsaw` everywhere (`private.today()`).
@@ -98,8 +100,12 @@ described in `docs/CONTRACT.md`, section 5.
 
 - It writes import-owned columns only, and only where a value differs: a second run changes nothing.
 - It adds and updates. It never deletes a programme, an application or a link between programmes.
-- A changed deadline keeps the previous one in `previous_deadline_on` and the moment in `deadline_changed_at`; a call
-  that turns active gets `opened_at`. These two moments wake an observed programme.
+- A changed deadline keeps the previous one in `previous_deadline_on` and the moment in `deadline_changed_at`; one that
+  goes missing for a load and comes back has not changed. A call
+  that opens gets `opened_at`. These two moments wake an observed programme.
+- It never starts or ends *W toku* or *Zakończone*: on a programme we have, such a `status0` is ignored.
+- A link and a deadline typed in with a programme are kept in `typed_url` and `typed_deadline_on` and hold until the
+  export first gives its own.
 - It refuses a load that leaves out a programme or an application we have (`would_remove`), or that changes the
   deadline or the score of more than 20% of the programmes it covers (`too_many_changes`). Nothing is written then.
   `--force` lets it through; a programme left out stays as it was. Filling in a score for the first time counts as a

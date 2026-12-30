@@ -32,7 +32,8 @@ The reading RPCs return `coalesce(person, seed)` so the application never has to
 
 ### `api.me() → member`
 The caller's row from the allowlist: `id, email, name, role`, and `projects`, the codes the caller may see. On the
-first call for an allowlisted e-mail it binds that row to the signed-in account. Raises `not_a_member` if the e-mail is not on the list.
+first call for an allowlisted e-mail it binds that row to the signed-in account, also when the owner deleted the
+person's earlier account and set up a new one. Raises `not_a_member` if the e-mail is not on the list.
 
 ### `api.people(p_project text) → setof person_row`
 `id, name` of everyone who can see the project, by name: the people who can lead work in it.
@@ -54,7 +55,9 @@ previous_deadline_on, new_edition, question, owner_id, decided_at, decided_by_na
 - `owner`: the name of the person who leads (`owner_id`), or the name from the import while nobody does.
 - `new_edition`: a finished programme whose call has reopened since.
 - `past_applications`: applications filed in this programme, newest first:
-  `[{"key","title","edition","submitted_on","status"}]`.
+  `[{"key","title","edition","submitted_on","status"}]`. Besides the rows of type `zgloszenie` these are the programme's
+  own earlier results, from before it was assessed or taken again; those carry the programme's own `key`.
+- `submitted_on`: the date a person gave, or the imported one while the row is not back in preparation.
 
 `deadline_on` is `coalesce(person's own date, the call's deadline, the task's date)`.
 
@@ -64,8 +67,12 @@ purpose, usefulness, opportunity_keys (text[])`.
 
 ### `api.decide(p_project, p_keys text[], p_to text, p_seen jsonb, p_reason text, p_question text, p_person uuid) → integer`
 The only way a status changes. Moves every row in `p_keys` to `p_to` and returns how many there were; if one of them
-cannot move, none does. `p_seen` maps each key to the `state` the person had on screen: when a row has moved on since,
-the call raises `changed_meanwhile: KEY, KEY` and writes nothing. Two calls at once run one after the other.
+cannot move, none does. `p_seen` maps each key to what the person had on screen,
+`{"KEY": {"state": "w_toku", "decided_at": "…", "deadline_on": "2027-03-01"}}`, all three as `api.items` returned them:
+when a row has been decided on or has moved since, or its deadline has, the call raises `changed_meanwhile: KEY, KEY`
+and writes nothing. `decided_at` matters because two decisions can share a state (*w przygotowaniu* and *złożone* are
+both `w_toku`); it is compared to the millisecond. `deadline_on` matters because a programme parked just after its
+deadline moved would never wake for it. Two calls at once, or a call during an import, run one after the other.
 
 *Open* means the states `ocena`, `zgoda`, `pytanie`, `obserwujemy`, `odpuszczone`, `nie_dla_nas`, `odrzucone_claude`
 and `minal`.
@@ -79,9 +86,9 @@ and `minal`.
 | `decyzja` | `w_toku` | owner | the same |
 | `decyzja` | `zakonczone` | owner; anyone when `new_edition` | the same |
 | `przygotowanie` | any state | owner | `p_person` with access to the project, unless somebody leads already or the row is an application; clears the submission date |
-| `zlozone` | `w_toku`, `zakonczone` | anyone | fills `submitted_on` with today when nothing is known |
+| `zlozone` | `w_toku`; `zakonczone` unless `new_edition` | anyone | fills `submitted_on` with today when nothing is known |
 | `przyznane`, `odrzucone` | `w_toku`, `zakonczone` | anyone | |
-| `cofnij` | the caller's own last decision, at most 15 minutes old | whoever made it | restores the row as it was; `p_seen` is ignored |
+| `cofnij` | the caller's own last decision, at most 15 minutes old | whoever made it | restores the row as it was, except a lead or a submission date somebody has changed since; `p_seen` is ignored |
 
 An application takes only the four stages and `cofnij`; a task takes nothing. The reason and the question live as long
 as the decision they belong to; the history keeps them. Raises `unknown_project`, `unknown_item`, `bad_value`,
@@ -93,20 +100,26 @@ accepted; any other key raises `unknown_field`:
 
 `owner, priority, working_deadline, note, folder_url, submitted_on, pinned, reviewed_at, handed_over_at, handover_text`
 
-`owner` is the id of a person who can see the project; anything else raises `bad_value`. A JSON `null` or an empty
-string clears the field. `changed_at` is set automatically. Raises `unknown_project`, `unknown_item`, `unknown_field`
-or `bad_value` (a value the column's check constraint refuses).
+`owner` is the id of a person who can see the project; anything else raises `bad_value`. While a programme is in
+`w_toku` only the owner may change it (`not_an_owner`), and nobody may clear it (`bad_value`). `folder_url` is an http
+or https address. A JSON `null` or an empty string clears the field. `changed_at` is set automatically. The last save
+wins: there is no `p_seen` here. Raises `unknown_project`, `unknown_item`, `unknown_field`, `not_an_owner` or
+`bad_value` (also for a value the column's check constraint refuses).
 
 ### `api.add_item(p_project, p_title text, p_item_type text, p_related_key text, p_url text, p_deadline date, p_anyway boolean) → text`
 Adds a row a person typed in — a programme, a task or an application — and returns its key (`OWN-0001`; one sequence
 for all workspaces, a number is never used twice). Everything after `p_item_type` is optional; `p_url` (http or https)
-and `p_deadline` belong to a programme only. A programme goes to the queue. When the workspace already has a programme
-with the same link or the same name, even one that was turned down, the call raises `already_exists: KEY`, unless
-`p_anyway` is true. Raises `unknown_project`, `bad_value` or `unknown_item`.
+and `p_deadline` belong to a programme only. A programme goes to the queue; an application starts as `przygotowanie`,
+whoever adds it, and says nothing about the programme it was filed in. When the workspace already has a programme with
+the same link or the same name, even one that was turned down, the call raises `already_exists: KEY`, unless `p_anyway`
+is true. Links are the same regardless of http or https, `www.`, case, a slash at the end, the part after `#` and tracking parameters
+(`utm_…`, `fbclid`, `gclid`); names regardless of case and spacing. Raises `unknown_project`, `bad_value` or
+`unknown_item`.
 
 ### `api.remove_item(p_project text, p_key text) → integer`
 Soft-deletes a row by setting `deleted_at`. Only rows added by hand can be removed — an imported row is never
-deleted, because the next import would bring it back. Raises `unknown_item` or `not_your_row`.
+deleted, because the next import would bring it back. A programme somebody has decided on only the owner may remove.
+Raises `unknown_item`, `not_your_row` or `not_an_owner`.
 
 ### `api.history(p_project text, p_key text) → setof history_row`
 `at, kind, author, from_status, to_status, body`, newest first. Decisions, undos, opinions and answers in one list:
@@ -130,7 +143,11 @@ database owner may run it yet. It takes a whole load in one call and writes all 
 
 `p_rows` is an array of `{"project": "kih", "src": "items" | "resources" | "answers", "row": {…}}`. `row` is the
 dashboard export's record: every row has a `key`, an item also a `typ` (`program`, `zgłoszenie` or `zadanie`), and a
-key that is absent means *not known*, so it empties the column. On top of the dashboard's own keys:
+key that is absent means *not known*, so it empties the column. Dates are `YYYY-MM-DD`, except `data_na_stronie`. Two
+things are not emptied: a link or deadline somebody typed with a programme stays until the export first gives one, and
+`powiazany` left out keeps the old connection. `status0` is Claude's verdict: on a programme already loaded it cannot
+start or end `w_toku` or `zakonczone`. `nabor` describes the same edition as `termin0`: the date of a new edition comes
+with `zapowiedziany` or `cykliczny`, never with `zakończony`. On top of the dashboard's own keys:
 
 | key | on | goes to |
 |---|---|---|
@@ -139,18 +156,22 @@ key that is absent means *not known*, so it empties the column. On top of the da
 | `zlozono0` | application | `item.seed_submitted_on` |
 | `powiazany` | task, application | `item.related_item_id`: the programme it belongs to or was filed in |
 | `zastepuje`: `OWN-0007` | programme | this row takes over the programme added by hand, which keeps its decisions and opinions |
-| `ref`, `pytanie_z`, `odpowiedz` | answer | `opinion`: `import_ref`, `asked_at`, `body`; `key` says which programme |
+| `ref`, `pytanie_z`, `odpowiedz` | answer | `opinion`: `import_ref`, `asked_at`, `body`; `key` says which programme, by its `OWN-` key too when the same load has it under `zastepuje` |
 
 **One rule for whoever exports: an export always lists every programme and application already loaded, closed calls
-included, for both projects at once.** What is left out counts as removed. `answers` can travel alone.
-`pytanie_z` is `decided_at` copied exactly as `api.items` returned it, microseconds included; rounded down, the answer
-would look older than its question and the programme would keep waiting.
+included, for both projects at once.** What is left out counts as removed, a whole project too. `answers` can travel
+alone; the same `ref` sent again corrects the answer. `pytanie_z` is `decided_at` as `api.items` returned it, to the millisecond at least; cut shorter, the answer
+would look older than its question and the programme would keep waiting. When the projects disagree on a shared fact,
+`kih` wins.
 
-It returns `{"opportunities":{"added","updated"},"items":{"added","updated"},"answers","deadlines_changed"}` and raises:
+It returns `{"opportunities":{"added","updated"},"items":{"added","updated"},"answers","deadlines_changed"}` and raises
+the errors below. The first two arrive together, joined with `; `, so consent covers everything that was named:
 
 | error | meaning | `p_force` lets it through |
 |---|---|---|
 | `would_remove: 3` | programmes and applications the load leaves out | yes, they stay as they were |
 | `too_many_changes: deadlines 5 of 20`, `… scores …` | more than 20% of the programmes in the load would change | yes |
 | `adopt_conflict: OWN-0007` | the project already has the programme that is to take this row over | no |
-| `unknown_project`, `unknown_item`, `bad_value`, with the code or key | a malformed load | no |
+| `unknown_project: x`, `unknown_item: KEY` | a project or a programme we do not have | no |
+| `bad_value: KEY` | a row that cannot be read: a name, a date or a number is wrong, a row is keyed `OWN-…`, or a `ref` is used for two answers | no |
+| `bad_value: opportunity_call_state_check` | a word outside its vocabulary; the name says which | no |

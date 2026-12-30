@@ -12,6 +12,45 @@ create index member_project_by_project on grants.member_project (project_id);
 comment on table grants.member_project is
   'Projects granted to members. Rows are added by the owner; the owner needs none.';
 
+-- Sign-in compares addresses without regard to case; two rows for one person would lock them out.
+create unique index member_email_once on grants.member (lower(email));
+
+-- The caller's row on the allowlist. The first call of an allowlisted e-mail binds the row to the account; so does the
+-- first call after the owner deleted that account and set it up again.
+create or replace function private.current_member()
+returns grants.member
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid    uuid := auth.uid();
+  v_email  text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  v_member grants.member;
+begin
+  if v_uid is null then
+    return null;
+  end if;
+
+  select * into v_member from grants.member m where m.auth_id = v_uid;
+  if found then
+    return v_member;
+  end if;
+
+  update grants.member m
+     set auth_id = v_uid
+   where (m.auth_id is null or not exists (select 1 from auth.users u where u.id = m.auth_id))
+     and lower(m.email) = v_email
+  returning * into v_member;
+  if not found then
+    -- another call of the same person, a moment earlier, may have bound it
+    select * into v_member from grants.member m where m.auth_id = v_uid;
+  end if;
+
+  return v_member;
+end;
+$$;
+
 create function private.sees_project(p_member grants.member, p_project uuid)
 returns boolean
 language sql
@@ -139,7 +178,7 @@ begin
     coalesce(i.next_step, i.seed_next_step),
     coalesce(i.next_step_due, i.seed_next_step_due),
     coalesce(lead.name, i.seed_owner),
-    i.owner_before, i.note, i.folder_url, i.reason, coalesce(i.submitted_on, i.seed_submitted_on),
+    i.owner_before, i.note, i.folder_url, i.reason, private.submitted_on(i),
     i.pinned, i.reviewed_at, i.handed_over_at, i.handover_text,
     i.added_by_hand, i.changed_at,
     r.legacy_key,
@@ -158,16 +197,26 @@ begin
     private.start_by(w.deadline_on, o.effort_days),
     o.effort_days, i.value_score, o.previous_deadline_on,
     coalesce(w.state = 'zakonczone'
-             and private.reopened(o, coalesce(i.decided_at, i.imported_at), v_today), false),
+             and private.reopened(o, private.decided_since(i), v_today), false),
     i.question, i.owner_id, i.decided_at, decider.name,
     coalesce((
       select jsonb_agg(jsonb_build_object(
                          'key', a.legacy_key, 'title', a.title, 'edition', a.edition,
-                         'submitted_on', coalesce(a.submitted_on, a.seed_submitted_on),
-                         'status', coalesce(a.status, a.seed_status))
-                       order by coalesce(a.submitted_on, a.seed_submitted_on) desc nulls last, a.legacy_key desc)
-      from grants.item a
-      where a.related_item_id = i.id and a.item_type = 'zgloszenie' and a.deleted_at is null
+                         'submitted_on', a.submitted_on, 'status', a.status)
+                       order by a.submitted_on desc nulls last, a.legacy_key desc)
+      from (
+        select a.legacy_key, a.title, a.edition, private.submitted_on(a) as submitted_on,
+               coalesce(a.status, a.seed_status) as status
+        from grants.item a
+        where a.related_item_id = i.id and a.item_type = 'zgloszenie' and a.deleted_at is null
+        union all
+        -- filed in the app, finished, and assessed or taken again since
+        select i.legacy_key, i.title, null, (c.before->>'submitted_on')::date, c.from_status
+        from (select h.*, lead(h.kind) over (order by h.id) as next_kind
+              from grants.status_change h where h.item_id = i.id) c
+        where i.item_type = 'program' and c.kind = 'decyzja' and c.from_status in ('przyznane', 'odrzucone')
+          and c.to_status in ('decyzja', 'przygotowanie') and c.next_kind is distinct from 'cofniecie'
+      ) a
     ), '[]'::jsonb)
   from grants.item i
   left join grants.opportunity o on o.id = i.opportunity_id
@@ -217,7 +266,8 @@ begin
 end;
 $$;
 
--- Only a row somebody typed in can be removed: an imported row would come back with the next import.
+-- Only a row somebody typed in can be removed: an imported row would come back with the next import. A programme
+-- somebody has decided on is the owner's to remove: otherwise a taken one could be made to disappear.
 create or replace function api.remove_item(p_project text, p_key text)
 returns integer
 language plpgsql
@@ -227,19 +277,26 @@ as $$
 declare
   v_project uuid;
   v_own     boolean;
+  v_decided boolean;
   v_changed integer;
 begin
   v_project := private.require_project(p_project);
 
-  select i.added_by_hand into v_own
+  select i.added_by_hand,
+         i.item_type = 'program' and i.decided_at is not null
+    into v_own, v_decided
   from grants.item i
-  where i.project_id = v_project and i.legacy_key = p_key and i.deleted_at is null;
+  where i.project_id = v_project and i.legacy_key = p_key and i.deleted_at is null
+  for update;
 
   if v_own is null then
     raise exception 'unknown_item';
   end if;
   if not v_own then
     raise exception 'not_your_row';
+  end if;
+  if v_decided and (private.require_member()).role <> 'owner' then
+    raise exception 'not_an_owner' using errcode = '42501';
   end if;
 
   update grants.item i

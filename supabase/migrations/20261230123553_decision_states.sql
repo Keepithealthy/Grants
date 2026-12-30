@@ -12,11 +12,16 @@ alter table grants.opportunity
   add column effort_days          numeric(5,1) check (effort_days >= 0),
   add column previous_deadline_on date,
   add column deadline_changed_at  timestamptz,
-  add column opened_at            timestamptz;
+  add column opened_at            timestamptz,
+  -- written once, by whoever typed the programme in
+  add column typed_url            text,
+  add column typed_deadline_on    date;
 comment on column grants.opportunity.effort_days is
   'Claude''s estimate of working days for one application. Always shown as an estimate.';
 comment on column grants.opportunity.opened_at is
-  'When an import first saw this call turn active. Null when it was active on its first load.';
+  'When an import last saw this call open (aktywny or stały) after it was not. Null when it was open on its first load.';
+comment on column grants.opportunity.typed_deadline_on is
+  'The deadline a person typed. The import keeps it in deadline_on until the export knows one.';
 
 alter table grants.item
   drop constraint item_status_vocabulary,
@@ -80,6 +85,17 @@ immutable
 set search_path = ''
 as $$ select p_deadline - ceil(p_effort_days * 7 / 5)::integer $$;
 
+-- When an application was filed. The imported date holds only while nobody has moved the row back before filing.
+create function private.submitted_on(i grants.item)
+returns date
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(i.submitted_on,
+                  case when i.status is null or i.status in ('zlozone', 'przyznane', 'odrzucone') then i.seed_submitted_on end)
+$$;
+
 -- Whether a call has something new to offer since a decision: another deadline that is still ahead, or it opened.
 create function private.reopened(o grants.opportunity, p_since timestamptz, p_today date)
 returns boolean
@@ -88,8 +104,27 @@ immutable
 set search_path = ''
 as $$
   select coalesce(o.deadline_changed_at > p_since and o.deadline_on >= p_today, false)
-      or coalesce(o.opened_at > p_since and o.call_state = 'aktywny'
+      or coalesce(o.opened_at > p_since and o.call_state in ('aktywny', 'stały')
                   and coalesce(o.deadline_on >= p_today, true), false)
+$$;
+
+-- The moment reopened() compares with: the last decision or, before any, the first load. A finished programme counts
+-- from when it was filed: its result is typed in months later, when the next edition may be known already.
+create function private.decided_since(i grants.item)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    case when coalesce(i.status, i.seed_status) in ('przyznane', 'odrzucone') then (
+      select max(c.changed_at)
+      from (select h.*, lead(h.kind) over (order by h.id) as next_kind
+            from grants.status_change h where h.item_id = i.id) c
+      where c.kind = 'decyzja' and c.to_status in ('przygotowanie', 'zlozone')
+        and c.next_kind is distinct from 'cofniecie') end,
+    i.decided_at, i.imported_at)
 $$;
 
 -- The first rule that matches wins. The table in docs/DATA_MODEL.md lists them in the same order.
@@ -121,11 +156,12 @@ begin
   end if;
   if v_status = 'wyjasnic' and not exists (
     select 1 from grants.opinion a
-    where a.item_id = i.id and a.kind = 'odpowiedz' and a.asked_at >= i.decided_at
+    -- JavaScript keeps milliseconds only, so the time of the question may come back cut short
+    where a.item_id = i.id and a.kind = 'odpowiedz' and a.asked_at >= date_trunc('milliseconds', i.decided_at)
   ) then
     return 'pytanie';
   end if;
-  if v_status = 'obserwuje' and not private.reopened(o, coalesce(i.decided_at, i.imported_at), p_today) then
+  if v_status = 'obserwuje' and not private.reopened(o, private.decided_since(i), p_today) then
     return 'obserwujemy';
   end if;
   if v_deadline < p_today or o.call_state = 'zakończony' then
@@ -139,6 +175,8 @@ revoke all on function
   private.warsaw_day(timestamptz),
   private.today(),
   private.start_by(date, numeric),
+  private.submitted_on(grants.item),
   private.reopened(grants.opportunity, timestamptz, date),
+  private.decided_since(grants.item),
   private.item_state(grants.item, grants.opportunity, date)
 from public;

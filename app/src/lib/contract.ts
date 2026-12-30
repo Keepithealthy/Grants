@@ -251,8 +251,11 @@ export type DecideTo = 'decyzja' | 'zgoda' | 'przygotowanie' | 'zlozone' | 'przy
 
 export interface DecideArgs {
   to: DecideTo;
-  /** The state of each row as the person saw it; the call is refused when one has changed since. */
-  seen: Record<string, State | null>;
+  /**
+   * Each row as the person saw it; the call is refused when one has been decided on or has moved since, or its
+   * deadline has. Pass `decided_at` on as it came from api.items.
+   */
+  seen: Record<string, Pick<ItemRow, 'state' | 'decided_at' | 'deadline_on'>>;
   /** Required for `nie`, 1–300 characters. */
   reason?: string;
   /** Required for `wyjasnic`, 1–1000 characters. */
