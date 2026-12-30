@@ -1,0 +1,25 @@
+/** Where things stand on an axis of ninety days that starts today, in percent. */
+import type { ItemRow } from './contract';
+import { daysBetween, parseDate } from './queue';
+
+const DAYS = 90;
+const at = (days: number) => Math.round(days / DAYS * 1000) / 10;
+
+/** From the day work must start to the deadline; null when the deadline is not on the axis. Filed is nothing to prepare. */
+export function bar(row: ItemRow, today: string): { from: number; to: number } | null {
+  const end = daysBetween(today, row.deadline_on ?? '');
+  if (end === null || end < 0 || end > DAYS) return null;
+  const start = row.status === 'zlozone' ? null : daysBetween(today, row.start_by ?? '');
+  return { from: at(Math.max(0, start ?? end)), to: at(end) };
+}
+
+const monthName = new Intl.DateTimeFormat('pl-PL', { month: 'long', timeZone: 'UTC' });
+
+/** The first day of every month on the axis. */
+export function months(today: string): { at: number; label: string }[] {
+  const now = parseDate(today);
+  if (!now) return [];
+  return [1, 2, 3].map((n) => new Date(Date.UTC(now.y, now.m - 1 + n, 1)))
+    .map((first) => ({ at: at(daysBetween(today, first.toISOString().slice(0, 10)) ?? 0), label: monthName.format(first) }))
+    .filter((month) => month.at <= 100);
+}

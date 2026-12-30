@@ -31,10 +31,7 @@ export function DecisionBar(props: BarProps) {
   const deciding = useDeciding();
 
   async function decide(to: DecideTo, extra?: Extra) {
-    if (!await deciding.decide([row], to, extra)) {
-      afterRender(() => { if (!document.activeElement || document.activeElement === document.body) focusCard(); });
-      return false;
-    }
+    if (!await deciding.decide([row], to, extra)) return false;
     if (!onDecided?.(to)) {
       afterRender(() => {
         const first = to === 'decyzja' && bar.current?.querySelector<HTMLElement>('button');

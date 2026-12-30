@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test';
+import { ACCOUNTS, line, message, signIn } from './helpers';
+
+test.describe('in progress', () => {
+  test('lists what we take, preparation first, with who leads and the next step', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/w-toku');
+    await expect(page.locator('tbody .n')).toHaveText([
+      'Prototyp MedTech', 'Akcelerator Klinika Jutra', 'Laboratorium Zdrowych Miast', 'Wizytówka Innowacji', 'Sieć Aniołów Zdrowia']);
+    await expect(line(page, 'Prototyp MedTech')).toContainText(ACCOUNTS.owner.name);
+    await expect(line(page, 'Prototyp MedTech')).toContainText('Wysłać kosztorys do księgowości');
+    await expect(line(page, 'Laboratorium Zdrowych Miast')).toContainText('Osoba z arkusza');
+    await expect(line(page, 'Laboratorium Zdrowych Miast').getByRole('cell').last()).toHaveText('–');
+    await expect(line(page, 'Sieć Aniołów Zdrowia').getByRole('cell').nth(3)).toHaveText('–');
+  });
+
+  test('the owner changes who leads, a member only reads it', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/w-toku');
+    await expect(page.getByLabel('Prowadzi: Prototyp MedTech')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Wyloguj' }).click();
+    await signIn(page, 'owner', '#/kih/w-toku');
+    const lead = page.getByLabel('Prowadzi: Prototyp MedTech');
+    await lead.selectOption({ label: ACCOUNTS.member.name });
+    await expect(message(page)).toContainText(`Prototyp MedTech: prowadzi ${ACCOUNTS.member.name}`);
+    await page.reload();
+    await expect(lead.locator('option:checked')).toHaveText(ACCOUNTS.member.name);
+  });
+
+  test('somebody known only by name has to be replaced before the stage goes back', async ({ page }) => {
+    await signIn(page, 'owner', '#/kih/w-toku');
+    const name = 'Laboratorium Zdrowych Miast';
+    await expect(page.getByLabel(`Prowadzi: ${name}`).locator('option:checked')).toHaveText('Osoba z arkusza');
+    await page.getByLabel(`Etap: ${name}`).selectOption({ label: 'Złożone' });
+    await expect(message(page)).toContainText(`${name}: złożone`);
+    const back = page.getByLabel(`Etap: ${name}`).locator('option', { hasText: 'Przygotowanie' });
+    await expect(back).toBeDisabled();
+    await page.getByLabel(`Prowadzi: ${name}`).selectOption({ label: ACCOUNTS.owner.name });
+    await expect(back).toBeEnabled();
+  });
+
+  test('a member moves the stage; what is over leaves the list and is found among the finished', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/w-toku');
+    const stage = page.getByLabel('Etap: Akcelerator Klinika Jutra');
+    await stage.selectOption({ label: 'Złożone' });
+    await expect(message(page)).toContainText('Akcelerator Klinika Jutra: złożone');
+    await expect(line(page, 'Akcelerator Klinika Jutra')).toBeVisible();
+    await expect(stage.locator('option', { hasText: 'Przygotowanie' })).toBeDisabled();
+    await stage.selectOption({ label: 'Odrzucone' });
+    await expect(line(page, 'Akcelerator Klinika Jutra')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await page.goto('/#/kih/programy');
+    await page.getByLabel('Stan').selectOption({ label: 'Zakończone' });
+    await expect(line(page, 'Akcelerator Klinika Jutra')).toContainText('Odrzucone');
+    await message(page).getByRole('button', { name: 'Cofnij' }).click();
+    await expect(line(page, 'Akcelerator Klinika Jutra')).toHaveCount(0);
+  });
+
+  test('says when we have not taken anything yet', async ({ page }) => {
+    await signIn(page, 'owner', '#/senior/w-toku');
+    await expect(page.getByText('Program pojawi się tu, gdy Jan wybierze „Bierzemy”.')).toBeVisible();
+  });
+});

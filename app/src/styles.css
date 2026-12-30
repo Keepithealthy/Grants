@@ -221,9 +221,12 @@ td select{height:34px;font-size:14px}
 .b[aria-disabled=true]{cursor:default}
 .says{flex-wrap:wrap}.says b,.full b{font-weight:600}.says select{width:auto}
 .note{display:block}
+h2.gh{font:600 var(--fs)/1.45 Montserrat,sans-serif;color:inherit}
+.names{display:flex;flex-wrap:wrap;gap:2px 16px}.names .a{text-align:left}
 dl.one{grid-template-columns:auto 1fr}
 .talk b{font-weight:600}
 .cols.past{display:block}
 h1[tabindex],h3[tabindex],.empty[tabindex]{outline:0}
+@media(min-width:700px){.pk{table-layout:fixed}.pk th:nth-child(3){width:20%}.pk th:nth-child(4){width:24%}.pk th:nth-child(5){width:138px}.pk th:nth-child(6){width:206px}.pk td:nth-child(n+3){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @media(max-width:1023px){.me{order:4;padding:0}.me span{display:none}}
 @media(max-width:699px){.says b{flex-basis:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.top h1:not(.keep){display:block;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.me button{min-height:34px}}

@@ -1,16 +1,19 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { MemberRow } from './lib/contract';
 import { formatRoute, useRoute } from './lib/route';
-import type { View } from './lib/route';
 import { supabaseConfigured } from './lib/supabase';
 import { warsawToday } from './lib/queue';
 import { DecidingProvider, useDecidingValue } from './data/deciding';
 import { useItems } from './data/grants';
+import { AddProgramme } from './features/add/AddProgramme';
 import { useAuth } from './features/auth/AuthProvider';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { CardPanel } from './features/card/CardPanel';
 import { OpenCard } from './features/card/OpenCard';
+import { DeadlinesScreen } from './features/deadlines/DeadlinesScreen';
 import { DecisionsScreen } from './features/decisions/DecisionsScreen';
+import { ProgrammesScreen } from './features/programmes/ProgrammesScreen';
+import { ProgressScreen } from './features/progress/ProgressScreen';
 import { Shell } from './features/shell/Shell';
 import { ToastProvider } from './features/shell/Toast';
 
@@ -48,14 +51,15 @@ export function App() {
   return <ToastProvider><Workspace member={member} onSignOut={() => void signOut()} /></ToastProvider>;
 }
 
-const HEADINGS: Record<View, string> = { decyzje: 'Decyzje', terminy: 'Terminy', 'w-toku': 'W toku', programy: 'Programy' };
 const clock = new Intl.DateTimeFormat('pl-PL', { hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Warsaw' });
 
 function Workspace({ member, onSignOut }: { member: MemberRow; onSignOut: () => void }) {
   const [route, go] = useRoute(member.projects);
   const items = useItems(route.project);
   const deciding = useDecidingValue(route, go);
+  const [adding, setAdding] = useState(false);
   const isOwner = member.role === 'owner';
+  const today = warsawToday();
 
   // An address of a project this person cannot see, or a mistyped one, does not stay in the bar.
   useEffect(() => { if (window.location.hash !== formatRoute(route)) go(route, true); }, [route, go]);
@@ -73,21 +77,23 @@ function Workspace({ member, onSignOut }: { member: MemberRow; onSignOut: () => 
       </div>
     );
   } else {
-    const props = { rows: items.data, today: warsawToday(), route, go, isOwner };
-    screen = route.view === 'decyzje' ? <DecisionsScreen key={route.project} {...props} /> : (
+    const props = { rows: items.data, today, route, go, isOwner };
+    const Screen = { decyzje: DecisionsScreen, terminy: DeadlinesScreen, 'w-toku': ProgressScreen, programy: ProgrammesScreen }[route.view];
+    screen = (
       <>
-        <h1 tabIndex={-1}>{HEADINGS[route.view]}</h1>
-        {route.key && <CardPanel programme={route.key} go={go}><OpenCard {...props} /></CardPanel>}
+        <Screen key={route.project} {...props} />
+        {route.key && route.view !== 'decyzje' && <CardPanel programme={route.key} go={go}><OpenCard {...props} /></CardPanel>}
       </>
     );
   }
 
   return (
-    <Shell member={member} route={route} go={go} waiting={waiting} onAdd={() => {}} onSignOut={onSignOut}>
+    <Shell member={member} route={route} go={go} waiting={waiting} onAdd={() => setAdding(true)} onSignOut={onSignOut}>
       {items.isRefetchError && (
         <p className="stale" role="status">Nie udało się odświeżyć. Dane z godz. {clock.format(items.dataUpdatedAt)}.</p>
       )}
       <DecidingProvider value={deciding}>{screen}</DecidingProvider>
+      {adding && <AddProgramme project={route.project} today={today} go={go} onClose={() => setAdding(false)} />}
     </Shell>
   );
 }

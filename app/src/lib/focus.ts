@@ -14,3 +14,11 @@ export function focusRow(key: string | null) {
 
 /** After the screen has been drawn with whatever has just been saved. */
 export const afterRender = (move: () => void) => { setTimeout(move); };
+
+/** The open card, or the screen's heading when there is none. */
+export const focusScreen = () => (document.getElementById(CARD_TITLE) ? focusCard() : focusHeading());
+
+/** What was pressed may be gone once its result is on the screen. */
+export const keepFocus = () => afterRender(() => {
+  if (!document.activeElement || document.activeElement === document.body) focusScreen();
+});

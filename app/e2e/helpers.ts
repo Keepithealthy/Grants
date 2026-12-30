@@ -39,3 +39,6 @@ export const press = (page: Page, name: string) => bar(page).getByRole('button',
 /** The message after an action. */
 export const message = (page: Page): Locator => page.getByRole('status').locator('.toast');
 export const countOf = async (page: Page, name: string): Promise<number> => Number(await tab(page, name).locator('b').innerText());
+export const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Karta programu' });
+/** A row of a table, by the programme in it. */
+export const line = (page: Page, name: string): Locator => page.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) });

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemRow } from './contract';
 import {
-  GROUP_PL, about, blockers, byStart, checkedText, daysBetween, deadlineCell, deadlineLong, deadlineShort, decisionText, find, fold, formatDay, formatDayYear,
-  gaps, groupOf, parseDate, queue, scores, startText, stateText, toneOf, warsawToday, workdays,
+  GROUP_PL, about, blockers, byDeadline, byStart, checkedText, daysBetween, deadlineCell, deadlineLong, deadlineShort, decisionText, find, fold, formatDay, formatDayYear,
+  gaps, groupOf, kinds, parseDate, queue, scores, startText, stateText, toneOf, warsawToday, workdays,
 } from './queue';
 
 const today = '2027-01-10';
@@ -239,5 +239,22 @@ describe('what somebody decided', () => {
     expect(decisionText('decyzja', null)).toBe('Wraca do oceny');
     expect(decisionText('zlozone', null)).toBe('Etap: złożone');
     expect(decisionText('przygotowanie', 'Jan', 'zlozone')).toBe('Etap: w przygotowaniu');
+  });
+});
+
+describe('the full list', () => {
+  it('starts with the nearest deadline; without a date comes next, and what is over last', () => {
+    const rows = [
+      row({ title: 'dawno', deadline_on: '2026-06-01', state: 'minal' }), row({ title: 'zamknięty', state: 'minal' }),
+      row({ title: 'bez daty' }), row({ title: 'wczoraj', deadline_on: '2027-01-09', state: 'nie_dla_nas' }),
+      row({ title: 'później', deadline_on: '2027-03-01' }), row({ title: 'dziś', deadline_on: '2027-01-10' }),
+    ];
+    expect(rows.sort(byDeadline(today)).map((r) => r.title)).toEqual(['dziś', 'później', 'bez daty', 'zamknięty', 'wczoraj', 'dawno']);
+  });
+
+  it('knows a kind once, however it was typed', () => {
+    const rows = [row({ kind: 'Konkurs' }), row({ kind: 'grant' }), row({ kind: 'konkurs' }), row({ kind: null }), row({ kind: 'Grant B+R' })];
+    expect(kinds(rows)).toEqual(['Grant', 'Grant B+R', 'Konkurs']);
+    expect(find(rows, { text: '', state: '', kind: 'Konkurs' })).toHaveLength(2);
   });
 });

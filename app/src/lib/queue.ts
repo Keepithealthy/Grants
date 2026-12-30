@@ -141,6 +141,19 @@ export function byStart(today: string): (a: ItemRow, b: ItemRow) => number {
     || a.title.localeCompare(b.title, 'pl');
 }
 
+/** For the full list: what can still be filed, the nearest first; then what has no date; then what is over. */
+export function byDeadline(today: string): (a: ItemRow, b: ItemRow) => number {
+  const place = (row: ItemRow) => {
+    const days = daysLeft(row, today);
+    if (row.state === 'minal' || (days ?? 0) < 0) return [2, -(days ?? 0)] as const;
+    return days === null ? [1, 0] as const : [0, days] as const;
+  };
+  return (a, b) => {
+    const [groupA, daysA] = place(a), [groupB, daysB] = place(b);
+    return groupA - groupB || daysA - daysB || a.title.localeCompare(b.title, 'pl');
+  };
+}
+
 /** The programmes in one state, in the order to look at them. Empty groups are left out. */
 export function queue(rows: ItemRow[], state: State, today: string): { group: Group; rows: ItemRow[] }[] {
   const waiting = rows.filter((r) => r.item_type === 'program' && r.state === state).sort(byStart(today));
@@ -238,13 +251,17 @@ export function stateText(row: ItemRow): string {
   return row.state ? STATE_PL[row.state] : '';
 }
 
+/** Every kind there is, once: the import writes some with a small letter. */
+export const kinds = (rows: ItemRow[]): string[] =>
+  [...new Set(rows.flatMap((r) => (r.kind ? [capital(r.kind)] : [])))].sort((a, b) => a.localeCompare(b, 'pl'));
+
 export interface Filter { text: string; state: State | ''; kind: string }
 
 /** Without a state: every programme except those Claude turned down. Applications show only in the states they can have. */
 export function find(rows: ItemRow[], { text, state, kind }: Filter): ItemRow[] {
   const words = fold(text).split(/\s+/).filter(Boolean);
   return rows.filter((r) => {
-    if (r.item_type === 'zadanie' || (kind && r.kind !== kind)) return false;
+    if (r.item_type === 'zadanie' || (kind && capital(r.kind ?? '') !== kind)) return false;
     if (state ? r.state !== state : r.item_type !== 'program' || r.state === 'odrzucone_claude') return false;
     const where = fold(`${r.title} ${r.operator ?? ''}`);
     return words.every((word) => where.includes(word));

@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useToast } from '../features/shell/Toast';
 import { ApiError } from '../lib/api';
 import type { DecideTo, ItemRow, PersonRow } from '../lib/contract';
-import { CARD_TITLE, afterRender, focusCard, focusHeading } from '../lib/focus';
+import { afterRender, focusScreen, keepFocus } from '../lib/focus';
 import { decisionText, inline, resultText } from '../lib/queue';
 import type { Go, Route } from '../lib/route';
 import { useCurrentItems, useDecide } from './grants';
@@ -50,9 +50,12 @@ export function useDecidingValue(route: Route, go: Go): Deciding {
   return useMemo(() => {
     const { project } = route;
 
-    const tell = (error: unknown) => {
+    const tell = (error: unknown, rows: Pick<ItemRow, 'key' | 'title'>[] = []) => {
       if (!(error instanceof ApiError)) throw error;
-      toast.fail(error.message);
+      const changed = rows.filter((r) => error.keys.includes(r.key)).map((r) => r.title);
+      const names = changed.slice(0, 3).join(', ') + (changed.length > 3 ? ` i jeszcze ${changed.length - 3}` : '');
+      toast.fail(error.code === 'changed_meanwhile' && rows.length > 1
+        ? `Nic nie zostało zapisane. Ktoś właśnie zmienił: ${names}.` : error.message);
     };
 
     async function takeBack(keys: string[]) {
@@ -62,7 +65,7 @@ export function useDecidingValue(route: Route, go: Go): Deciding {
       setReturned((n) => n + 1);
       const [key] = keys, here = now.current;
       if (keys.length === 1 && key && here.view === 'decyzje' && here.project === project) go({ key }, here.key !== null);
-      afterRender(() => (document.getElementById(CARD_TITLE) ? focusCard() : focusHeading()));
+      afterRender(focusScreen);
     }
 
     return {
@@ -72,7 +75,7 @@ export function useDecidingValue(route: Route, go: Go): Deciding {
         const keys = rows.map((r) => r.key);
         try {
           if (await decide(rows, to, { reason, question, person: person?.id }) === null) return false;
-        } catch (error) { tell(error); return false; }
+        } catch (error) { tell(error, rows); keepFocus(); return false; }
 
         const [only] = rows;
         const stage = rows.every((r) => r.state === 'w_toku' || r.state === 'zakonczone');
@@ -82,6 +85,7 @@ export function useDecidingValue(route: Route, go: Go): Deciding {
         toast.show(rows.length === 1 && only ? `${only.title}: ${what}` : `Zapisano, zaznaczonych: ${rows.length}${to === 'decyzja' ? `, ${what}` : ''}`,
           () => void takeBack(keys));
         if (to === 'decyzja') setReturned((n) => n + 1);
+        keepFocus();
         return true;
       },
     };
