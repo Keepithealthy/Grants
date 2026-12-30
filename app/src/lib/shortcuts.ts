@@ -3,6 +3,7 @@
  * announces, what `<kbd>` shows and what the key does cannot drift apart.
  */
 import { useEffect, useState } from 'react';
+import { focusField } from './focus';
 
 const STORED = 'skroty';
 const WRITING = 'input:not([type="checkbox"]), textarea, select';
@@ -12,12 +13,15 @@ const reach = () => [...document.querySelectorAll('dialog[open]')].at(-1) ?? doc
 
 function press(event: KeyboardEvent) {
   const { target, key, repeat, altKey } = event;
-  if (repeat || altKey || (target instanceof Element && target.closest(WRITING))) return;
+  // Held down, an arrow goes on and on; a letter is one answer.
+  if (event.defaultPrevented || altKey || (repeat && !key.startsWith('Arrow'))) return;
+  if (target instanceof Element && target.closest(WRITING)) return;
   const name = (event.ctrlKey || event.metaKey ? 'Control+' : '') + (key.length === 1 ? key.toUpperCase() : key);
-  const found = [...reach().querySelectorAll<HTMLElement>('[aria-keyshortcuts]')].findLast((e) => e.getAttribute('aria-keyshortcuts') === name);
+  const found = [...reach().querySelectorAll<HTMLElement>('[aria-keyshortcuts]')]
+    .findLast((e) => e.getAttribute('aria-keyshortcuts')?.split(' ').includes(name));
   if (!found) return;
   event.preventDefault();
-  if (found.matches(WRITING)) found.focus();
+  if (found instanceof HTMLInputElement) focusField(found);
   else found.click();
 }
 

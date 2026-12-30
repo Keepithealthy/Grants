@@ -4,7 +4,12 @@ const place = (element: HTMLElement | null | undefined) => element?.focus({ prev
 export const CARD_TITLE = 'card-title';
 export const focusCard = () => place(document.getElementById(CARD_TITLE));
 export const focusHeading = () => place(document.querySelector<HTMLElement>('main h1'));
-export const focusSearch = () => place(document.querySelector<HTMLElement>('main [type="search"]'));
+/** What was typed in it before is still there, but chosen: the next letter takes its place. */
+export function focusField(field: HTMLInputElement | null) {
+  place(field);
+  field?.select();
+}
+export const focusSearch = () => focusField(document.querySelector<HTMLInputElement>('main [type="search"]'));
 
 /** The programme's place in the list behind the card, or the screen's heading when it is no longer there. */
 export function focusRow(key: string | null) {
@@ -18,6 +23,8 @@ export const focusAnswer = (question: 0 | 1) => place(document.querySelectorAll<
 
 /** Long enough for the second half of a double click, too short to notice. */
 export const DOUBLE_CLICK_MS = 400;
+/** Until then a message has to stay under the pointer: what is behind it was not meant. */
+export const doubleClickOver = () => new Promise<void>((over) => { setTimeout(over, DOUBLE_CLICK_MS); });
 
 let presses = 0;
 // The message about what has been saved is not something else to go on to.

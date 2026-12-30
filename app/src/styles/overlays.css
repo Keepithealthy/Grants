@@ -30,17 +30,50 @@
   }
 
   .panel-bar {
+    --side: 22px; /* the arrow, not the box around it, stands over the text of the card */
+    --high: 39px;
     flex: none;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    height: 40px;
-    padding: 0 20px 0 28px;
+    gap: 0 12px;
+    padding: 0 var(--side);
     border-bottom: 1px solid var(--line);
     background: var(--canvas);
 
-    .steps { align-self: center; margin-left: auto; }
+    > .link { height: var(--high); }
+    .steps { align-self: center; margin: 0 -4px 0 auto; }
     .named { flex: 1; opacity: 0; font-weight: 600; }
+
+    /* What came of a decision, in a row of its own under the rest of the bar ... */
+    > [role="status"] {
+      order: 1;
+      flex: 1 0 calc(100% + 2 * var(--side));
+      margin-inline: calc(-1 * var(--side));
+      border-top: 1px solid var(--line);
+
+      &:empty { position: absolute; border: 0; }
+      p { padding-inline: calc(var(--side) + 2px) var(--side); }
+    }
+  }
+
+  /* ... or in its free middle, where nothing in the card has to make room for it. Only the name gives way when it is long */
+  @media (min-width: 700px) {
+    .panel-bar:has(.toast):not(:has(.failed, p + p)) {
+      .named { display: none; }
+
+      > [role="status"] {
+        order: 0;
+        flex: 1;
+        margin: 0;
+        border: 0;
+
+        .toast { background: none; }
+        p { min-height: var(--high); padding: 0; }
+        p > span { flex: 0 1 auto; display: flex; gap: 0.3em; white-space: nowrap; }
+        b { overflow: hidden; text-overflow: ellipsis; }
+      }
+    }
   }
 
   /* The name comes into the bar as the heading leaves above it. A browser that cannot follow that shows only the heading */
@@ -152,10 +185,10 @@
     p { padding-inline: var(--side); }
   }
 
-  /* At the foot of the queue, or under the bar of a card on a phone */
+  /* On the light ground of the queue, and of the bar over a card */
   .queue-says { flex: none; }
 
-  .queue-says .toast, .dock .toast {
+  :is(.queue-says, .panel-says) .toast {
     --ring: var(--accent-bright);
     background: var(--surface);
     color: var(--ink);
@@ -172,8 +205,7 @@
     }
   }
 
-  .queue-says .toast { margin-right: 1px; border-top: 1px solid var(--line); }
-  .dock .bar-says { margin-block: 0 calc(-1 * var(--head)); border: 0; border-top: 1px solid var(--line); }
+  .queue > .queue-says .toast { margin-right: 1px; border-top: 1px solid var(--line); }
 
   /* Before anything can be shown, and when nothing can */
   .full-page {
@@ -217,12 +249,9 @@
 
     &.two > div:first-child { background: linear-gradient(var(--line), var(--line)) right / 1px 100% no-repeat; }
 
-    &.two > div:last-child {
-      display: grid;
-      align-content: start;
+    .card {
       gap: 16px;
-      padding: 28px;
-      background: var(--surface);
+      padding: calc(var(--bar) + 21px) 24px 0;
 
       i { height: 12px; width: 68%; &:first-child { width: 42%; height: 22px; } }
     }
@@ -230,15 +259,13 @@
 
   @media (max-width: 699px) {
     .panel[open] { animation-name: from-below; }
-    .panel-bar { gap: 8px; height: 48px; padding: 0 8px 0 16px; .link { min-height: var(--control); } }
+    .panel-bar { --side: 14px; --high: 47px; gap: 0 8px; }
     .window { --above: 12px; }
     .window footer .button { flex: 1; }
     .window form .tick, .keys .tick { min-height: var(--control); }
 
     .toast button { height: var(--control); padding: 0 12px; }
-    .panel .queue-says .toast { margin: 0; border-top: 0; border-bottom: 1px solid var(--line); }
-    .dock .bar-says { flex: none; margin-block: calc(-1 * var(--head)) 0; border: 0; border-bottom: 1px solid var(--line); }
-    .skeleton.two > div:last-child { display: none; }
+    .skeleton .card { display: none; }
   }
 
   @keyframes appear { from { opacity: 0; } }

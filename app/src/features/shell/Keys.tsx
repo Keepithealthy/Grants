@@ -7,7 +7,7 @@ const KEYS: [string, [keys: string[], what: string][]][] = [
     [['B', 'O', 'D'], 'Warto? Bierzemy, obserwujemy, odpuszczamy'],
     [['1–5'], 'Powód, gdy program nie jest dla nas'],
     [['J', 'K'], 'Następny i poprzedni program'],
-    [['↓', '↑'], 'To samo, gdy jesteś w kolejce'],
+    [['↓', '↑'], 'To samo'],
     [['Esc'], 'Cofnij odpowiedź, potem z powrotem do kolejki'],
   ]],
   ['Wszędzie', [

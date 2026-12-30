@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { bar, inReach, line, message, panel, press, signIn, state } from './helpers';
+import { bar, card, inReach, line, message, panel, press, signIn, state } from './helpers';
 
 const names = (page: Page) => page.locator('tbody .name');
 const tick = (page: Page, name: string) => page.getByLabel(`Zaznacz: ${name}`);
@@ -22,7 +22,7 @@ test.describe('searching', () => {
   test('filters by each of the ten states and by kind', async ({ page }) => {
     await signIn(page, 'member', '#/kih/programy');
     await expect(page.getByRole('group', { name: 'Stan' }).getByRole('button')).toHaveText(['Wszystkie', 'Do oceny', 'Czeka na zgodę',
-      'Pytanie do Claude', 'W toku', 'Zakończone', 'Obserwujemy', 'Odpuszczone', 'Nie dla nas', 'Minął', 'Odrzucone przez Claude']
+      'Pytania', 'W toku', 'Zakończone', 'Obserwujemy', 'Odpuszczone', 'Nie dla nas', 'Minął', 'Odrzucone przez Claude']
       .map((name) => new RegExp(`^${name} \\d+$`)));
     await state(page, 'Obserwujemy').click();
     await expect(line(page, 'Horyzont Prewencji')).toContainText('Obserwujemy, wstępnie Claude');
@@ -148,6 +148,46 @@ test.describe('searching', () => {
     await expect(names(page).first()).toBeFocused();
   });
 });
+
+test('what is said about the last decision stands in the bar above the card, and nothing in the card moves for it', async ({ page }) => {
+  await page.route('**/rest/v1/rpc/decide*', (route) => route.fulfill({ json: 1 }));
+  await page.clock.install();
+  await signIn(page, 'member', '#/kih/programy');
+  await state(page, 'Do oceny').click();
+  const [one, two] = await names(page).allInnerTexts() as [string, string];
+  await names(page).first().click();
+  const opened = panel(page).getByRole('heading', { level: 2 });
+  const place = async () => { await opened.click({ trial: true }); return (await opened.boundingBox())?.y; }; // once it stands still
+  const before = await place();
+  await press(page, 'Tak');
+  await press(page, 'Obserwujemy');
+  await expect(message(page)).toContainText(`${one}: obserwujemy`);
+  await page.keyboard.press('j');
+  await expect(opened).toHaveText(two);
+  await expect(message(page)).toContainText(`${one}: obserwujemy`);
+  await expect(card(page).locator('.toast'), 'it is not about this programme').toHaveCount(0);
+  await inReach(panel(page).locator('.panel-bar'));
+  expect(await place()).toBe(before);
+  await page.clock.runFor('00:11');
+  await expect(message(page)).toHaveCount(0);
+  expect(await place()).toBe(before);
+});
+
+for (const width of [1440, 1280, 1024, 768]) {
+  test(`every state is on the screen in a window ${width} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.route('**/rest/v1/rpc/items*', async (route) => { // as many of them as there are in real life
+      const response = await route.fetch(), rows = await response.json() as { key: string; state: string }[];
+      const more = rows.flatMap((row) => (row.state === 'odrzucone_claude' || row.state === 'zakonczone'
+        ? Array.from({ length: 120 }, (_, i) => ({ ...row, key: `${row.key}-${i}` })) : [row]));
+      await route.fulfill({ response, json: more });
+    });
+    await signIn(page, 'owner', '#/kih/programy');
+    const states = page.getByRole('group', { name: 'Stan' }).getByRole('button');
+    await expect(states).toHaveCount(11);
+    for (const one of await states.all()) await expect(one).toBeInViewport({ ratio: 1 });
+  });
+}
 
 test.describe('deciding many at once', () => {
   test('one reason for three, one Cofnij for all of them', async ({ page }) => {

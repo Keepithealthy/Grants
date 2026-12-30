@@ -48,6 +48,21 @@ describe('a key', () => {
     expect(pressed).toHaveBeenCalledOnce();
   });
 
+  it('is one of two that may stand on a button; an arrow goes on for as long as it is held', () => {
+    render(<><Page /><button aria-keyshortcuts="J ArrowDown" onClick={() => pressed('następny')}>Następny</button></>);
+    key('j');
+    key('j', { repeat: true });
+    key('ArrowDown');
+    key('ArrowDown', { repeat: true });
+    expect(pressed.mock.calls).toEqual([['następny'], ['następny'], ['następny']]);
+  });
+
+  it('that somebody else has already answered does nothing more', () => {
+    render(<div onKeyDown={(event) => event.preventDefault()}><Page /></div>);
+    key('t', {}, screen.getByLabelText('Zaznacz'));
+    expect(pressed).not.toHaveBeenCalled();
+  });
+
   it('held down counts once, and belongs to the browser when pressed with Alt or Ctrl', () => {
     render(<Page />);
     key('t', { repeat: true });
@@ -71,8 +86,11 @@ describe('a key', () => {
 
   it('leads to a field without writing itself into it', () => {
     render(<Page />);
+    const field = screen.getByLabelText<HTMLInputElement>('Szukaj');
+    field.value = 'horyzont';
     expect(key('/')).toBe(false); // the browser does nothing more with it
-    expect(document.activeElement).toBe(screen.getByLabelText('Szukaj'));
+    expect(document.activeElement).toBe(field);
+    expect([field.selectionStart, field.selectionEnd], 'the next letter takes the place of the old text').toEqual([0, 8]);
   });
 });
 

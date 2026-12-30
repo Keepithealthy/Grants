@@ -7,7 +7,7 @@ import { useToast } from '../features/shell/Toast';
 import type { Say } from '../features/shell/Toast';
 import { ApiError, unanswered } from '../lib/api';
 import type { DecideTo, ItemRow, PersonRow } from '../lib/contract';
-import { DOUBLE_CLICK_MS, afterRender, focusScreen, goneOn, keepFocus } from '../lib/focus';
+import { afterRender, doubleClickOver, focusScreen, goneOn, keepFocus } from '../lib/focus';
 import { decisionText, inline, programmes, resultText } from '../lib/queue';
 import type { Go, Route } from '../lib/route';
 import { useCurrentItems, useDecide } from './grants';
@@ -67,8 +67,9 @@ export function useDecidingValue(route: Route, go: Go, me: string): Deciding {
       const changed = rows.filter((r) => error.keys.includes(r.key)).map((r) => r.title);
       const names = changed.slice(0, 3).join(', ') + (changed.length > 3 ? ` i jeszcze ${changed.length - 3}` : '');
       const [only] = rows;
-      if (rows.length === 1 && only) say.fail(inline(error.message), { title: only.title, ...way });
-      else say.fail(error.code === 'changed_meanwhile' ? `Nic nie zostało ${what}. Ktoś właśnie zmienił: ${names}.` : error.message, way);
+      const text = error.message.replace('zapisane', what);
+      if (rows.length === 1 && only) say.fail(inline(text), { title: only.title, ...way });
+      else say.fail(error.code === 'changed_meanwhile' ? `Nic nie zostało ${what}. Ktoś właśnie zmienił: ${names}.` : text, way);
     };
 
     /** The database may have done it after all, with only its answer lost on the way. The list has been read again since. */
@@ -85,8 +86,7 @@ export function useDecidingValue(route: Route, go: Go, me: string): Deciding {
     async function takeBack(rows: Before[]) {
       const say = toast.begin(), elsewhere = goneOn();
       const taken = undo(rows.map((r) => r.key));
-      // Until a double click is over the message has to stay under it.
-      await Promise.allSettled([taken, new Promise((over) => setTimeout(over, DOUBLE_CLICK_MS))]);
+      await Promise.allSettled([taken, doubleClickOver()]);
       try {
         if (await taken === null) return;
       } catch (error) {

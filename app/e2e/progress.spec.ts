@@ -12,8 +12,8 @@ test.describe('in progress', () => {
     await expect(line(page, 'Prototyp MedTech')).toContainText(ACCOUNTS.owner.name);
     await expect(line(page, 'Prototyp MedTech')).toContainText('Wysłać kosztorys do księgowości');
     await expect(line(page, 'Laboratorium Zdrowych Miast')).toContainText('Osoba z arkusza');
-    await expect(line(page, 'Laboratorium Zdrowych Miast').getByRole('cell').last()).toHaveText('–');
-    await expect(line(page, 'Sieć Aniołów Zdrowia').getByRole('cell').nth(3)).toHaveText('–');
+    await expect(line(page, 'Laboratorium Zdrowych Miast').getByRole('cell').last()).toHaveText('nie podano');
+    await expect(line(page, 'Sieć Aniołów Zdrowia').getByRole('cell').nth(3), 'filed: no deadline matters any more').toHaveText('');
   });
 
   test('the owner changes who leads, a member only reads it', async ({ page }) => {

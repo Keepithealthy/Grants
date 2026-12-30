@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import type { ItemRow } from '../../lib/contract';
 import { bar, months } from '../../lib/axis';
 import { GROUP_PL, WAITING, byStart, deadlineLong, formatDay, groupOf, overdue, startText, toneOf } from '../../lib/queue';
+import { formatRoute } from '../../lib/route';
 import { ListCard } from '../card/ListCard';
 import { ProgrammeTile } from '../programmes/ProgrammeTile';
 import type { ScreenProps } from '../shell/screen';
 
-const LATE = 'Po terminie';
+const LATE = 'Po terminie', TAKEN = 'W toku';
 
 /** What has to happen in the next ninety days on one axis, and under it whatever has no place there. */
 export function DeadlinesScreen(props: ScreenProps) {
@@ -22,7 +23,7 @@ export function DeadlinesScreen(props: ScreenProps) {
 
   const parts: [string, ItemRow[]][] = [
     [LATE, late.sort(byDay)],
-    ['W toku', near.filter((r) => r.state === 'w_toku')],
+    [TAKEN, near.filter((r) => r.state === 'w_toku')],
     ['Czekają na decyzję', near.filter((r) => r.state !== 'w_toku')],
   ];
   const lists: [string, ItemRow[]][] = [
@@ -31,13 +32,19 @@ export function DeadlinesScreen(props: ScreenProps) {
       [GROUP_PL[group], rest.filter((r) => !r.deadline_on && groupOf(r, today) === group)]),
   ];
   const nothing = parts.every(([, some]) => some.length === 0);
+  /** Applications that came from the sheet, which has no deadlines: without a word about them this would seem to be all. */
+  const undated = rows.filter((r) => r.item_type === 'zgloszenie' && r.status === 'przygotowanie').length;
   const open = (key: string) => () => go({ key });
-  const part = ([name, some]: [string, ItemRow[]], content: ReactNode) => some.length > 0 && (
-    <section key={name} aria-label={name}>
-      <h2 className={name === LATE ? 'part late' : 'part'}><span>{name}</span> <span className="meta" aria-hidden="true">{some.length}</span></h2>
-      {content}
-    </section>
-  );
+  const part = ([name, some]: [string, ItemRow[]], content: ReactNode) => {
+    const more = name === TAKEN && undated > 0;
+    return (some.length > 0 || more) && (
+      <section key={name} aria-label={name}>
+        <h2 className={name === LATE ? 'part late' : 'part'}><span>{name}</span> <span className="meta" aria-hidden="true">{some.length || ''}</span></h2>
+        {content}
+        {more && <p className="undated"><a className="link" href={formatRoute({ project: route.project, view: 'w-toku', key: null })}>Bez terminu: {undated}</a></p>}
+      </section>
+    );
+  };
 
   return (
     <>

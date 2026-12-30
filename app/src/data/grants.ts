@@ -1,10 +1,10 @@
 /** Reading and writing for every screen. A row moves only when the database has said yes; nothing is guessed ahead. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { focusManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { DefaultOptions, QueryClient, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
+import type { DefaultOptions, QueryClient, QueryKey, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import { api, unanswered } from '../lib/api';
 import type { ApiError } from '../lib/api';
-import type { DecideArgs, DecideTo, HistoryRow, ItemRow, PersonRow, ProjectCode, SavePatch } from '../lib/contract';
+import type { DecideArgs, DecideTo, HistoryRow, ItemRow, PersonRow, ProjectCode } from '../lib/contract';
 
 /**
  * `always`: without it a decision made without a connection waits in silence and is sent when the connection is back,
@@ -34,11 +34,21 @@ export const listenToWindow = () => focusManager.setEventListener((refresh) => {
 const itemsKey = (project: ProjectCode) => ['items', project];
 const historyKey = (project: ProjectCode) => ['history', project];
 
-/** Resolves when the list and the open history are read again, or could not be; that does not change what was saved. */
-const readAgain = (client: QueryClient, project: ProjectCode) => Promise.all([
-  client.invalidateQueries({ queryKey: itemsKey(project) }),
-  client.invalidateQueries({ queryKey: historyKey(project) }),
-]);
+const listAndHistory = (project: ProjectCode) => [itemsKey(project), historyKey(project)];
+
+/**
+ * What the database said, once everything under `keys` has been read again, or could not be. An answer can get lost on its
+ * way, and then the first of the keys tells: `done` finds in it what the answer would have been, and what is not there has
+ * not been saved. Only when that could not be read either does a doubt stay.
+ */
+async function readAfter<T>(client: QueryClient, sent: Promise<T>, keys: QueryKey[], done?: () => T | undefined): Promise<T> {
+  const failure = await sent.then(() => null, (error: unknown) => error);
+  await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
+  if (!unanswered(failure) || client.getQueryState(keys[0] as QueryKey)?.isInvalidated !== false) return sent;
+  const answer = done?.();
+  if (answer === undefined) throw failure.notSaved();
+  return answer;
+}
 
 const programmesAndApplications = (rows: ItemRow[]) => rows.filter((r) => r.item_type !== 'zadanie');
 
@@ -94,7 +104,7 @@ export function useDecide(project: ProjectCode) {
     const mine = last.current.then(() => (here.current ? api.decide(project, keys, args) : null));
     last.current = mine.catch(() => { lost.current = true; });
     try {
-      return await mine.finally(() => readAgain(client, project));
+      return await readAfter(client, mine, listAndHistory(project));
     } finally {
       ours.forEach((key) => underWay.current.delete(key));
       setShown(new Set(underWay.current));
@@ -117,29 +127,46 @@ export function useDecide(project: ProjectCode) {
   return { decide, undo, saving, pending: shown.size > 0, idle };
 }
 
-export function useSave(project: ProjectCode): UseMutationResult<number, ApiError, { keys: string[]; patch: SavePatch }> {
-  const client = useQueryClient();
+/** Puts down who leads: the id of a person. */
+export function useLead(project: ProjectCode): UseMutationResult<number, ApiError, { key: string; owner: string }> {
+  const client = useQueryClient(), current = useCurrentItems(project);
   return useMutation({
-    mutationFn: ({ keys, patch }) => api.save(project, keys, patch),
-    onSettled: () => readAgain(client, project),
+    mutationFn: ({ key, owner }) => readAfter(client, api.save(project, [key], { owner }), listAndHistory(project),
+      () => (current().some((r) => r.key === key && r.owner_id === owner) ? 1 : undefined)),
   });
 }
 
 export function useAddOpinion(project: ProjectCode): UseMutationResult<null, ApiError, { key: string; body: string }> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ key, body }) => api.addOpinion(project, key, body),
-    onSettled: () => client.invalidateQueries({ queryKey: historyKey(project) }),
+    mutationFn: ({ key, body }) => {
+      const history = [...historyKey(project), key];
+      const same = () => (client.getQueryData<HistoryRow[]>(history) ?? []).filter((h) => h.kind === 'opinia' && h.body === body).length;
+      const before = same();
+      return readAfter(client, api.addOpinion(project, key, body), [history], () => (same() > before ? null : undefined));
+    },
   });
 }
 
 export interface NewProgramme { title: string; url: string; deadline: string; anyway: boolean }
 
+/** Resolves to the key the new programme has got. */
 export function useAddProgramme(project: ProjectCode): UseMutationResult<string, ApiError, NewProgramme> {
-  const client = useQueryClient();
+  const client = useQueryClient(), current = useCurrentItems(project);
   return useMutation({
-    mutationFn: ({ title, url, deadline, anyway }) =>
-      api.addItem(project, { title, itemType: 'program', url: url || undefined, deadline: deadline || undefined, anyway }),
-    onSettled: () => readAgain(client, project),
+    mutationFn: ({ title, url, deadline, anyway }) => {
+      const before = current().map((r) => r.key);
+      const sent = api.addItem(project, { title, itemType: 'program', url: url || undefined, deadline: deadline || undefined, anyway });
+      return readAfter(client, sent, listAndHistory(project), () => current().find((r) => r.title === title && !before.includes(r.key))?.key);
+    },
+  });
+}
+
+/** Takes away a programme that somebody has added by hand. */
+export function useRemoveProgramme(project: ProjectCode): UseMutationResult<number, ApiError, string> {
+  const client = useQueryClient(), current = useCurrentItems(project);
+  return useMutation({
+    mutationFn: (key) => readAfter(client, api.removeItem(project, key), listAndHistory(project),
+      () => (current().some((r) => r.key === key) ? undefined : 1)),
   });
 }

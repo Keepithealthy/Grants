@@ -21,7 +21,7 @@ vi.mock('../lib/supabase', () => ({
 }));
 
 const { ApiError } = await import('../lib/api');
-const { listenToWindow, queryDefaults, useAddOpinion, useAddProgramme, useDecide, useHistory, useItems } = await import('./grants');
+const { listenToWindow, queryDefaults, useAddOpinion, useAddProgramme, useDecide, useHistory, useItems, useLead, useRemoveProgramme } = await import('./grants');
 
 const item = (key: string, given: Partial<ItemRow> = {}) =>
   ({ key, item_type: 'program', title: key, state: 'ocena', decided_at: null, deadline_on: '2027-02-01', ...given }) as ItemRow;
@@ -203,16 +203,18 @@ describe('deciding', () => {
 });
 
 describe('a failure', () => {
-  const failure = async (given: Answer | Error) => {
+  /** `silent`: nor can the list be read again. */
+  const failure = async (given: Answer | Error, silent = false) => {
     const card = await openCard();
     const usual = answer;
     answer = async (name, args) => {
-      if (name !== 'decide') return usual(name, args);
+      if (name !== 'decide') return silent ? noConnection() : usual(name, args);
       if (given instanceof Error) throw given;
       return given;
     };
     let caught: unknown;
     await act(async () => { await card.current.decide([item('A')], 'zgoda').catch((e: unknown) => { caught = e; }); });
+    answer = usual;
     expect(caught).toBeInstanceOf(ApiError);
     return caught as InstanceType<typeof ApiError>;
   };
@@ -230,14 +232,19 @@ describe('a failure', () => {
   });
 
   it('is offline when the answer never came, whoever noticed it', async () => {
-    // The request left; whether it arrived nobody knows.
-    expect(await failure(new TypeError('Load failed'))).toMatchObject({ code: 'offline', message: 'Brak połączenia. Sprawdź, czy zmiana się zapisała.' });
+    expect((await failure(new TypeError('Load failed'))).code).toBe('offline');
     expect((await failure({ data: null, error: { message: 'TypeError: Failed to fetch' }, status: 0 })).code).toBe('offline');
+  });
+
+  it('leaves a doubt only as long as the list has not been read again', async () => {
+    // The request left; whether it arrived nobody knows, until the list shows no change.
+    expect((await failure(new TypeError('Load failed'), true)).message).toBe('Brak połączenia. Sprawdź, czy zmiana się zapisała.');
+    expect((await failure(new TypeError('Load failed'))).message).toBe('Brak połączenia. Nic nie zostało zapisane.');
   });
 
   it('is said in Polish also when we do not know it, without promising what we cannot know', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await failure({ data: null, error: { message: 'upstream request timeout' }, status: 504 }))
+    expect(await failure({ data: null, error: { message: 'upstream request timeout' }, status: 504 }, true))
       .toMatchObject({ code: 'unknown', message: 'Coś poszło nie tak. Sprawdź, czy zmiana się zapisała.' });
     expect(await failure(refused('invalid input syntax for type date', '22007', 400)))
       .toMatchObject({ code: 'unknown', message: 'Coś poszło nie tak. Nic nie zostało zapisane.' });
@@ -265,6 +272,36 @@ describe('writing something new', () => {
     await act(async () => { await result.current.opinion.mutateAsync({ key: 'A', body: 'Pasuje' }); });
     expect(sent('add_opinion')[0]?.args).toEqual({ p_project: 'kih', p_key: 'A', p_body: 'Pasuje' });
     expect(sent('history')).toHaveLength(2);
+  });
+
+  it('is saved when only its answer was lost: the list, or the history, read again shows it', async () => {
+    const { result } = renderHook(() => ({
+      items: useItems('kih'), history: useHistory('kih', 'A'),
+      add: useAddProgramme('kih'), opinion: useAddOpinion('kih'), lead: useLead('kih'),
+    }), { wrapper });
+    const said = { kind: 'opinia', body: 'Pasuje' };
+    let rows = [item('A')], history = [said]; // the same words were there before
+    answer = async (name) => (name === 'items' ? ok(rows) : name === 'history' ? ok(history) : noConnection());
+    await waitFor(() => expect(result.current.items.isSuccess && result.current.history.isSuccess).toBe(true));
+    const add = () => result.current.add.mutateAsync({ title: 'Nowy', url: '', deadline: '', anyway: false });
+    const opinion = () => result.current.opinion.mutateAsync({ key: 'A', body: 'Pasuje' });
+    const lead = () => result.current.lead.mutateAsync({ key: 'A', owner: 'kto' });
+    await act(async () => {
+      for (const send of [add, opinion, lead]) await expect(send()).rejects.toMatchObject({ message: 'Brak połączenia. Nic nie zostało zapisane.' });
+      history = [said, said];
+      await opinion();
+      rows = [item('A', { owner_id: 'kto' }), item('OWN-1', { title: 'Nowy' })];
+      expect(await add()).toBe('OWN-1');
+      await lead();
+    });
+  });
+
+  it('is gone from the list when it is taken back', async () => {
+    const { result } = renderHook(() => ({ items: useItems('kih'), remove: useRemoveProgramme('kih') }), { wrapper });
+    await waitFor(() => expect(result.current.items.isSuccess).toBe(true));
+    await act(async () => { await result.current.remove.mutateAsync('A'); });
+    expect(sent('remove_item')[0]?.args).toEqual({ p_project: 'kih', p_key: 'A' });
+    expect(sent('items')).toHaveLength(2);
   });
 
   it('sends no link and no date when none was given', async () => {

@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, InputHTMLAttributes } from 'react';
-import { useAddProgramme, useCurrentItems } from '../../data/grants';
-import { ApiError } from '../../lib/api';
+import { useAddProgramme, useCurrentItems, useRemoveProgramme } from '../../data/grants';
+import { ApiError, unanswered } from '../../lib/api';
 import { PROJECTS } from '../../lib/contract';
 import type { ItemRow, ProjectCode } from '../../lib/contract';
 import { useDraft } from '../../lib/drafts';
-import { afterRender, focusCard } from '../../lib/focus';
+import { afterRender, doubleClickOver, focusCard, keepFocus } from '../../lib/focus';
 import { webAddress } from '../../lib/link';
 import { STATE_PL, WAITING, inline, similar, stateText } from '../../lib/queue';
+import { closeCard, formatRoute } from '../../lib/route';
 import type { Go } from '../../lib/route';
 import { AlertIcon } from '../shell/icons';
 import { Press } from '../shell/Press';
@@ -16,6 +17,10 @@ import { useToast } from '../shell/Toast';
 interface AddProgrammeProps { project: ProjectCode; today: string; go: Go; onClose: () => void }
 const FIELDS = ['title', 'url', 'deadline'] as const;
 type Wrong = Partial<Record<(typeof FIELDS)[number], string>>;
+
+const LONGEST = 120;
+/** Said while the name is being typed or pasted: were the rest of it just cut, nobody would notice. */
+const tooLong = (name: string) => (name.length > LONGEST ? `Skróć nazwę do ${LONGEST} znaków. Teraz ma ${name.length}.` : undefined);
 
 /** A call somebody heard about. A name is enough; Claude finds the rest. */
 export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps) {
@@ -27,7 +32,7 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
   const [deadline, setDeadline, forgetDeadline] = useDraft('dodaj termin');
   const [wrong, setWrong] = useState<Wrong>({});
   const [problem, setProblem] = useState<{ text: string; known?: ItemRow } | null>(null);
-  const add = useAddProgramme(project);
+  const add = useAddProgramme(project), remove = useRemoveProgramme(project);
   const current = useCurrentItems(project);
   const toast = useToast();
   useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
@@ -43,12 +48,26 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
 
   /** What is wrong with each field, in our words: a browser says it in its own language, and only about the first one. */
   function check(address: string | null): Wrong {
-    const says: Wrong = {};
-    if (!title.trim()) says.title = 'Wpisz nazwę programu.';
+    const says: Wrong = { title: title.trim() ? tooLong(title.trim()) : 'Wpisz nazwę programu.' };
     if (address === null) says.url = 'To nie jest adres strony. Najlepiej skopiować go z przeglądarki.';
     if (field('deadline').validity.badInput) says.deadline = 'Dokończ datę albo ją usuń.';
     else if (deadline && deadline < today) says.deadline = 'Ten dzień już minął.';
     return says;
+  }
+
+  /** One added by mistake goes as if it had never been there, and whoever still looks at it goes back to where they were. */
+  async function takeBack(key: string, name: string) {
+    const say = toast.begin();
+    await doubleClickOver();
+    if (window.location.hash === formatRoute({ project, view: 'decyzje', key })) closeCard(go);
+    try {
+      await remove.mutateAsync(key);
+      say.show('cofnięto', { title: name });
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      say.fail(inline(error.message), { title: name, retry: unanswered(error) ? () => void takeBack(key, name) : undefined });
+    }
+    keepFocus();
   }
 
   async function save(anyway: boolean) {
@@ -58,11 +77,11 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
     setProblem(null);
     const first = FIELDS.find((name) => says[name]);
     if (first || address === null) { field(first ?? 'url').focus(); return; }
-    const say = toast.begin();
+    const say = toast.begin(), name = title.trim();
     try {
-      const key = await add.mutateAsync({ title: title.trim(), url: address, deadline, anyway });
+      const key = await add.mutateAsync({ title: name, url: address, deadline, anyway });
       if (dialog.current?.open) show(key, 'decyzje'); // whoever has closed it is busy with something else
-      say.show('dodano do oceny', { title: title.trim() });
+      say.show('dodano do oceny', { title: name, undo: () => void takeBack(key, name) });
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       const known = error.code === 'already_exists' ? current().find((r) => r.key === error.keys[0]) : undefined;
@@ -86,7 +105,7 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
         <h2 id={heading}>Dodaj program</h2>
         <p className="meta">Do projektu: {PROJECTS.find((p) => p.code === project)?.name}. Resztę danych uzupełni Claude.</p>
         <form ref={form} noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); void save(false); }}>
-          <Field label="Nazwa" name="title" maxLength={120} value={title} onText={change('title', setTitle)} wrong={wrong.title} />
+          <Field label="Nazwa" name="title" value={title} onText={change('title', setTitle)} wrong={wrong.title ?? tooLong(title.trim())} />
           <div className="same">
             <p className="meta" role="status">{same.length > 0 && `Podobne na liście: ${same.length}`}</p>
             <ul>

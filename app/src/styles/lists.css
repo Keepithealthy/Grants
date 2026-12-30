@@ -24,16 +24,8 @@
 
   .head > select { width: auto; max-width: 210px; }
 
-  /* Too narrow for all the states: a shade where they go on, under the first and the last of them */
-  main > .tabs {
-    padding-inline: calc(var(--gutter) - 8px);
-    background:
-      linear-gradient(90deg, var(--canvas) 45%, transparent) left / 44px 100% no-repeat local,
-      linear-gradient(270deg, var(--canvas) 45%, transparent) right / 44px 100% no-repeat local,
-      linear-gradient(90deg, var(--line-strong), transparent) left / 14px 100% no-repeat,
-      linear-gradient(270deg, var(--line-strong), transparent) right / 14px 100% no-repeat,
-      var(--canvas);
-  }
+  /* Too narrow for all the states: they go on in another line, because nobody looks for what is out of sight */
+  main > .tabs { padding: 7px calc(var(--gutter) - 8px); }
 
   table {
     width: 100%;
@@ -65,7 +57,7 @@
 
     > .meta { display: block; }
     > .meta:not(.warn, .danger) { color: var(--ink-mute); }
-    &.none { color: var(--line-strong); }
+    &.none { color: var(--ink-mute); }
   }
 
   :is(td, thead th):first-child { padding-left: var(--gutter); }
@@ -214,6 +206,8 @@
     &:focus-visible { outline-offset: -2px; }
   }
 
+  .undated { padding: 5px var(--gutter); border-bottom: 1px solid var(--line); background: var(--surface); }
+
   .axis {
     position: sticky;
     top: var(--bar);
@@ -270,7 +264,7 @@
     overflow: hidden;
     background: var(--surface);
 
-    .row { border-right: 1px solid var(--line); margin-right: -1px; }
+    .row { border-right: 1px solid var(--line); margin-right: -1px; padding-inline: var(--gutter); }
     .row:hover { background: var(--accent-tint); }
     .row[aria-current] { background: var(--accent-soft); box-shadow: none; }
   }
@@ -296,6 +290,8 @@
     tr:is(.ticked, [aria-current]) { background: var(--accent-soft); }
     tbody tr:not(.part, .ticked, [aria-current]):hover { background: var(--accent-tint); }
     td { width: auto !important; height: auto; padding: 0 !important; border: 0; background: none !important; font-size: var(--text-s); }
+    td.none { display: none; } /* without the name of its column nobody would know what is missing */
+    td:not(:has(.tick)) { align-self: baseline; }
     .name { display: -webkit-box; font-size: var(--text); white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
     .programmes tr { grid-template-columns: 30px 150px minmax(0, 1fr) auto; }
@@ -312,7 +308,6 @@
     .taken td:nth-child(3) { grid-area: 2 / 2; }
     .taken td:nth-child(4) { grid-area: 1 / 2; text-align: right; }
     .taken td:nth-child(5) { grid-area: 3 / 1 / 4 / 3; padding-bottom: 5px !important; color: var(--ink-soft); }
-    .taken td.none { display: none; }
     .taken td:first-child:has(~ .when.none) { grid-column: 1 / -1; }
     .taken td select { max-width: 100%; margin-left: 0; padding-left: 0; font-size: var(--text); }
     .taken td:nth-child(3) select { max-width: none; margin-right: -8px; }
@@ -338,7 +333,7 @@
     .bulk .primary { flex: 1; }
 
     /* The name and the day, under them the bar and when to start */
-    .line { grid-template-columns: minmax(0, 1fr) 58px 46px; gap: 2px 10px; height: auto; min-height: 54px; padding: 6px 16px; }
+    .line { grid-template-columns: minmax(0, 1fr) 52px 52px; gap: 2px 10px; height: auto; min-height: 54px; padding: 6px 16px; }
     .line strong { grid-column: 1 / 3; }
     .line .day { grid-column: 3; text-align: right; }
     .line .meta { grid-area: 2 / 2 / 3 / 4; text-align: right; }

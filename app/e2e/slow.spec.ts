@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { ACCOUNTS, answer, bar, card, fillSignIn, line, menu, message, press, queueRows, rowOf, signIn, signOut, tab, title } from './helpers';
 
 /**
@@ -28,6 +28,24 @@ async function pretend(page: Page, key: string, change: () => object) {
 const LOST = 'Ostatnia zmiana mogła się nie zapisać. Sprawdź ją po zalogowaniu.';
 
 test.describe('on a slow connection', () => {
+  for (const view of ['terminy', 'decyzje'] as const) {
+    test(`the way past the menu leads to ${view} while the list is still on its way, and into it once it is there`, async ({ page }) => {
+      await signIn(page, 'member', `#/kih/${view}`);
+      let come = () => {};
+      const there = new Promise<void>((done) => { come = done; });
+      await page.route('**/rest/v1/rpc/items*', async (route) => { await there; await route.continue(); });
+      await page.reload();
+      await expect(page.getByText('Wczytuję programy…')).toBeAttached();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeFocused();
+      come();
+      await expect(page.getByText('Granty na Dane Medyczne').first()).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(page.locator('main :focus')).toHaveCount(1);
+    });
+  }
+
   test('the next proposal comes at once, and pressing on does not decide it unseen', async ({ page }) => {
     await page.clock.install();
     await signIn(page, 'owner', '#/kih/decyzje/OPP-8009-K');
@@ -257,17 +275,32 @@ test.describe('on a slow connection', () => {
 });
 
 test.describe('when the connection or the session goes', () => {
-  test('an answer that never came does not claim that nothing was saved', async ({ page }) => {
+  test('when no answer came, the list read again tells whether anything was saved', async ({ page }) => {
+    let decided: object = {};
     await signIn(page, 'member', '#/kih/decyzje/OPP-8024-K');
+    await pretend(page, 'OPP-8024-K', () => decided);
     await page.route('**/rest/v1/rpc/decide*', (route) => route.abort());
-    await press(page, 'Nie');
-    await press(page, 'Brak partnera');
+    const refuse = async () => { await press(page, 'Nie'); await press(page, 'Brak partnera'); };
+    await refuse();
+    await expect(message(page)).toContainText('Voucher na Prawo Medyczne: brak połączenia. Nic nie zostało zapisane.');
+
+    await page.route('**/rest/v1/rpc/decide*', (route) => {
+      decided = { state: 'nie_dla_nas', status: 'nie', decided_at: new Date().toISOString(), decided_by_name: ACCOUNTS.member.name };
+      return route.fulfill({ json: 1 });
+    }, { times: 1 });
+    await refuse();
+    await message(page).getByRole('button', { name: 'Cofnij' }).click();
+    await expect(message(page)).toContainText('Voucher na Prawo Medyczne: brak połączenia. Nic nie zostało cofnięte.');
+
+    await page.route('**/rest/v1/rpc/items*', (route) => route.abort());
+    await message(page).getByRole('button', { name: 'Spróbuj ponownie' }).click();
     await expect(message(page)).toContainText('Voucher na Prawo Medyczne: brak połączenia. Sprawdź, czy zmiana się zapisała.');
   });
 
   test('what was lost is sent again with one press, and the queue goes on from there', async ({ page }) => {
     const sent: unknown[] = [];
     await signIn(page, 'member', '#/kih/decyzje/OPP-8024-K');
+    await expect(rowOf(page, 'Voucher na Prawo Medyczne')).toBeVisible();
     const names = await queueRows(page).locator('strong').allInnerTexts();
     const next = names[names.indexOf('Voucher na Prawo Medyczne') + 1] as string;
     await page.route('**/rest/v1/rpc/decide*', (route) => {
@@ -365,6 +398,41 @@ test.describe('moving around', () => {
     await expect(page).toHaveURL(/#\/kih\/decyzje\/.+/);
     await expect(card(page)).toBeVisible();
     await expect(queueRows(page).first()).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('Decyzje goes on where one stopped, and pressed once more starts from the top', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await signIn(page, 'owner', '#/kih/decyzje');
+    await expect(queueRows(page).first()).toBeVisible();
+    const names = await queueRows(page).locator('strong').allInnerTexts();
+    const [top, name] = [names[0] as string, names.at(-1) as string];
+    const [decisions, deadlines] = ['Decyzje', 'Terminy'].map((view) => menu(page).getByRole('link', { name: view })) as [Locator, Locator];
+    const project = page.getByLabel('Projekt');
+    const thereAgain = async () => {
+      await expect(title(page)).toHaveText(name);
+      await expect(rowOf(page, name)).toBeInViewport({ ratio: 0.9 });
+    };
+    await queueRows(page).last().click();
+    await deadlines.click();
+    await expect(card(page)).toHaveCount(0);
+    await decisions.click();
+    await thereAgain();
+    await project.selectOption('senior');
+    await expect(title(page)).not.toHaveText(name);
+    await project.selectOption('kih');
+    await thereAgain();
+    await decisions.click();
+    await expect(title(page)).toHaveText(top);
+
+    // In its own tab, and only as long as it waits.
+    for (const [key, called, then] of [['OPP-8010-K', 'Stypendium Założyciele Jutra', 'Stypendium Założyciele Jutra'], ['OPP-8016-K', 'Eksport Usług Medycznych', top]]) {
+      await page.goto(`/#/kih/decyzje/${key}`);
+      await expect(title(page)).toHaveText(called as string);
+      await deadlines.click();
+      await decisions.click();
+      await expect(title(page)).toHaveText(then as string);
+      await expect(tab(page, then === top ? 'Do oceny' : 'Twoja zgoda')).toHaveAttribute('aria-pressed', 'true');
+    }
   });
 
   test('a screen opens at its top', async ({ page }) => {

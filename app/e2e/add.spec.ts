@@ -18,12 +18,66 @@ test('a name, a link and a date are enough; it opens in the queue', async ({ pag
   await form(page).getByLabel('Termin, jeśli znany').fill(inDays(40));
   await form(page).getByRole('button', { name: 'Dodaj' }).dblclick();
   await expect(form(page)).toHaveCount(0);
-  await expect(message(page)).toHaveText('Grant z rozmowy na targach: dodano do oceny');
+  await expect(message(page)).toContainText('Grant z rozmowy na targach: dodano do oceny');
   await expect(title(page)).toHaveText('Grant z rozmowy na targach');
   await expect(title(page)).toBeFocused();
   await expect(field(page, 'Kwota')).toHaveText('nie podano');
   await expect(card(page).getByRole('link', { name: 'Strona naboru' })).toHaveAttribute('href', 'https://example.test/targi');
   await expect(page.locator('.row', { hasText: 'Grant z rozmowy na targach' })).toHaveCount(1);
+});
+
+test('what was added by mistake is taken back, and one is where one was before', async ({ page }) => {
+  await signIn(page, 'member', '#/kih/programy');
+  await page.getByLabel('Szukaj').fill('pomylony');
+  for (const time of ['first', 'second']) {
+    await open(page);
+    await form(page).getByLabel('Nazwa').fill('Nabór pomylony');
+    await form(page).getByRole('button', { name: 'Dodaj' }).click();
+    await expect(form(page), `the ${time} time: it is on no list any more`).toHaveCount(0);
+    await expect(title(page)).toHaveText('Nabór pomylony');
+    await message(page).getByRole('button', { name: 'Cofnij' }).click();
+    await expect(message(page)).toContainText('Nabór pomylony: cofnięto');
+    await expect(page).toHaveURL(/#\/kih\/programy$/);
+    await expect(page.getByText('Nic nie znaleźliśmy')).toBeVisible();
+  }
+  await open(page);
+  await form(page).getByLabel('Nazwa').fill('Nabór pomylony');
+  await form(page).getByRole('button', { name: 'Dodaj' }).click();
+  await expect(title(page)).toHaveText('Nabór pomylony');
+  await page.keyboard.press('k'); // whoever has gone on to another one stays with it
+  await expect(title(page)).not.toHaveText('Nabór pomylony');
+  const other = await title(page).innerText();
+  await page.keyboard.press('Control+z');
+  await expect(message(page)).toContainText('Nabór pomylony: cofnięto');
+  await expect(page.locator('.row', { hasText: 'Nabór pomylony' })).toHaveCount(0);
+  await expect(title(page)).toHaveText(other);
+});
+
+test('a pasted name that is too long is not cut without a word', async ({ page }) => {
+  await signIn(page, 'member', '#/kih/terminy');
+  const sent: string[] = [];
+  await page.route('**/rest/v1/rpc/add_item*', (route) => { sent.push(route.request().postDataJSON().p_title); return route.fulfill({ json: 'OWN-9999' }); });
+  await open(page);
+  const name = form(page).getByLabel('Nazwa'), add = form(page).getByRole('button', { name: 'Dodaj', exact: true });
+  await name.fill('Nabór na badania '.repeat(10).trim());
+  await expect(name).toHaveAccessibleDescription('Skróć nazwę do 120 znaków. Teraz ma 169.');
+  await add.click();
+  await expect(name).toBeFocused();
+  expect(sent).toHaveLength(0);
+  await name.fill('x'.repeat(120));
+  await expect(name).toHaveAccessibleDescription('');
+  await add.click();
+  await expect.poll(() => sent).toEqual(['x'.repeat(120)]);
+});
+
+test('a programme whose answer was lost on the way back opens all the same', async ({ page }) => {
+  await signIn(page, 'member', '#/kih/terminy');
+  await page.route('**/rest/v1/rpc/add_item*', async (route) => { await route.fetch(); await route.abort(); }, { times: 1 });
+  await open(page);
+  await form(page).getByLabel('Nazwa').fill('Nabór z tunelu');
+  await form(page).getByRole('button', { name: 'Dodaj' }).click();
+  await expect(title(page)).toHaveText('Nabór z tunelu');
+  await expect(message(page)).toContainText('Nabór z tunelu: dodano do oceny');
 });
 
 test('what may be the same is named while somebody types, in its place under the field, and opens', async ({ page }) => {

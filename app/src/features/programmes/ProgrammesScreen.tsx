@@ -20,7 +20,7 @@ const MARKS: Record<State, string> = {
 
 /** What Claude has turned down stands apart: nobody else has looked at it, so it is not among the others. */
 const CHOICES: (State | '')[] = ['', ...STATES.filter((s) => s !== 'odrzucone_claude'), 'odrzucone_claude'];
-const nameOf = (state: State | '') => (state ? STATE_PL[state] : 'Wszystkie');
+const nameOf = (state: State | '') => (!state ? 'Wszystkie' : state === 'pytanie' ? 'Pytania' : STATE_PL[state]);
 
 /** Taken and finished programmes are decided one by one, with who leads and how it ended. */
 const tickable = (row: ItemRow) => row.item_type === 'program' && row.state !== 'w_toku' && row.state !== 'zakonczone';
@@ -68,7 +68,7 @@ export function ProgrammesScreen(props: ScreenProps) {
         <h1 tabIndex={-1}>Programy</h1>
         <label className="search">
           <SearchIcon />
-          <input type="search" aria-label="Szukaj" placeholder="Szukaj" title="Po nazwie albo organizatorze" aria-keyshortcuts="/"
+          <input type="search" aria-label="Szukaj" placeholder="Szukaj nazwy lub organizatora" aria-keyshortcuts="/"
                  value={text} onChange={(e) => setText(e.target.value)} />
           <kbd aria-hidden="true">/</kbd>
         </label>

@@ -5,6 +5,8 @@ import type {
 } from './contract';
 import { supabase } from './supabase';
 
+const NOT_SAVED = 'Nic nie zostało zapisane.', DOUBT = 'Sprawdź, czy zmiana się zapisała.';
+
 /** What went wrong, in Polish for the person and as a code for the app. */
 export class ApiError extends Error {
   constructor(
@@ -13,10 +15,14 @@ export class ApiError extends Error {
     /** Whatever the database put after the code: the programmes the error is about. */
     readonly keys: string[] = [],
   ) { super(message); }
+
+  /** The same, once there is no doubt any more. */
+  notSaved = () => new ApiError(this.code, this.message.replace(DOUBT, NOT_SAVED), this.keys);
 }
 
 /** Nobody has answered, so the same can simply be sent again. Whatever the database has refused, it would refuse again. */
-export const unanswered = (error: unknown) => error instanceof ApiError && (error.code === 'offline' || error.code === 'unknown');
+export const unanswered = (error: unknown): error is ApiError =>
+  error instanceof ApiError && (error.code === 'offline' || error.code === 'unknown');
 
 interface Failure { message: string; code?: string }
 
@@ -29,7 +35,7 @@ function readFailure({ message, code }: Failure, status: number, writes: boolean
   const [head = '', keys = ''] = message.split(': ');
   const known = Object.values(ERR).find((c) => c === head.trim());
   if (known) return new ApiError(known, ERROR_TEXT_PL[known], keys.split(', ').filter(Boolean));
-  const saved = (known: boolean) => (!writes ? '' : known ? ' Nic nie zostało zapisane.' : ' Sprawdź, czy zmiana się zapisała.');
+  const saved = (known: boolean) => (!writes ? '' : ` ${known ? NOT_SAVED : DOUBT}`);
   if (status === 0) return new ApiError('offline', `Brak połączenia.${saved(unsent)}`);
   if (status === 401) {
     return new ApiError('signed_out', `Sesja wygasła. Zaloguj się ponownie${writes ? ', nic nie zostało zapisane' : ''}.`);

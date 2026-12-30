@@ -212,6 +212,20 @@ test.describe('deciding', () => {
   });
 });
 
+for (const [width, letters] of [[1440, true], [1280, true], [1180, false], [1024, false], [768, false]] as const) {
+  test(`both questions have their names in a window ${width} px wide, in one line where there is room`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8022-K'); // the longest words: a member proposes
+    await press(page, 'Tak');
+    const first = bar(page).getByText('Dla nas?'), second = bar(page).getByText('Warto?'), last = bar(page).getByRole('button', { name: 'Odpuszczamy' });
+    await expect(second).toBeInViewport({ ratio: 1 });
+    await expect(last).toBeInViewport({ ratio: 1 });
+    expect((await first.boundingBox())?.y === (await second.boundingBox())?.y).toBe(width >= 1180);
+    await expect(last.locator('kbd')).toBeVisible({ visible: letters });
+    expect(await bar(page).evaluate((dock) => dock.scrollWidth - dock.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
 test.describe('what the bar says', () => {
   test('about a programme Claude turned down: restore it or confirm', async ({ page }) => {
     await signIn(page, 'member', '#/kih/programy/OPP-8036-K');

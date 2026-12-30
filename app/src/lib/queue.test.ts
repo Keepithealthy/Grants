@@ -71,7 +71,7 @@ describe('what a row says', () => {
     ['submitted before its day', { deadline_on: '2027-01-20', effort_days: 10, start_by: '2027-01-06', state: 'w_toku', status: 'zlozone' }, null, '', '10 dni', 'złożone'],
     ['asked about, and passed meanwhile', { deadline_on: '2027-01-09', effort_days: 3, start_by: '2027-01-04', state: 'pytanie' }, 'zamkniete', '', 'minął', '9 sty'],
     ['continuous call', { call_state: 'stały', effort_days: 2 }, 'ciagly', '', 'ciągły', '2 dni pracy'],
-    ['no date', {}, 'nieznany', '', 'nieznany', 'nakład nieznany'],
+    ['no date', {}, 'nieznany', '', 'nie podano', 'nakład nieznany'],
   ];
   it.each(cases)('%s', (_what, given, group, tone, deadline, start) => {
     const r = row(given);
@@ -123,6 +123,7 @@ describe('what a row says', () => {
     expect(long({ call_state: 'zakończony', state: 'minal' })).toBe('nabór zamknięty');
     expect(long({ call_state: 'zakończony', state: 'minal', deadline_on: '2027-03-01' })).toBe('nabór zamknięty');
     expect(long({})).toBe('nie podano');
+    expect(long({ deadline_note: 'Wiosną, dzień poda operator.' })).toBe('nie podano');
   });
 
   it('writes the deadline in one cell of a table', () => {
@@ -135,7 +136,7 @@ describe('what a row says', () => {
     expect(cell({ deadline_on: '2027-03-01', state: 'obserwujemy', call_state: 'zakończony' })).toBe('zamknięty');
     expect(cell({ call_state: 'stały' })).toBe('ciągły');
     expect(cell({ call_state: 'zakończony', state: 'minal', deadline_on: '2027-03-01' })).toBe('zamknięty');
-    expect(cell({})).toBe('nieznany');
+    expect(cell({})).toBe('nie podano');
   });
 });
 

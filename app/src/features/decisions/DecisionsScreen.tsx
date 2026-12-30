@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { useDeciding } from '../../data/deciding';
 import { STATES } from '../../lib/contract';
 import type { DecideTo } from '../../lib/contract';
+import { useDraft } from '../../lib/drafts';
 import { focusCard, focusRow } from '../../lib/focus';
 import { GROUP_PL, STATE_PL, answeredOn, inline, queue } from '../../lib/queue';
 import { closeCard } from '../../lib/route';
@@ -35,7 +36,10 @@ const EMPTY_TITLE = 'queue-empty';
 export function DecisionsScreen(props: ScreenProps) {
   const { rows, today, route, go, isOwner } = props;
   const wide = useWide();
-  const [tab, setTab] = useState<Tab>('ocena');
+  const [last, remember] = useDraft(`${route.project} ostatnio otwarty`);
+  /** Whoever comes back from another screen goes on with the programme they left, as long as it still waits. */
+  const [left] = useState(() => rows.find((r) => r.key === last && isTab(r.state)));
+  const [tab, setTab] = useState<Tab>(isTab(left?.state) ? left.state : 'ocena');
   const { returned, saving } = useDeciding();
   const [aligned, setAligned] = useState('');
   /** Where in the queue the open programme stands, or stood before it left: one goes on from there. */
@@ -63,7 +67,14 @@ export function DecisionsScreen(props: ScreenProps) {
   const count = (state: Tab) => rows.filter((r) => r.item_type === 'program' && r.state === state).length;
 
   useSlide(list, order.join());
-  useEffect(() => { if (wide && !route.key && first) go({ key: first }, true); }, [wide, route.key, first, go]);
+  const resumed = useRef(left?.key ?? null);
+  useEffect(() => {
+    const back = resumed.current;
+    resumed.current = null;
+    if (route.key) remember(route.key);
+    else if (wide && (back ?? first)) go({ key: back ?? first }, true);
+    else if (back) list.current?.querySelector(`[data-key="${CSS.escape(back)}"]`)?.scrollIntoView({ block: 'center' });
+  }, [wide, route.key, first, go, remember]);
   useEffect(() => { list.current?.querySelector('.row[aria-current]')?.scrollIntoView({ block: 'nearest' }); }, [route.key, tab]);
   useEffect(() => {
     if (!moved.current || (!route.key && order.length > 0)) return; // the last one is still being saved
@@ -104,7 +115,7 @@ export function DecisionsScreen(props: ScreenProps) {
     return true;
   }
 
-  const steps = order.length > 0 && <Steps at={at} of={order.length} previous={previous} next={next} onStep={open} />;
+  const steps = order.length > 0 && <Steps at={at} of={order.length} previous={previous} next={next} arrows={wide} onStep={open} />;
   const [title, why] = EMPTY[tab];
   const done = tab === 'ocena' ? answeredOn(rows, today) : [];
   const sums = STATES.map((s): [string, number] => [inline(STATE_PL[s]), done.filter((r) => r.state === s).length]).filter(([, n]) => n > 0);
@@ -154,7 +165,7 @@ export function DecisionsScreen(props: ScreenProps) {
         ) : nothing)}
       </div>
       {!wide && route.key && (
-        <CardPanel programme={route.key} title={rows.find((r) => r.key === route.key)?.title} go={go} steps={steps} queue>
+        <CardPanel programme={route.key} title={rows.find((r) => r.key === route.key)?.title} go={go} steps={steps}>
           <OpenCard {...props} onDecide={onDecide} />
         </CardPanel>
       )}

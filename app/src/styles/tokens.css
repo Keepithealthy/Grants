@@ -62,8 +62,7 @@
   --radius: 6px;
   --radius-l: 10px;
 
-  /* Depth: the higher, the wider and the fainter. Never pure black */
-  --float: 0 8px 20px -6px rgb(16 32 24 / 0.22), 0 2px 5px -2px rgb(16 32 24 / 0.12);
+  /* Under what lies over something else. Never pure black */
   --over: 0 28px 64px -20px rgb(16 32 24 / 0.4), 0 6px 16px -8px rgb(16 32 24 / 0.18);
 
   /* Motion answers what the person did: quick in, quicker out */

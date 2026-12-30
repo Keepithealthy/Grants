@@ -96,7 +96,7 @@ test('Nie moves to the reasons, Nie wiem to the question', async ({ page }) => {
 test('the first Tab offers a way past the menu', async ({ page }) => {
   await signIn(page, 'member', '#/kih/terminy');
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terminy');
+  await expect(page.locator('.line').first()).toBeVisible();
   const skip = page.getByRole('button', { name: 'Przejdź do treści' });
   await page.keyboard.press('Tab');
   await expect(skip).toBeFocused();
@@ -142,6 +142,7 @@ test.describe('Escape while an answer is begun', () => {
     await page.route('**/rest/v1/rpc/decide*', (route) => { sent += 1; return route.fulfill({ json: 1 }); });
     await signIn(page, 'owner', '#/kih/programy/OPP-8022-K');
     const pressed = (name: string) => bar(page).getByRole('button', { name, exact: true });
+    await expect(pressed('Nie')).toBeVisible();
     await page.keyboard.press('n');
     await expect(bar(page).getByText('Dlaczego?')).toBeVisible();
     await escape(page);
@@ -168,6 +169,7 @@ test.describe('Escape while an answer is begun', () => {
   test('goes back to what somebody has proposed, and from there out of the card', async ({ page }) => {
     await signIn(page, 'owner', '#/kih/programy/OPP-8009-K');
     const [yes, no] = [bar(page).getByRole('button', { name: 'Tak', exact: true }), bar(page).getByRole('button', { name: 'Nie', exact: true })];
+    await expect(yes).toHaveAttribute('aria-pressed', 'true');
     for (const back of ['Escape', 'n']) {
       await page.keyboard.press('n');
       await expect(bar(page).getByText('Dlaczego?')).toBeVisible();
@@ -259,6 +261,31 @@ test.describe('letters', () => {
     }
     await page.keyboard.press('Enter');
     await expect(title(page)).toBeFocused();
+    for (const [key, at] of [['ArrowDown', 1], ['ArrowDown', 2], ['ArrowUp', 1]] as const) { // from the card too
+      await page.keyboard.press(key);
+      await expect(title(page)).toHaveText(names[at] as string);
+      await expect(title(page)).toBeFocused();
+    }
+    await page.keyboard.press('n');
+    await page.keyboard.press('ArrowDown');
+    await expect(title(page)).toHaveText(names[2] as string);
+    await expect(bar(page).getByRole('button', { name: 'Nie nasz temat' })).toHaveCount(0);
+  });
+
+  test('of the arrows belong to whoever writes, and to a card that lies over a list', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8022-K');
+    await expect(title(page)).toBeVisible();
+    await page.keyboard.press('w');
+    await bar(page).getByLabel('Co Claude ma sprawdzić?').pressSequentially('Czy');
+    await page.keyboard.press('ArrowUp');
+    await expect(title(page)).toHaveText('Granty na Dane Medyczne');
+    await page.setViewportSize({ width: 1024, height: 300 });
+    await page.goto('/#/kih/programy/OPP-8022-K');
+    await expect(title(page)).toBeFocused();
+    await title(page).click({ trial: true });
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => card(page).evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect(title(page)).toHaveText('Granty na Dane Medyczne');
   });
 
   test('stand on the buttons and in a list, and can be turned off', async ({ page }) => {
@@ -281,9 +308,19 @@ test.describe('letters', () => {
 
   test('a stroke begins a search, from any screen', async ({ page }) => {
     await signIn(page, 'member', '#/kih/terminy');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terminy');
+    await expect(page.locator('.line').first()).toBeVisible();
     await page.keyboard.press('/');
     await page.keyboard.type('zielonogorz');
     await expect(page.locator('tbody .name')).toHaveText(['Pilotaż Miasto Zdrowia']);
+    for (const again of ['another', 'the same'] as const) { // the last words are still there, and the first letter takes their place
+      if (again === 'another') {
+        await page.getByRole('link', { name: 'Decyzje' }).click();
+        await expect(title(page)).toBeVisible();
+      } else await page.locator('main h1').focus();
+      await page.keyboard.press('/');
+      await expect(page.getByLabel('Szukaj')).toHaveValue(again === 'another' ? 'zielonogorz' : 'aniolow');
+      await page.keyboard.type('aniolow');
+      await expect(page.locator('tbody .name'), `${again} screen`).toHaveText(['Sieć Aniołów Zdrowia']);
+    }
   });
 });

@@ -1,6 +1,6 @@
 import { devices, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { answer, bar, inReach, line, menu, message, panel, press, queueRows, rowOf, signIn, signOut, tab, title } from './helpers';
+import { answer, bar, card, inReach, line, menu, message, panel, press, queueRows, rowOf, signIn, signOut, tab, title } from './helpers';
 
 const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['iPhone 14'];
 test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
@@ -70,6 +70,33 @@ test('a double tap opens the reasons and does not choose one', async ({ page }) 
   }
 });
 
+test('what came of a decision stays above the card, which does not jump up when its time is over', async ({ page }) => {
+  await page.route('**/rest/v1/rpc/decide*', (route) => route.fulfill({ json: 1 }));
+  await page.clock.install();
+  await signIn(page, 'member', '#/kih/programy/OPP-8022-K');
+  await press(page, 'Tak');
+  await press(page, 'Odpuszczamy');
+  await expect(message(page)).toContainText('odpuszczamy');
+  await expect(card(page).locator('.toast')).toHaveCount(0);
+  await inReach(panel(page).locator('.panel-bar'));
+  const place = async () => (await title(page).boundingBox())?.y;
+  const before = await place();
+  await page.clock.runFor('01:00');
+  await expect(message(page).getByRole('button', { name: 'Cofnij' })).toBeVisible();
+  expect(await place()).toBe(before);
+});
+
+test('a button does not look chosen because it has been tapped', async ({ page }) => {
+  await page.route('**/rest/v1/rpc/decide*', (route) => route.abort());
+  await signIn(page, 'member', '#/kih/programy/OPP-8022-K');
+  await press(page, 'Tak');
+  await (await answer(page, 'Obserwujemy')).tap();
+  await expect(message(page)).toContainText('brak połączenia');
+  const looks = (name: string) => bar(page).getByRole('button', { name }).evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(await looks('Obserwujemy')).toBe(await looks('Odpuszczamy'));
+  expect(await looks('Tak')).not.toBe(await looks('Odpuszczamy'));
+});
+
 test('what could not be saved is said beside its buttons and covers none of them', async ({ page }) => {
   await page.route('**/rest/v1/rpc/decide*', (route) => route.abort());
   await signIn(page, 'member', '#/kih/programy');
@@ -88,10 +115,24 @@ test('what could not be saved is said beside its buttons and covers none of them
   await inReach(bar(page));
 });
 
+test('the queue is where it was left, also after a look at another screen', async ({ page }) => {
+  await signIn(page, 'member', '#/kih/decyzje');
+  const row = queueRows(page).last();
+  const name = await row.locator('strong').innerText();
+  await row.tap();
+  await expect(title(page)).toHaveText(name);
+  await panel(page).getByRole('button', { name: 'Wróć' }).tap();
+  await menu(page).getByRole('link', { name: 'Terminy' }).tap();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terminy');
+  await menu(page).getByRole('link', { name: 'Decyzje' }).tap();
+  await expect(rowOf(page, name)).toBeInViewport({ ratio: 0.9 });
+  await expect(panel(page)).toHaveCount(0);
+});
+
 test('what is under way fits in a few lines, without empty ones', async ({ page }) => {
   await signIn(page, 'member', '#/kih/w-toku');
   await expect(line(page, 'Laboratorium Zdrowych Miast')).toBeVisible();
-  await expect(line(page, 'Laboratorium Zdrowych Miast').getByText('–')).toBeHidden();
+  await expect(line(page, 'Laboratorium Zdrowych Miast').getByText('nie podano')).toBeHidden();
 });
 
 test('the states of programmes are one choice with their counts, in reach however far the list is scrolled', async ({ page }) => {
@@ -134,7 +175,14 @@ test.describe('on the narrowest phone', () => {
       await signIn(page, 'owner', `#/${address}`);
       if (name === 'programmes') await page.getByLabel('Zaznacz: Szybka Ścieżka: Żywienie').check();
       if (name === 'card') await press(page, 'Nie');
-      if (name === 'worth it') await press(page, 'Tak');
+      if (name === 'worth it') {
+        await press(page, 'Tak');
+        for (const width of [390, 375, 360, 320]) {
+          await page.setViewportSize({ width, height: 640 });
+          for (const question of ['Dla nas?', 'Warto?']) await expect(bar(page).getByText(question), `${width} px`).toBeInViewport({ ratio: 1 });
+          expect(await tooSmall(page), `${width} px`).toEqual([]);
+        }
+      }
       await expect(page.locator('main button').first()).toBeAttached();
       expect(await tooSmall(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'the page itself does not scroll').toBe(0);

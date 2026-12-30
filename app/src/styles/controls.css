@@ -15,9 +15,9 @@
     text-decoration: none;
     transition: background-color var(--fast), border-color var(--fast), color var(--fast), opacity var(--fast), scale var(--fast);
 
-    &:hover {
-      background: var(--accent-tint);
-      border-color: var(--accent-bright);
+    /* On a touch screen it would stay after a tap, and look like an answer */
+    @media (hover: hover) {
+      &:hover { background: var(--accent-tint); border-color: var(--accent-bright); }
     }
 
     &:active {
@@ -36,7 +36,7 @@
       border-color: var(--accent);
       color: #fff;
 
-      &:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+      @media (hover: hover) { &:hover { background: var(--accent-hover); border-color: var(--accent-hover); } }
       &:active { background: var(--accent-press); }
     }
 
@@ -109,7 +109,7 @@
     color: var(--ink-mute);
     transition: background-color var(--fast), color var(--fast);
 
-    &:hover { background: var(--sunken); color: var(--ink); }
+    @media (hover: hover) { &:hover { background: var(--sunken); color: var(--ink); } }
     &:active { background: var(--accent-soft); }
     &:disabled { opacity: 0.35; cursor: default; background: none; }
     svg { width: 16px; height: 16px; }
@@ -201,18 +201,14 @@
   .tabs {
     display: flex;
     flex: none;
+    flex-wrap: wrap;
     align-items: center;
     gap: 2px;
-    height: var(--bar);
+    min-height: var(--bar);
     padding: 0 10px;
     border-bottom: 1px solid var(--line);
-    overflow-x: auto;
-    scrollbar-width: none;
 
     button {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
       flex: none;
       height: var(--control);
       padding: 0 8px;
@@ -223,31 +219,30 @@
       font-weight: 500;
       transition: background-color var(--fast), color var(--fast);
 
-      b { font-size: var(--text-s); font-weight: 500; }
+      b { display: inline-block; margin-left: 2px; font-size: var(--text-s); font-weight: 500; }
       &:hover { background: var(--accent-tint); color: var(--ink); }
       &[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-press); }
 
       /* Somebody waits for this very person */
       &.mine b { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--warn-soft); color: var(--warn); font-weight: 600; line-height: 18px; text-align: center; }
 
-      /* Not one of the others */
-      &.apart { position: relative; margin-left: 17px; }
-      &.apart::before { content: ""; position: absolute; inset: 6px auto 6px -9px; width: 1px; background: var(--line-strong); }
+      /* The next one is not one of the others. Said after this one, so that in a new line that one starts where all lines do */
+      &:has(+ .apart) { position: relative; margin-right: 15px; }
+      &:has(+ .apart)::after { content: ""; position: absolute; inset: 6px -9px 6px auto; width: 1px; background: var(--line-strong); }
     }
   }
 
   /* How a programme stands. The word says it, the colour repeats it */
   .state {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
     white-space: nowrap;
 
+    /* As tall as a small letter, and on the line the letters stand on */
     &::before {
       content: "";
-      flex: none;
+      display: inline-block;
       width: 7px;
       height: 7px;
+      margin-right: 6px;
       border: 1.5px solid var(--ink-mute);
       border-radius: 50%;
     }
@@ -257,6 +252,6 @@
     &.asks::before { border-color: var(--info); }
     &.watched::before { border-color: var(--accent-bright); background: linear-gradient(90deg, var(--accent-bright) 50%, transparent 0); }
     &.taken::before { border-color: var(--accent-bright); background: var(--accent-bright); }
-    &.off { color: var(--ink-mute); &::before { height: 0; border-width: 1px; border-radius: 0; border-color: var(--field-line); } }
+    &.off { color: var(--ink-mute); &::before { height: 0; border-width: 1px; border-radius: 0; border-color: var(--field-line); vertical-align: 3px; } }
   }
 }

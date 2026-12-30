@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { menu, message, panel, signIn } from './helpers';
 
-type Row = { key: string; status: string; deadline_on: string | null; start_by: string | null; call_state: string };
+type Row = { key: string; state: string; status: string; deadline_on: string | null; start_by: string | null; call_state: string };
 /** The same programmes, with some of their dates changed on the way to the app. */
 async function withDates(page: Page, changes: Record<string, Partial<Row>>) {
   await page.route('**/rest/v1/rpc/items*', async (route) => {
@@ -25,6 +25,15 @@ test('the next ninety days: what we take, what waits, and what has no date', asy
   for (const name of ['Fundusz Cichych Wynalazków', 'Zimowy Nabór Pomysłów', 'Sieć Aniołów Zdrowia', 'Profilaktyka 2028', 'Klimat dla Szpitali']) {
     await expect(page.locator('main').getByText(name)).toHaveCount(0);
   }
+  await expect(page.getByText(/^Bez terminu/)).toHaveCount(0);
+});
+
+test('what is being prepared without a known deadline is counted, and one press away', async ({ page }) => {
+  await withDates(page, { 'APP-8002': { status: 'przygotowanie' }, 'APP-8003': { status: 'przygotowanie', state: 'w_toku' } });
+  await signIn(page, 'member', '#/kih/terminy');
+  await page.getByRole('region', { name: 'W toku' }).getByRole('link', { name: 'Bez terminu: 2' }).click();
+  await expect(page).toHaveURL(/#\/kih\/w-toku$/);
+  await expect(page.getByRole('row').filter({ hasText: 'Sieć Aniołów Zdrowia' }).getByRole('cell').nth(3)).toHaveText('nie podano');
 });
 
 for (const [what, width] of [['a computer', 1440], ['a phone', 390]] as const) {

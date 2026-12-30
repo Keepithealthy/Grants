@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { card, field, listed, press, queueRows, rowOf, section, signIn, tab, title } from './helpers';
+import { bar, card, field, listed, press, queueRows, rowOf, section, signIn, tab, title } from './helpers';
 
 test.describe('queue', () => {
   test('goes from what has to start first to what has no date', async ({ page }) => {
@@ -30,6 +30,17 @@ test.describe('queue', () => {
     await expect(title(page)).toHaveText(await queueRows(page).first().locator('strong').innerText());
     await tab(page, 'Pytania').click();
     await expect(rowOf(page, 'Kredyty chmurowe dla zdrowia')).toBeVisible();
+  });
+
+  test('the three tabs stand in one line beside the card, in line with the questions', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje');
+    await expect(bar(page)).toBeVisible();
+    for (const width of [700, 1024, 1100, 1200, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const tabs = page.getByRole('region', { name: 'Kolejka' }).locator('.tabs');
+      expect((await tabs.boundingBox())?.height, `${width} px`).toBe(44);
+      expect(await tabs.evaluate((all) => all.scrollWidth - all.clientWidth), `${width} px`).toBe(0);
+    }
   });
 
   test('says so when nothing waits', async ({ page }) => {
@@ -67,7 +78,7 @@ test.describe('card', () => {
     await expect(card(page)).toContainText('Finansuje rozwój narzędzi AI dla dietetyków');
     await expect(field(page, 'Termin')).toHaveText(/^\d{1,2} \p{L}{3} \d{4}, za 19 dni$/u);
     await expect(field(page, 'Kwota')).toHaveText('do 400 tys. zł');
-    await expect(field(page, 'Praca')).toHaveText(/^ok\. 12 dni, zacząć do \d{1,2} \p{L}{3}$/u);
+    await expect(field(page, 'Praca (szac.)'), 'Claude has worked it out').toHaveText(/^12 dni, zacząć do \d{1,2} \p{L}{3}$/u);
     await expect(field(page, 'Wkład własny')).toHaveText('min. 20%');
     await expect(section(page, 'Kto może')).toContainText('Mikro i małe firmy z gotowym prototypem');
     await expect(field(page, 'Rodzaj pomocy')).toHaveText('pomoc de minimis');
@@ -198,7 +209,7 @@ test.describe('opinions and history', () => {
     const opinion = card(page).getByLabel('Twoja opinia');
     await opinion.fill('Przyda się');
     await opinion.press('Enter');
-    await expect(card(page).getByText('Brak połączenia. Sprawdź, czy zmiana się zapisała.')).toBeVisible();
+    await expect(card(page).getByText('Brak połączenia. Nic nie zostało zapisane.')).toBeVisible();
     await expect(opinion).toHaveValue('Przyda się');
   });
 });

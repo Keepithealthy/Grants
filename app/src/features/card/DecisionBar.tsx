@@ -12,7 +12,6 @@ import { STATE_PL, deadlineLong, decisionText, gaps, inline, resultText, sentenc
 import { StageSelect } from '../progress/StageSelect';
 import { Press } from '../shell/Press';
 import type { PressProps } from '../shell/Press';
-import { ToastSlot } from '../shell/Toast';
 
 /** Why a programme is not for us: the five answers of the mock-up. */
 export const REASONS = ['Nie nasz temat', 'Nie spełniamy warunków', 'Brak partnera', 'Inny region', 'Za dużo pracy za tę kwotę'];
@@ -53,7 +52,6 @@ export function DecisionBar(props: BarProps) {
   return (
     <section ref={bar} className="dock" aria-label="Decyzja" aria-busy={saving || undefined}>
       <Answers key={`${row.key} ${row.state} ${row.decided_at}`} {...props} decide={decide} saving={saving} />
-      <ToastSlot place="bar" />
     </section>
   );
 }
@@ -199,10 +197,12 @@ function Details({ open, ...rest }: { open: 'nie' | 'nie wiem' | 'bierzemy' } & 
     <div className="details" ref={box}>
       {open === 'nie' ? <>
         <span>Dlaczego?</span>
-        {REASONS.map((reason, i) => (
-          <Press key={reason} locked={locked} shortcut={String(i + 1)} pressed={row.reason === reason || undefined}
-                 onPress={() => void decide('nie', { reason })}>{reason}</Press>
-        ))}
+        <div className="reasons">
+          {REASONS.map((reason, i) => (
+            <Press key={reason} locked={locked} shortcut={String(i + 1)} pressed={row.reason === reason || undefined}
+                   onPress={() => void decide('nie', { reason })}>{reason}</Press>
+          ))}
+        </div>
       </> : open === 'nie wiem' ? <Question {...rest} /> : <Lead {...rest} />}
     </div>
   );

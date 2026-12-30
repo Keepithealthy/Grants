@@ -34,7 +34,7 @@ export const rowOf = (page: Page, title: string): Locator => queueRows(page).fil
 export const tab = (page: Page, name: string): Locator => page.getByRole('group', { name: 'Kolejka' }).getByRole('button', { name });
 /** A line of the card: what stands next to a field's name. */
 export const field = (page: Page, name: string): Locator =>
-  card(page).getByRole('term').filter({ hasText: new RegExp(`^${name}$`) }).locator('xpath=following-sibling::dd[1]');
+  card(page).getByRole('term').filter({ hasText: new RegExp(`^${name.replace(/[()]/g, '\\$&')}$`) }).locator('xpath=following-sibling::dd[1]');
 export const section = (page: Page, heading: string): Locator =>
   card(page).locator('section', { has: page.getByRole('heading', { name: heading }) });
 export const listed = (page: Page, heading: string): Locator => section(page, heading).getByRole('listitem');

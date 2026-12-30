@@ -1,4 +1,4 @@
-import { byStart, formatDayYear, overdue } from '../../lib/queue';
+import { NOT_GIVEN, byStart, formatDayYear, overdue } from '../../lib/queue';
 import type { ItemRow } from '../../lib/contract';
 import { ListCard } from '../card/ListCard';
 import { DeadlineCell } from '../programmes/DeadlineCell';
@@ -36,7 +36,7 @@ export function ProgressScreen(props: ScreenProps) {
                   <td><LeadSelect project={route.project} row={row} isOwner={isOwner} /></td>
                   <td><StageSelect row={row} isOwner={isOwner} label={`Etap: ${row.title}`} /></td>
                   <DeadlineCell row={row} today={today} />
-                  {row.next_step ? <td><span className="clamp" title={row.next_step}>{row.next_step}</span></td> : <td className="none">–</td>}
+                  {row.next_step ? <td><span className="clamp" title={row.next_step}>{row.next_step}</span></td> : <td className="none">{NOT_GIVEN}</td>}
                 </ProgrammeRow>
               ))}
             </tbody>

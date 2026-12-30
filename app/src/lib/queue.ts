@@ -81,13 +81,15 @@ export function groupOf(row: ItemRow, today: string): Group {
   return days <= 7 ? 'tydzien' : days <= 30 ? 'miesiac' : 'pozniej';
 }
 
+/** Filed, or finished: its deadline does not matter any more. */
+export const filed = (row: ItemRow): boolean => row.status === 'zlozone' || row.state === 'zakonczone';
+
 /**
  * Closed by the operator although its day has not come, or there never was one. The database has a state for it only
- * while nobody has decided; a filed or finished application no longer cares.
+ * while nobody has decided.
  */
 export function closed(row: ItemRow, today: string): boolean {
-  const filed = row.status === 'zlozone' || row.state === 'zakonczone';
-  return (row.state === 'minal' || (row.call_state === 'zakończony' && !filed)) && (daysLeft(row, today) ?? 0) >= 0;
+  return (row.state === 'minal' || (row.call_state === 'zakończony' && !filed(row))) && (daysLeft(row, today) ?? 0) >= 0;
 }
 
 /** What we took and have not filed, although its day has passed or the operator has closed the call. */
@@ -130,11 +132,14 @@ export function workdays(n: number): string {
 
 const inDays = (n: number) => (n === 0 ? 'dziś' : `za ${workdays(n)}`);
 
+/** A fact nobody has found yet, the same words on every screen. */
+export const NOT_GIVEN = 'nie podano';
+
 export function deadlineShort(row: ItemRow, today: string): string {
   const days = daysLeft(row, today);
   if (closed(row, today)) return 'zamknięty';
   if (days !== null && days < 0) return 'minął';
-  if (days === null) return continuous(row) ? 'ciągły' : 'nieznany';
+  if (days === null) return continuous(row) ? 'ciągły' : NOT_GIVEN;
   return days === 0 ? 'dziś' : workdays(days);
 }
 
@@ -149,7 +154,7 @@ export function deadlineCell(row: ItemRow, today: string): string {
 export function deadlineParts(row: ItemRow, today: string): [when: string, far?: string] {
   const days = daysLeft(row, today);
   if (closed(row, today)) return ['nabór zamknięty'];
-  if (days === null) return [continuous(row) ? 'nabór ciągły' : row.deadline_note ? 'bez daty' : 'nie podano'];
+  if (days === null) return [continuous(row) ? 'nabór ciągły' : NOT_GIVEN];
   const day = formatDayYear(row.deadline_on), before = row.previous_deadline_on;
   const sameYear = before?.slice(0, 4) === row.deadline_on?.slice(0, 4);
   const moved = before && before !== row.deadline_on ? ` (wcześniej ${sameYear ? formatDay(before) : formatDayYear(before)})` : '';

@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { ItemRow, ProjectCode } from '../../lib/contract';
 import { CARD_TITLE } from '../../lib/focus';
 import {
-  about, capital, checkedText, deadlineParts, formatDayYear, gaps, inline, notGiven, openingText, resultText, scores, sentences, startText, toneOf,
+  NOT_GIVEN, about, capital, checkedText, deadlineParts, formatDayYear, gaps, inline, notGiven, openingText, resultText, scores, sentences, startText, toneOf,
   workdays,
 } from '../../lib/queue';
 import { ExternalIcon } from '../shell/icons';
@@ -49,14 +49,14 @@ function Outside({ href, children }: { href: string | null; children: string }) 
   return <a className="link" href={href} target="_blank" rel="noopener noreferrer">{children}<ExternalIcon /></a>;
 }
 
-const Fact = ({ name, children }: { name: string; children: ReactNode }) => <div><dt>{name}</dt><dd>{children}</dd></div>;
+const Fact = ({ name, title, children }: { name: string; title?: string; children: ReactNode }) => <div><dt title={title}>{name}</dt><dd>{children}</dd></div>;
 const Part = ({ name, className, children }: { name: string; className?: string; children: ReactNode }) => (
   <section className={className}><h3>{name}</h3>{children}</section>
 );
 const Bullets = ({ lines, none }: { lines: string[]; none?: string }) => (
   lines.length ? <ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul> : <p className="none">{none}</p>
 );
-const given = (value: string | null) => (value ? inline(value) : <span className="none">nie podano</span>);
+const given = (value: string | null) => (value ? inline(value) : <span className="none">{NOT_GIVEN}</span>);
 
 /** What Claude says: what the programme would give us, and how well it fits, what it is worth and what chance we have. */
 function Verdict({ row }: { row: ItemRow }) {
@@ -91,11 +91,11 @@ function Columns({ row, today }: { row: ItemRow; today: string }) {
       <div>
         <dl className="facts">
           <Fact name="Termin">
-            {far ? <><b>{when}</b>, {far}</> : opening && !row.deadline_on ? <b>{opening}</b> : given(when === 'nie podano' ? null : when)}
+            {far ? <><b>{when}</b>, {far}</> : opening && !row.deadline_on ? <b>{opening}</b> : given(when === NOT_GIVEN ? null : when)}
             {opening && row.deadline_on && <span className="meta">{opening}</span>}
           </Fact>
-          <Fact name="Praca">
-            {row.effort_days === null ? given(null) : <b>ok. {workdays(row.effort_days)}</b>}
+          <Fact name="Praca (szac.)" title="Szacunek Claude dla jednej osoby">
+            {row.effort_days === null ? given(null) : <b>{workdays(row.effort_days)}</b>}
             {start && <>, <span className={toneOf(row, today)}>{start === 'za mało czasu' ? 'za mało czasu dla jednej osoby' : start}</span></>}
           </Fact>
         </dl>
