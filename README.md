@@ -5,6 +5,7 @@ deadlines, required documents and who owns what. Polish UI, Supabase backend.
 
 **Status: launched for two people.** The database and the four screens described in `docs/SPEC.md` (approved on
 2026-12-30) run on the cloud project; automation, Slack and Plane come next (`docs/superpowers/plans/`).
+A push to `main` also publishes the app: Vercel builds it as `vercel.json` says, at <https://grants-alpha-orcin.vercel.app>.
 
 | path | content |
 |---|---|
