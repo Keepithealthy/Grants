@@ -36,6 +36,14 @@ test('what is being prepared without a known deadline is counted, and one press 
   await expect(page.getByRole('row').filter({ hasText: 'Sieć Aniołów Zdrowia' }).getByRole('cell').nth(3)).toHaveText('nie podano');
 });
 
+test('an application with a deadline stands on the axis like any other', async ({ page }) => {
+  await withDates(page, { 'APP-8002': { status: 'przygotowanie', state: 'w_toku' }, 'APP-8003': { status: 'przygotowanie', state: 'w_toku', deadline_on: inDays(20) } });
+  await signIn(page, 'member', '#/kih/terminy');
+  const taken = page.getByRole('region', { name: 'W toku' });
+  await expect(taken.getByRole('link', { name: 'Bez terminu: 1' })).toBeVisible();
+  await expect(taken.getByRole('button', { name: /^Nagroda Dobrej Praktyki termin/ })).toBeVisible();
+});
+
 for (const [what, width] of [['a computer', 1440], ['a phone', 390]] as const) {
   test(`the day of the deadline is written out on ${what}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });

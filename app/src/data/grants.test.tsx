@@ -296,6 +296,18 @@ describe('writing something new', () => {
     });
   });
 
+  it('stays in doubt when nothing had been read before it: a reading that began earlier cannot tell', async () => {
+    let come = () => {};
+    const there = new Promise<void>((done) => { come = done; });
+    answer = async (name) => { if (name === 'history') { await there; return ok([]); } return noConnection(); };
+    const { result } = renderHook(() => ({ history: useHistory('kih', 'A'), opinion: useAddOpinion('kih') }), { wrapper });
+    await act(async () => {
+      const said = result.current.opinion.mutateAsync({ key: 'A', body: 'Pasuje' }).catch((error: Error) => error.message);
+      come();
+      expect(await said).toBe('Brak połączenia. Sprawdź, czy zmiana się zapisała.');
+    });
+  });
+
   it('is gone from the list when it is taken back', async () => {
     const { result } = renderHook(() => ({ items: useItems('kih'), remove: useRemoveProgramme('kih') }), { wrapper });
     await waitFor(() => expect(result.current.items.isSuccess).toBe(true));

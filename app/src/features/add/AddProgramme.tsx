@@ -58,10 +58,12 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
   /** One added by mistake goes as if it had never been there, and whoever still looks at it goes back to where they were. */
   async function takeBack(key: string, name: string) {
     const say = toast.begin();
+    const leave = () => { if (window.location.hash === formatRoute({ project, view: 'decyzje', key })) closeCard(go); };
     await doubleClickOver();
-    if (window.location.hash === formatRoute({ project, view: 'decyzje', key })) closeCard(go);
+    leave();
     try {
       await remove.mutateAsync(key);
+      leave(); // the only one in the queue has been opened again by itself in the meantime
       say.show('cofnięto', { title: name });
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;

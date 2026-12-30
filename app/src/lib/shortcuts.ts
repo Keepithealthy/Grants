@@ -19,7 +19,7 @@ function press(event: KeyboardEvent) {
   const name = (event.ctrlKey || event.metaKey ? 'Control+' : '') + (key.length === 1 ? key.toUpperCase() : key);
   const found = [...reach().querySelectorAll<HTMLElement>('[aria-keyshortcuts]')]
     .findLast((e) => e.getAttribute('aria-keyshortcuts')?.split(' ').includes(name));
-  if (!found) return;
+  if (!found || found.matches(':disabled')) return;
   event.preventDefault();
   if (found instanceof HTMLInputElement) focusField(found);
   else found.click();

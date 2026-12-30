@@ -57,6 +57,11 @@ describe('a key', () => {
     expect(pressed.mock.calls).toEqual([['następny'], ['następny'], ['następny']]);
   });
 
+  it('that is an arrow and has nowhere to lead scrolls the page as it always does', () => {
+    render(<><Page /><button aria-keyshortcuts="K ArrowUp" disabled>Poprzedni</button></>);
+    expect(key('ArrowUp')).toBe(true);
+  });
+
   it('that somebody else has already answered does nothing more', () => {
     render(<div onKeyDown={(event) => event.preventDefault()}><Page /></div>);
     key('t', {}, screen.getByLabelText('Zaznacz'));

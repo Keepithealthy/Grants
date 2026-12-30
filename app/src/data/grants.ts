@@ -39,12 +39,13 @@ const listAndHistory = (project: ProjectCode) => [itemsKey(project), historyKey(
 /**
  * What the database said, once everything under `keys` has been read again, or could not be. An answer can get lost on its
  * way, and then the first of the keys tells: `done` finds in it what the answer would have been, and what is not there has
- * not been saved. Only when that could not be read either does a doubt stay.
+ * not been saved. A doubt stays when that could not be read, or was only being read for the first time: that began earlier.
  */
 async function readAfter<T>(client: QueryClient, sent: Promise<T>, keys: QueryKey[], done?: () => T | undefined): Promise<T> {
+  const known = client.getQueryData(keys[0] as QueryKey) !== undefined;
   const failure = await sent.then(() => null, (error: unknown) => error);
   await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
-  if (!unanswered(failure) || client.getQueryState(keys[0] as QueryKey)?.isInvalidated !== false) return sent;
+  if (!known || !unanswered(failure) || client.getQueryState(keys[0] as QueryKey)?.isInvalidated !== false) return sent;
   const answer = done?.();
   if (answer === undefined) throw failure.notSaved();
   return answer;

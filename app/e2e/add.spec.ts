@@ -53,6 +53,27 @@ test('what was added by mistake is taken back, and one is where one was before',
   await expect(title(page)).toHaveText(other);
 });
 
+test('the only one in the queue taken back leaves an empty queue, not a card of something that is gone', async ({ page }) => {
+  let added = '';
+  await page.route('**/rest/v1/rpc/add_item*', (route) => { added = route.request().postDataJSON().p_title; return route.fulfill({ json: 'OWN-9999' }); });
+  await page.route('**/rest/v1/rpc/remove_item*', (route) => { added = ''; return route.fulfill({ json: 1 }); });
+  await page.route('**/rest/v1/rpc/items*', async (route) => {
+    const response = await route.fetch(), rows = await response.json() as { state: string }[];
+    await route.fulfill({ response, json: added ? [{ ...rows.find((row) => row.state === 'ocena'), key: 'OWN-9999', title: added }] : [] });
+  });
+  await signIn(page, 'member', '#/kih/decyzje');
+  const done = page.getByRole('heading', { name: 'Wszystko ocenione' });
+  await expect(done).toBeVisible();
+  await open(page);
+  await form(page).getByLabel('Nazwa').fill('Nabór pomylony');
+  await form(page).getByRole('button', { name: 'Dodaj' }).click();
+  await expect(title(page)).toHaveText('Nabór pomylony');
+  await message(page).getByRole('button', { name: 'Cofnij' }).click();
+  await expect(message(page)).toContainText('Nabór pomylony: cofnięto');
+  await expect(done).toBeVisible();
+  await expect(page).toHaveURL(/#\/kih\/decyzje$/);
+});
+
 test('a pasted name that is too long is not cut without a word', async ({ page }) => {
   await signIn(page, 'member', '#/kih/terminy');
   const sent: string[] = [];

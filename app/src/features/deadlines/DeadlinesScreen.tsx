@@ -16,7 +16,7 @@ export function DeadlinesScreen(props: ScreenProps) {
   const byDay = (a: ItemRow, b: ItemRow) => (a.deadline_on ?? '').localeCompare(b.deadline_on ?? '') || byStart(today)(a, b);
 
   // Everything somebody still has to do something about. A filed application has no deadline any more, and that is fine.
-  const live = rows.filter((r) => r.item_type === 'program' && (r.state === 'w_toku' || WAITING.includes(r.state)));
+  const live = rows.filter((r) => (r.item_type === 'program' || r.deadline_on) && (r.state === 'w_toku' || WAITING.includes(r.state)));
   const late = live.filter((r) => overdue(r, today)), ahead = live.filter((r) => !overdue(r, today));
   const near = ahead.filter((r) => bar(r, today)).sort(byDay);
   const rest = ahead.filter((r) => !bar(r, today) && r.status !== 'zlozone').sort(byStart(today));
@@ -32,8 +32,8 @@ export function DeadlinesScreen(props: ScreenProps) {
       [GROUP_PL[group], rest.filter((r) => !r.deadline_on && groupOf(r, today) === group)]),
   ];
   const nothing = parts.every(([, some]) => some.length === 0);
-  /** Applications that came from the sheet, which has no deadlines: without a word about them this would seem to be all. */
-  const undated = rows.filter((r) => r.item_type === 'zgloszenie' && r.status === 'przygotowanie').length;
+  /** Applications come from a sheet that hardly ever has a deadline: without a word about them this would seem to be all. */
+  const undated = rows.filter((r) => r.item_type === 'zgloszenie' && r.status === 'przygotowanie' && !r.deadline_on).length;
   const open = (key: string) => () => go({ key });
   const part = ([name, some]: [string, ItemRow[]], content: ReactNode) => {
     const more = name === TAKEN && undated > 0;
