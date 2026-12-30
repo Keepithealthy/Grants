@@ -31,8 +31,9 @@ Jak dodać osobę albo zmienić jej dostęp, opisuje część „Nowa osoba".
 **Decyzje.** Po lewej kolejka: najpierw to, co trzeba zacząć najwcześniej. Trzy słupki przy nazwie to ocena Claude:
 dopasowanie, wartość i szansa. Po prawej karta programu: ocena i to, co blokuje, na górze, fakty z boku, a na telefonie
 karta otwiera się na całym ekranie. Odpowiadasz na dwa pytania: „Dla nas?" i „Warto?". Po decyzji od razu otwiera się
-następny program. Czerwony napis oznacza za mało czasu na przygotowanie, żółty, że zacząć trzeba w ciągu tygodnia.
-„Nie wiem" przekazuje pytanie Claude'owi. Opinie widzi każdy, kto ma dostęp do projektu.
+następny program, a gdy kolejka się skończy, widać, ile czego dziś wybrano. Czerwony napis oznacza za mało czasu na
+przygotowanie, żółty, że zacząć trzeba w ciągu tygodnia. „Nie wiem" przekazuje pytanie Claude'owi. Opinie widzi każdy, kto
+ma dostęp do projektu.
 
 **Terminy.** Najbliższe 90 dni. Pasek to czas na przygotowanie, kreska to termin naboru, a jego data stoi obok nazwy. Na górze
 to, co bierzemy, a termin już minął. Na dole terminy dalsze niż 90 dni, nabory ciągłe, takie, których terminu jeszcze nie

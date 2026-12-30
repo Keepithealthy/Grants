@@ -7,7 +7,7 @@ import type { ItemRow, ProjectCode } from '../../lib/contract';
 import { useDraft } from '../../lib/drafts';
 import { afterRender, focusCard } from '../../lib/focus';
 import { webAddress } from '../../lib/link';
-import { inline, stateText } from '../../lib/queue';
+import { WAITING, inline, stateText } from '../../lib/queue';
 import type { Go } from '../../lib/route';
 import { AlertIcon } from '../shell/icons';
 import { useToast } from '../shell/Toast';
@@ -77,7 +77,7 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
     setProblem(null);
   };
   const { known } = problem ?? {};
-  const waits = known?.state === 'ocena' || known?.state === 'zgoda' || known?.state === 'pytanie';
+  const waits = known && WAITING.includes(known.state);
   return (
     <dialog ref={dialog} className="window" aria-labelledby={heading} onClose={closed}>
       <div>

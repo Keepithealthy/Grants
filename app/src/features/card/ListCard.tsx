@@ -17,7 +17,7 @@ export function ListCard({ programme, order, ...props }: ScreenProps & { program
     afterRender(focusCard);
   }
   return (
-    <CardPanel programme={programme} go={props.go} steps={place >= 0 && (
+    <CardPanel programme={programme} title={props.rows.find((r) => r.key === programme)?.title} go={props.go} steps={place >= 0 && (
       <Steps at={at} of={order.length} previous={order[place - 1]} next={order[at < 0 ? place : place + 1]} onStep={step} />
     )}>
       <OpenCard {...props} />

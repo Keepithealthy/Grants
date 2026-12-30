@@ -40,6 +40,13 @@
     background: var(--canvas);
 
     .steps { align-self: center; margin-left: auto; }
+    .named { flex: 1; opacity: 0; font-weight: 600; }
+  }
+
+  /* The name comes into the bar as the heading leaves above it. A browser that cannot follow that shows only the heading */
+  @supports (animation-timeline: --heading) {
+    .panel { timeline-scope: --heading; h2 { view-timeline: --heading; } }
+    .named { animation: show linear both; animation-timeline: --heading; animation-range: exit 40% exit 100%; }
   }
 
   /* Only when saving takes so long that somebody could wonder */
@@ -75,16 +82,10 @@
     footer { justify-content: space-between; margin-top: 18px; }
   }
 
+  /* What came of it, drawn for a dark ground */
   .toast {
-    position: fixed;
-    z-index: 9;
-    bottom: 12px;
-    left: 204px;
-    width: clamp(270px, calc(26vw - 24px), 376px);
-    border-radius: var(--radius-l);
-    background: #0c1811;
+    --ring: #a9efd3;
     color: #f2f7f4;
-    box-shadow: var(--float);
     animation: rise var(--base) var(--arrive);
 
     p {
@@ -116,27 +117,37 @@
       &:active { background: rgb(255 255 255 / 0.26); }
       &[aria-disabled="true"] { opacity: 0.5; cursor: default; }
     }
-
-    :focus-visible { outline-color: #a9efd3; }
   }
 
-  .panel .toast { left: auto; right: 16px; bottom: 64px; }
+  /* Over a corner of the page, when nothing there has buttons of its own */
+  .page-says .toast {
+    position: fixed;
+    z-index: 9;
+    bottom: 12px;
+    left: 204px;
+    width: clamp(270px, calc(26vw - 24px), 376px);
+    border-radius: var(--radius-l);
+    background: #0c1811;
+    box-shadow: var(--float);
+  }
 
-  /* Above the bar for what is ticked: its buttons are needed right after a failure */
-  main:has(.bulk) ~ [role="status"] .toast { bottom: calc(var(--control) + 32px); }
+  /* The first row of the bar with the buttons that were pressed: it covers none of them, and they stay where they are */
+  .bar-says {
+    flex: 1 0 calc(100% + 2 * var(--side));
+    margin: calc(-1 * var(--head)) calc(-1 * var(--side)) calc(var(--head) - 8px);
+    border-bottom: 1px solid var(--forest-line);
 
-  /* A place of its own at the foot of the queue, or under the bar of a card on a phone: it covers nothing and may stay */
-  .docked { flex: none; }
+    &:empty { position: absolute; }
+    p { padding-inline: var(--side); }
+  }
 
-  .docked .toast, .panel .docked .toast {
-    position: static;
-    width: auto;
-    margin-right: 1px;
-    border-top: 1px solid var(--line);
-    border-radius: 0;
+  /* At the foot of the queue, or under the bar of a card on a phone */
+  .queue-says { flex: none; }
+
+  .queue-says .toast, .dock .toast {
+    --ring: var(--accent-bright);
     background: var(--surface);
     color: var(--ink);
-    box-shadow: none;
 
     p + p { border-top-color: var(--line); }
     p > svg { color: var(--accent-bright); }
@@ -148,9 +159,10 @@
 
       &:hover { background: var(--mint); }
     }
-
-    :focus-visible { outline-color: var(--accent-bright); }
   }
+
+  .queue-says .toast { margin-right: 1px; border-top: 1px solid var(--line); }
+  .dock .bar-says { border-color: var(--line); }
 
   /* Before anything can be shown, and when nothing can */
   .full-page {
@@ -170,10 +182,10 @@
 
   /* The shape of what is coming, so that nothing jumps when it comes */
   .skeleton {
+    animation: appear var(--base) 0.15s both; /* a list that comes at once needs none */
+
     > div { padding: 0 14px; overflow: hidden; }
     .tabs { margin: 0 -14px; }
-
-    > div:first-child { background: linear-gradient(var(--line), var(--line)) right / 1px 100% no-repeat; }
 
     p {
       display: grid;
@@ -192,6 +204,8 @@
       + i { width: 46%; height: 7px; }
     }
 
+    &.two > div:first-child { background: linear-gradient(var(--line), var(--line)) right / 1px 100% no-repeat; }
+
     &.two > div:last-child {
       display: grid;
       align-content: start;
@@ -204,7 +218,7 @@
   }
 
   @media (max-width: 1023px) {
-    .toast { left: 12px; }
+    .page-says .toast { left: 12px; }
   }
 
   @media (max-width: 699px) {
@@ -213,22 +227,14 @@
     .window footer .button { flex: 1; }
     .window form .tick, .keys .tick { min-height: var(--control); }
 
-    .toast {
-      right: 10px;
-      bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-      left: 10px;
-      width: auto;
-
-      button { height: var(--control); padding: 0 12px; }
-    }
-
-    .panel .toast { right: 10px; bottom: calc(112px + env(safe-area-inset-bottom, 0px)); left: 10px; }
-    .panel .docked .toast { margin: 0; border-top: 0; border-bottom: 1px solid var(--line); }
-    main:has(.bulk) ~ [role="status"] .toast { bottom: calc(167px + env(safe-area-inset-bottom, 0px)); }
+    .toast button { height: var(--control); padding: 0 12px; }
+    .page-says .toast { right: 10px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); left: 10px; width: auto; }
+    .panel .queue-says .toast { margin: 0; border-top: 0; border-bottom: 1px solid var(--line); }
     .skeleton.two > div:last-child { display: none; }
   }
 
   @keyframes appear { from { opacity: 0; } }
+  @keyframes show { to { opacity: 1; } }
   @keyframes grow { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
   @keyframes from-side { from { opacity: 0; transform: translateX(40px); } }
   @keyframes from-below { from { opacity: 0; transform: translateY(24px); } }

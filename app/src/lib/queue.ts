@@ -110,6 +110,12 @@ export function toneOf(row: ItemRow, today: string): 'danger' | 'warn' | '' {
   return days < 0 ? 'danger' : days <= 7 ? 'warn' : '';
 }
 
+/** Programmes somebody has answered about on this day. A later stage of what we took is not another answer. */
+export const answeredOn = (rows: ItemRow[], day: string): ItemRow[] => rows.filter((r) => (
+  r.item_type === 'program' && r.decided_at && warsawDay(r.decided_at) === day
+  && (r.status === 'przygotowanie' || (r.state !== 'w_toku' && r.state !== 'zakonczone'))
+));
+
 const plural = new Intl.PluralRules('pl-PL');
 /** '1 program', '3 programy', '5 programów'. */
 export function programmes(n: number): string {

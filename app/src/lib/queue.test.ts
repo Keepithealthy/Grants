@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemRow } from './contract';
 import {
-  GROUP_PL, about, amount, byDeadline, byStart, checkedText, daysBetween, deadlineCell, deadlineLong, deadlineShort, decisionText, find, fold, formatDay, formatDayYear,
+  GROUP_PL, about, amount, answeredOn, byDeadline, byStart, checkedText, daysBetween, deadlineCell, deadlineLong, deadlineShort, decisionText, find, fold, formatDay, formatDayYear,
   gaps, groupOf, kinds, openingText, orderText, overdue, parseDate, programmes, queue, scores, sentences, startText, stateText, toneOf, warsawToday,
   workdays,
 } from './queue';
@@ -275,6 +275,17 @@ describe('looking for a programme', () => {
     expect(keys('', 'zakonczone')).toEqual(['past']);
     expect(keys('', '', 'Pilotaż')).toEqual(['run']);
   });
+});
+
+it('counts as answered today what somebody decided about, not a later stage of what we took', () => {
+  const now = '2027-01-10T09:00:00Z', at = { decided_at: now };
+  const [watched, taken] = [row({ ...at, state: 'obserwujemy' }), row({ ...at, status: 'przygotowanie', state: 'w_toku' })];
+  const others = [
+    row({ ...at, status: 'zlozone', state: 'w_toku' }), row({ ...at, status: 'przyznane', state: 'zakonczone' }),
+    row({ ...at, item_type: 'zgloszenie', status: 'przyznane', state: null }), row({ state: 'obserwujemy' }),
+    row({ state: 'nie_dla_nas', decided_at: '2027-01-08T09:00:00Z' }),
+  ];
+  expect(answeredOn([watched, taken, ...others], '2027-01-10')).toEqual([watched, taken]);
 });
 
 describe('what somebody decided', () => {

@@ -62,6 +62,26 @@ test('a button that has just got the focus is not announced as unavailable', asy
   expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['Zaproponuj: null', 'Nie: null', 'Nie nasz temat: null']);
 });
 
+test('looking at a decision again starts with its first answer, and leaving it leads back to the card', async ({ page }) => {
+  await enter(page, 'member', '#/kih/programy/OPP-8015-K');
+  await (await answer(page, 'Zmień decyzję')).focus();
+  await page.keyboard.press('Enter');
+  await expect(bar(page).getByRole('button', { name: 'Tak', exact: true })).toBeFocused();
+  await tabTo(page, 'Bez zmian');
+  await page.keyboard.press('Enter');
+  await expect(title(page)).toBeFocused();
+});
+
+test('the ring around what has the focus can be seen on every ground', async ({ page }) => {
+  await enter(page, 'member', '#/kih/decyzje');
+  const ring = () => page.evaluate(() => getComputedStyle(document.activeElement as Element).outlineColor);
+  await page.getByRole('button', { name: /^Konto: / }).focus();
+  const onDark = await ring();
+  await page.keyboard.press('Enter');
+  await tabTo(page, 'Wyloguj');
+  expect(await ring(), 'the account opens on white').not.toBe(onDark);
+});
+
 test('Nie moves to the reasons, Nie wiem to the question', async ({ page }) => {
   await enter(page, 'member', '#/kih/decyzje/OPP-8022-K');
   await (await answer(page, 'Nie')).focus();

@@ -122,7 +122,7 @@ function Conditions({ row }: { row: ItemRow }) {
   const earlier = row.past_applications;
   return (
     <>
-      <dl className="who"><Fact name="Kto może">{row.eligibility ?? given(null)}</Fact></dl>
+      <section><h3>Kto może</h3><p>{row.eligibility ?? given(null)}</p></section>
       {row.obligations_text && <section><h3>Zobowiązania i wykluczenia</h3><Bullets lines={sentences(row.obligations_text)} /></section>}
       <section className="gaps">
         <h3>Czego nie wiemy</h3>

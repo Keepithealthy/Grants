@@ -43,7 +43,7 @@ export function DeadlinesScreen(props: ScreenProps) {
     <>
       <div className="head">
         <h1 tabIndex={-1}>Terminy</h1>
-        <p className="meta legend"><i className="sample" aria-hidden="true" />czas na przygotowanie, do dnia naboru</p>
+        <p className="meta legend"><i className="sample" aria-hidden="true" /><span>czas na przygotowanie<span className="long">, do dnia naboru</span></span></p>
       </div>
       <div className="timeline">
         {nothing ? <p className="empty">Nic nie ma terminu w ciągu 90 dni.</p> : (

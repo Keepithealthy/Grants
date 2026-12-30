@@ -23,6 +23,8 @@
   --accent-hover: #17543c;
   --accent-press: #11432f;
   --accent-bright: #2b8466;
+  /* The ring around what has the focus; a dark ground has its own */
+  --ring: var(--accent-bright);
   --accent-tint: #eef5f1;
   --accent-soft: #d6e9df;
 

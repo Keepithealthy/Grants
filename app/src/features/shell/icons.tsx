@@ -32,4 +32,3 @@ export const KeyboardIcon = icon(<><rect width="20" height="14" x="2" y="5" rx="
 export const SearchIcon = icon(<><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>);
 export const CheckIcon = icon(<path d="m5 13 4.5 4.5L19 7" />);
 export const AlertIcon = icon(<path d="M12 8v5M12 16.5v.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />);
-export const CloseIcon = icon(<path d="M18 6 6 18M6 6l12 12" />);

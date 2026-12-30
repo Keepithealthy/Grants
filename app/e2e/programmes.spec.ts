@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { bar, line, message, panel, press, signIn, state } from './helpers';
+import { bar, inReach, line, message, panel, press, signIn, state } from './helpers';
 
 const names = (page: Page) => page.locator('tbody .name');
 const tick = (page: Page, name: string) => page.getByLabel(`Zaznacz: ${name}`);
@@ -185,7 +185,12 @@ test.describe('deciding many at once', () => {
 
   test('more than twenty at once have to be pressed twice', async ({ page }) => {
     const sent: { p_keys: string[]; p_to: string; p_reason: string }[] = [];
-    await page.route('**/rest/v1/rpc/decide*', (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: 1 }); });
+    let lost = true;
+    await page.route('**/rest/v1/rpc/decide*', (route) => {
+      if (lost) return route.abort();
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({ json: 1 });
+    });
     await signIn(page, 'member', '#/kih/programy');
     await state(page, 'Do oceny').click();
     await page.getByLabel('Zaznacz wszystkie').check();
@@ -199,10 +204,24 @@ test.describe('deciding many at once', () => {
     await expect(bulk.getByRole('button', { name: 'Tak, zapisz' })).toBeFocused();
     await bulk.getByRole('button', { name: 'Anuluj' }).click();
     await expect(bulk).toContainText(`Zaznaczone: ${many}`);
-    await no.dblclick({ delay: 30 }); // the second half of a double click is not an answer
+    await expect(no).toBeFocused();
+    // Neither the second half of a double click nor Enter held too long is an answer.
+    await page.keyboard.down('Enter');
+    await expect(bulk.getByRole('button', { name: 'Tak, zapisz' })).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
     await expect(bulk.getByRole('button', { name: 'Tak, zapisz' })).toBeVisible();
-    expect(sent).toEqual([]);
-    await bulk.getByRole('button', { name: 'Tak, zapisz' }).click();
+    await page.waitForTimeout(500);
+    await bulk.getByRole('button', { name: 'Anuluj' }).click();
+    await no.dblclick({ delay: 30 });
+    await bulk.getByRole('button', { name: 'Tak, zapisz' }).press('Enter');
+    await expect(message(page)).toContainText('Brak połączenia');
+    await expect(no, 'what was lost can be pressed again').toBeFocused();
+    await expect(bulk).toContainText(`Zaznaczone: ${many}`);
+    await inReach(bulk);
+    lost = false;
+    await no.press('Enter');
+    await bulk.getByRole('button', { name: 'Tak, zapisz' }).press('Enter');
     await expect(message(page)).toContainText(new RegExp(`^${many} program(y|ów): nie dla nas, inny region`));
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ p_to: 'nie', p_reason: 'Inny region' });

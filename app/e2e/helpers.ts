@@ -35,8 +35,9 @@ export const tab = (page: Page, name: string): Locator => page.getByRole('group'
 /** A line of the card: what stands next to a field's name. */
 export const field = (page: Page, name: string): Locator =>
   card(page).getByRole('term').filter({ hasText: new RegExp(`^${name}$`) }).locator('xpath=following-sibling::dd[1]');
-export const listed = (page: Page, heading: string): Locator =>
-  card(page).locator('section', { has: page.getByRole('heading', { name: heading }) }).getByRole('listitem');
+export const section = (page: Page, heading: string): Locator =>
+  card(page).locator('section', { has: page.getByRole('heading', { name: heading }) });
+export const listed = (page: Page, heading: string): Locator => section(page, heading).getByRole('listitem');
 export const title = (page: Page): Locator => card(page).getByRole('heading', { level: 2 });
 export const bar = (page: Page): Locator => card(page).getByRole('region', { name: 'Decyzja' });
 /** A proposal cannot be answered before it can have been read; a person never notices, a test would. */
@@ -48,6 +49,10 @@ export const answer = (page: Page, name: string) => ready(bar(page).getByRole('b
 export const press = async (page: Page, name: string) => (await answer(page, name)).click();
 /** The message after an action. */
 export const message = (page: Page): Locator => page.getByRole('status').locator('.toast');
+/** Everything in `where` that can be pressed is on the screen with nothing over it. */
+export async function inReach(where: Locator) {
+  for (const button of await where.locator('button:enabled, select').all()) await button.click({ trial: true, timeout: 2000 });
+}
 export const countOf = async (page: Page, name: string): Promise<number> => Number(await tab(page, name).locator('b').innerText());
 export const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Karta programu' });
 /** The states above the list of programmes. */

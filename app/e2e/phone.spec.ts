@@ -1,6 +1,6 @@
 import { devices, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { answer, bar, line, menu, message, panel, press, queueRows, rowOf, signIn, signOut, tab, title } from './helpers';
+import { answer, bar, inReach, line, menu, message, panel, press, queueRows, rowOf, signIn, signOut, tab, title } from './helpers';
 
 const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['iPhone 14'];
 test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
@@ -38,13 +38,14 @@ test('the back button of the phone closes the card and does not leave the app', 
   await expect(page.getByRole('region', { name: 'Kolejka' })).toBeVisible();
 });
 
-test('the buttons stay in reach while a long card scrolls', async ({ page }) => {
+test('the buttons and the name stay in reach while a long card scrolls', async ({ page }) => {
   await signIn(page, 'member', '#/kih/decyzje/OPP-8056-K');
   const yes = bar(page).getByRole('button', { name: 'Tak', exact: true });
   await expect(yes).toBeInViewport();
   await page.getByLabel('Twoja opinia').scrollIntoViewIfNeeded();
   await expect(yes).toBeInViewport({ ratio: 1 });
   await expect(page.getByLabel('Twoja opinia')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.named')).toHaveCSS('opacity', '1');
 });
 
 test('a double tap opens the reasons and does not choose one', async ({ page }) => {
@@ -68,15 +69,22 @@ test('a double tap opens the reasons and does not choose one', async ({ page }) 
   }
 });
 
-test('the message does not cover the buttons for what is ticked', async ({ page }) => {
-  await page.route('**/rest/v1/rpc/decide*', (route) => route.fulfill({ json: 1 }));
+test('what could not be saved is said beside its buttons and covers none of them', async ({ page }) => {
+  await page.route('**/rest/v1/rpc/decide*', (route) => route.abort());
   await signIn(page, 'member', '#/kih/programy');
   await page.getByLabel('Zaznacz: Granty na Dane Medyczne').check();
-  await page.getByRole('button', { name: 'Obserwujemy', exact: true }).tap();
-  await expect(message(page)).toBeVisible();
-  await page.getByLabel('Zaznacz: Voucher na Prawo Medyczne').check();
-  const toast = await message(page).boundingBox(), bulk = await page.getByRole('region', { name: 'Zaznaczone programy' }).boundingBox();
-  expect((toast?.y ?? 0) + (toast?.height ?? 0)).toBeLessThanOrEqual(bulk?.y ?? 0);
+  const bulk = page.getByRole('region', { name: 'Zaznaczone programy' });
+  await bulk.getByRole('button', { name: 'Obserwujemy' }).tap();
+  await expect(message(page)).toContainText('brak połączenia');
+  await inReach(bulk);
+  await bulk.getByRole('button', { name: 'Odznacz' }).tap();
+  await expect(message(page), 'it does not go away with them').toBeVisible();
+
+  await page.getByRole('button', { name: 'Voucher na Prawo Medyczne' }).tap();
+  await press(page, 'Nie');
+  await press(page, 'Brak partnera');
+  await expect(message(page)).toContainText('Voucher na Prawo Medyczne: brak połączenia');
+  await inReach(bar(page));
 });
 
 test('what is under way fits in a few lines, without empty ones', async ({ page }) => {
@@ -87,7 +95,8 @@ test('what is under way fits in a few lines, without empty ones', async ({ page 
 
 /** Everything that can be pressed and is smaller than a thumb, and whatever sticks out sideways. */
 const tooSmall = (page: Page) => page.evaluate(async () => {
-  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished)); // what is still growing is smaller than it will be
+  // What is still growing is smaller than it will be. What moves with the scroll has no end to wait for.
+  await Promise.allSettled(document.getAnimations().filter(({ timeline }) => timeline === document.timeline).map(({ finished }) => finished));
   const root = document.querySelector('dialog[open]') ?? document.body;
   const small = [...root.querySelectorAll<HTMLElement>('a,button,input,select,textarea')].filter((e) => e.checkVisibility({ visibilityProperty: true }))
     .map((e) => (e.closest('label.tick') ?? (e.matches('.name') ? e.closest('tr') : e)) as HTMLElement) // the whole line opens a programme

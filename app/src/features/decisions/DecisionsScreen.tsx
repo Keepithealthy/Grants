@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDeciding } from '../../data/deciding';
+import { STATES } from '../../lib/contract';
 import type { DecideTo } from '../../lib/contract';
 import { focusCard, focusRow } from '../../lib/focus';
-import { GROUP_PL, queue, warsawDay } from '../../lib/queue';
+import { GROUP_PL, STATE_PL, answeredOn, inline, queue } from '../../lib/queue';
 import { closeCard } from '../../lib/route';
 import { useSlide } from '../../lib/slide';
 import { useWide } from '../../lib/useWide';
@@ -89,12 +90,13 @@ export function DecisionsScreen(props: ScreenProps) {
 
   const steps = at >= 0 && <Steps at={at} of={order.length} previous={previous} next={next} onStep={open} />;
   const [title, why] = EMPTY[tab];
-  const done = tab === 'ocena' ? rows.filter((r) => r.decided_at && warsawDay(r.decided_at) === today).length : 0;
+  const done = tab === 'ocena' ? answeredOn(rows, today) : [];
+  const sums = STATES.map((s): [string, number] => [inline(STATE_PL[s]), done.filter((r) => r.state === s).length]).filter(([, n]) => n > 0);
   const nothing = order.length === 0 && !route.key && (
     <div className="empty">
       <CheckIcon />
       <h2 id={EMPTY_TITLE} tabIndex={-1}>{title}</h2>
-      {done > 0 && <p>Dziś ocenione: {done}</p>}
+      {done.length > 0 && <p><b>Dziś ocenione: {done.length}</b><br />{sums.map(([what, n]) => `${what} ${n}`.replaceAll(' ', '\u00a0')).join(', ')}</p>}
       <p>{why}</p>
     </div>
   );
@@ -126,7 +128,7 @@ export function DecisionsScreen(props: ScreenProps) {
             ))}
             {!wide && nothing}
           </div>
-          {wide && <ToastSlot docked />}
+          {wide && <ToastSlot place="queue" />}
         </section>
         {wide && (route.key ? (
           <article key={route.key} className="card" aria-label="Karta programu"
@@ -136,7 +138,9 @@ export function DecisionsScreen(props: ScreenProps) {
         ) : nothing)}
       </div>
       {!wide && route.key && (
-        <CardPanel programme={route.key} go={go} steps={steps} queue><OpenCard {...props} onDecide={onDecide} /></CardPanel>
+        <CardPanel programme={route.key} title={rows.find((r) => r.key === route.key)?.title} go={go} steps={steps} queue>
+          <OpenCard {...props} onDecide={onDecide} />
+        </CardPanel>
       )}
     </>
   );

@@ -63,8 +63,8 @@ export function ProgrammesScreen(props: ScreenProps) {
         <h1 tabIndex={-1}>Programy</h1>
         <label className="search">
           <SearchIcon />
-          <input type="search" aria-label="Szukaj" placeholder="Nazwa lub organizator" aria-keyshortcuts="/" value={text}
-                 onChange={(e) => setText(e.target.value)} />
+          <input type="search" aria-label="Szukaj" placeholder="Szukaj" title="Po nazwie albo organizatorze" aria-keyshortcuts="/"
+                 value={text} onChange={(e) => setText(e.target.value)} />
           <kbd aria-hidden="true">/</kbd>
         </label>
         <select aria-label="Rodzaj" value={kind} onChange={(e) => setKind(e.target.value)}>

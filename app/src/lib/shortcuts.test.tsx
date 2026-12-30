@@ -12,6 +12,7 @@ function Page({ dialog = false }: { dialog?: boolean }) {
     <button aria-keyshortcuts="Control+Z" onClick={() => pressed('cofnij starsze')}>Cofnij</button>
     <button aria-keyshortcuts="Control+Z" onClick={() => pressed('cofnij')}>Cofnij</button>
     <button aria-keyshortcuts="O" disabled onClick={() => pressed('obserwujemy')}>Obserwujemy</button>
+    <button aria-keyshortcuts="Control+Enter" onClick={() => pressed('przekaż')}>Przekaż Claude</button>
     <input aria-label="Szukaj" type="search" aria-keyshortcuts="/" />
     <input aria-label="Zaznacz" type="checkbox" />
     {dialog && <dialog open><button aria-keyshortcuts="N" onClick={() => pressed('nie')}>Nie</button></dialog>}
@@ -60,6 +61,12 @@ describe('a key', () => {
     key('z', { ctrlKey: true });
     key('z', { metaKey: true });
     expect(pressed.mock.calls).toEqual([['cofnij'], ['cofnij']]);
+  });
+
+  it('may have a name of its own instead of a letter', () => {
+    render(<Page />);
+    key('Enter', { ctrlKey: true });
+    expect(pressed.mock.calls).toEqual([['przekaż']]);
   });
 
   it('leads to a field without writing itself into it', () => {

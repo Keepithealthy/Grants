@@ -1,13 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useDeciding } from '../../data/deciding';
 import type { Extra } from '../../data/deciding';
 import { usePeople } from '../../data/grants';
 import type { DecideTo, ItemRow, ProjectCode } from '../../lib/contract';
 import { useDraft } from '../../lib/drafts';
-import { DOUBLE_CLICK_MS, afterRender, focusCard, goneOn } from '../../lib/focus';
+import { afterRender, focusCard, goneOn } from '../../lib/focus';
 import { STATE_PL, deadlineLong, gaps, inline, resultText, sentences } from '../../lib/queue';
 import { StageSelect } from '../progress/StageSelect';
+import { Press } from '../shell/Press';
+import type { PressProps } from '../shell/Press';
+import { ToastSlot } from '../shell/Toast';
 
 /** Why a programme is not for us: the five answers of the mock-up. */
 export const REASONS = ['Nie nasz temat', 'Nie spełniamy warunków', 'Brak partnera', 'Inny region', 'Za dużo pracy za tę kwotę'];
@@ -37,7 +40,7 @@ export function DecisionBar(props: BarProps) {
     if (onDecide?.(to) || !await saved) return saved;
     afterRender(() => {
       if (!bar.current || elsewhere()) return;
-      const first = to === 'decyzja' && bar.current.querySelector<HTMLElement>('button');
+      const first = to === 'decyzja' && bar.current.querySelector<HTMLElement>('.ask button');
       if (first) first.focus({ preventScroll: true });
       else focusCard();
     });
@@ -47,6 +50,7 @@ export function DecisionBar(props: BarProps) {
   // A new state is a new set of questions; whatever was half answered belonged to the old one.
   return (
     <section ref={bar} className="dock" aria-label="Decyzja" aria-busy={saving || undefined}>
+      <ToastSlot place="bar" />
       <Answers key={`${row.key} ${row.state} ${row.decided_at}`} {...props} decide={decide} saving={saving} />
     </section>
   );
@@ -67,23 +71,6 @@ function useUnseen(row: ItemRow): boolean {
     return () => clearTimeout(timer);
   }, []);
   return unseen;
-}
-
-interface PressProps { locked: boolean; onPress: () => void; shortcut?: string; primary?: boolean; pressed?: boolean; off?: boolean; children: string }
-
-function Press({ locked, onPress, shortcut, primary, pressed, off, children }: PressProps) {
-  /** A button that has come up under the pointer does not take the second half of the double click that brought it. */
-  const [shown] = useState(() => performance.now());
-  const press = (event: MouseEvent) => {
-    if (!locked && (event.detail < 2 || event.timeStamp - shown > DOUBLE_CLICK_MS)) onPress();
-  };
-  return (
-    <button type="button" className={primary ? 'button primary' : 'button'} aria-pressed={pressed} disabled={off} aria-keyshortcuts={shortcut}
-            aria-disabled={locked || undefined} onClick={press}
-            onKeyDown={(event) => { if (event.repeat) event.preventDefault(); /* Enter held a moment too long is one press */ }}>
-      {children}{shortcut && <kbd aria-hidden="true">{shortcut.replace('Control+Enter', 'Ctrl ↵')}</kbd>}
-    </button>
-  );
 }
 
 function Answers({ project, row, today, me, isOwner, decide, saving }: AnswersProps) {
@@ -168,7 +155,8 @@ function Answers({ project, row, today, me, isOwner, decide, saving }: AnswersPr
       <div className="ask">
         <span id={forUs}>Dla nas?</span>
         <div className="answers" role="group" aria-labelledby={forUs}>
-          <Press locked={locked} onPress={sayYes} pressed={yes && open !== 'nie' && open !== 'nie wiem'} shortcut="T">Tak</Press>
+          <Press locked={locked} onPress={sayYes} pressed={yes && open !== 'nie' && open !== 'nie wiem'} shortcut="T"
+                 autoFocus={again && !open}>Tak</Press>
           {button('Nie', unfold('nie'), { pressed: open === 'nie', shortcut: 'N' })}
           {button('Nie wiem', unfold('nie wiem'), { pressed: open === 'nie wiem', shortcut: 'W' })}
         </div>

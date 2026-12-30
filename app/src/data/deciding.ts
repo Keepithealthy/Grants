@@ -96,7 +96,7 @@ export function useDecidingValue(route: Route, go: Go): Deciding {
       idle,
       returned,
       async decide(rows, to, { reason, question, person } = {}) {
-        const say = toast.begin(), elsewhere = goneOn(), keys = rows.map((r) => r.key);
+        const say = toast.beginDecision(), elsewhere = goneOn(), keys = rows.map((r) => r.key);
         try {
           if (await decide(rows, to, { reason, question, person: person?.id }) === null) return false;
         } catch (error) {

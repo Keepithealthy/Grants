@@ -9,15 +9,17 @@ import { ToastSlot } from '../shell/Toast';
 
 interface CardPanelProps {
   programme: string;
+  /** Its name, for the bar once the heading has scrolled away. */
+  title: string | undefined;
   go: Go;
   steps?: ReactNode;
-  /** One programme after another is decided here, so the message has its own place, where it covers none of them. */
+  /** One programme after another is decided here: what is said about the last one must not stand among the answers to the next. */
   queue?: boolean;
   children: ReactNode;
 }
 
 /** The card over the screen. Closing it leads back to the programme's place in the list. */
-export function CardPanel({ programme, go, steps, queue, children }: CardPanelProps) {
+export function CardPanel({ programme, title, go, steps, queue, children }: CardPanelProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const shown = useRef(programme);
   const { pending } = useDeciding();
@@ -35,12 +37,12 @@ export function CardPanel({ programme, go, steps, queue, children }: CardPanelPr
             onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}>
       <div className="panel-bar">
         <button type="button" className="link" onClick={() => dialog.current?.close()}><BackIcon />Wróć</button>
+        <span className="named ellipsis" aria-hidden="true">{title}</span>
         {pending && <span className="meta slow">Zapisuję…</span>}
         {steps}
       </div>
-      {queue && <ToastSlot docked />}
+      {queue && <ToastSlot place="queue" />}
       <article key={programme} className="card" aria-label="Karta programu">{children}</article>
-      {!queue && <ToastSlot />}
     </dialog>
   );
 }

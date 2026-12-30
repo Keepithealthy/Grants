@@ -77,7 +77,7 @@ export function Shell({ member, route, go, waiting, late, onAdd, onKeys, leaving
         </div>
       </aside>
       <main ref={main} tabIndex={-1}>{children}</main>
-      <ToastSlot />
+      <ToastSlot place="page" />
     </div>
   );
 }

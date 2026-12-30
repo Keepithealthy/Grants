@@ -21,6 +21,7 @@ const LOST = 'Ostatnia zmiana mogła się nie zapisać. Sprawdź ją po zalogowa
 
 test.describe('on a slow connection', () => {
   test('the next proposal comes at once, and pressing on does not decide it unseen', async ({ page }) => {
+    await page.clock.install();
     await signIn(page, 'owner', '#/kih/decyzje/OPP-8009-K');
     await expect(rowOf(page, 'Stypendium Założyciele Jutra')).toBeVisible();
     const names = await queueRows(page).locator('strong').allInnerTexts(); // other tests propose programmes too
@@ -30,35 +31,22 @@ test.describe('on a slow connection', () => {
     const spot = await watch.boundingBox();
     if (!spot) throw new Error('no button');
     const click = () => page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await page.clock.pauseAt(Date.now() + 60_000);
     await click();
     await expect(title(page)).toHaveText(next, { timeout: 500 });
     for (let i = 0; i < 3; i += 1) {
-      await page.waitForTimeout(300);
+      await page.clock.runFor(300);
       await click();
     }
     await expect(watch).toHaveCSS('opacity', '0.5'); // and it can be seen why nothing happens
     expect(sent).toEqual([['OPP-8009-K', 'obserwuje']]);
     // Whoever has had time to look at it can decide about this one as well, even with the first one still on its way.
+    // Pressing too early has not put that off.
+    await page.clock.runFor(110);
     await expect(watch).toHaveCSS('opacity', '1');
     await click();
     await expect.poll(() => sent.length).toBe(2);
     expect(sent[1]?.[1]).toBe('obserwuje');
-  });
-
-  test('pressing the next proposal too early does not put it off', async ({ page }) => {
-    await signIn(page, 'owner', '#/kih/decyzje/OPP-8009-K');
-    await slowly(page, { now: 0 });
-    const watch = await answer(page, 'Obserwujemy');
-    const spot = await watch.boundingBox();
-    if (!spot) throw new Error('no button');
-    await watch.click();
-    await expect(title(page)).not.toHaveText('Most Zdrowia Berlin');
-    const shown = Date.now();
-    await expect(watch).toHaveCSS('opacity', '0.5');
-    await page.waitForTimeout(500);
-    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
-    await answer(page, 'Obserwujemy');
-    expect(Date.now() - shown).toBeLessThan(1450);
   });
 
   test('the queue shows what is still being saved, and does not lead back to it', async ({ page }) => {
@@ -78,21 +66,25 @@ test.describe('on a slow connection', () => {
     await expect(row).not.toHaveAttribute('aria-busy', 'true');
   });
 
-  test('Cofnij pressed while the next decision is being saved waits for its turn, and says when it is done', async ({ page }) => {
+  test('Cofnij takes back the last decision only, and nothing while that one is still being saved', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8022-K');
     const time = { now: 0 };
     const sent = await slowly(page, time);
     await press(page, 'Nie');
     await press(page, 'Inny region');
     await expect(message(page)).toContainText('Granty na Dane Medyczne: nie dla nas');
+    const last = await title(page).innerText();
     time.now = 1200;
     await press(page, 'Tak');
     await press(page, 'Obserwujemy');
-    await message(page).getByRole('button', { name: 'Cofnij' }).click();
-    await expect(message(page)).toContainText('Granty na Dane Medyczne: cofnięto');
+    await expect(message(page).getByRole('button', { name: 'Cofnij' })).toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Control+z');
+    await expect(message(page)).toContainText(`${last}: obserwujemy`);
+    await page.keyboard.press('Control+z');
+    await expect(message(page)).toContainText(`${last}: cofnięto`);
     expect(sent.map(([, to]) => to)).toEqual(['nie', 'obserwuje', 'cofnij']);
-    expect(sent[2]?.[0]).toBe('OPP-8022-K');
-    await expect(title(page)).toHaveText('Granty na Dane Medyczne');
+    expect(sent[2]?.[0]).toBe(sent[1]?.[0]);
+    await expect(title(page)).toHaveText(last);
   });
 
   test('two stages changed one after another are both saved', async ({ page }) => {

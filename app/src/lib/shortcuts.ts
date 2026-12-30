@@ -10,7 +10,7 @@ const WRITING = 'input:not([type="checkbox"]), textarea, select';
 function press(event: KeyboardEvent) {
   const { target, key, repeat, altKey } = event;
   if (repeat || altKey || (target instanceof Element && target.closest(WRITING))) return;
-  const name = (event.ctrlKey || event.metaKey ? 'Control+' : '') + key.toUpperCase();
+  const name = (event.ctrlKey || event.metaKey ? 'Control+' : '') + (key.length === 1 ? key.toUpperCase() : key);
   const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document;
   const found = [...top.querySelectorAll<HTMLElement>('[aria-keyshortcuts]')].findLast((e) => e.getAttribute('aria-keyshortcuts') === name);
   if (!found) return;
