@@ -92,16 +92,26 @@ constraint here; the Free plan's 7-day pausing is the real one (`docs/OPERATIONS
 
 ## 5. Import
 
-`scripts/import/run.sh <dir> [database url]` loads the dashboard's four JSON exports:
-`stage_csv.py` turns them into one CSV, `load.sql` maps it to the tables. It is idempotent — a second run
-changes nothing — and it writes only import-owned columns.
+`scripts/import/run.sh [--force] <dir> [database url]` loads the dashboard's four JSON exports: `stage_csv.py` turns
+them into one CSV and `load.sql` hands it to `private.import_facts`, which holds every rule. The payload is
+described in `docs/CONTRACT.md`, section 5.
+
+- It writes import-owned columns only, and only where a value differs: a second run changes nothing.
+- It adds and updates. It never deletes a programme, an application or a link between programmes.
+- A changed deadline keeps the previous one in `previous_deadline_on` and the moment in `deadline_changed_at`; a call
+  that turns active gets `opened_at`. These two moments wake an observed programme.
+- It refuses a load that leaves out a programme or an application we have (`would_remove`), or that changes the
+  deadline or the score of more than 20% of the programmes it covers (`too_many_changes`). Nothing is written then.
+  `--force` lets it through; a programme left out stays as it was. Filling in a score for the first time counts as a
+  change, so it needs the owner's consent too.
+- `imported_at` is the first load and never moves.
 
 The export files hold real programme assessments and the names of people, so they never enter the repository;
-they live in `/tmp/claude-work/grants-work/seed/`.
+they live in `/tmp/claude-work/grants-work/`.
 
-Verified on the local stack on 2026-12-29: 970 items (843/100/27), 597 opportunities, 246 programmes shared by
-both workspaces, 165 resource links, 28 item links, 17 linked tasks, 0 person-written columns filled, and a
-second run produced identical counts.
+Verified on the local stack on 2026-12-30 with the export of the current research database: 1,021 items (894
+programmes, 100 applications, 27 tasks), 634 opportunities, 28 links, 56 resources, 165 resource links, 17 linked
+tasks, no person-written column filled, 0.8 s; the second run reported nothing added and nothing updated.
 
 ## 6. Still open
 

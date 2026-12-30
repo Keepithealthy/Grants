@@ -122,3 +122,35 @@ Every error above arrives as its exact code in the message, so the application c
 parsing Polish or Postgres text: `not_a_member`, `not_an_owner`, `unknown_project`, `unknown_item`,
 `unknown_field`, `bad_value`, `not_your_row`, `changed_meanwhile`,
 `already_exists`. Nothing else is raised deliberately.
+
+## 5. The import
+
+`private.import_facts(p_rows jsonb, p_force boolean default false) → jsonb` is not part of `api` and nobody but the
+database owner may run it yet. It takes a whole load in one call and writes all of it or nothing.
+
+`p_rows` is an array of `{"project": "kih", "src": "items" | "resources" | "answers", "row": {…}}`. `row` is the
+dashboard export's record: every row has a `key`, an item also a `typ` (`program`, `zgłoszenie` or `zadanie`), and a
+key that is absent means *not known*, so it empties the column. On top of the dashboard's own keys:
+
+| key | on | goes to |
+|---|---|---|
+| `naklad_dni` | programme | `opportunity.effort_days`, working days |
+| `wartosc_pkt` | programme | `item.value_score`, 0–5 |
+| `zlozono0` | application | `item.seed_submitted_on` |
+| `powiazany` | task, application | `item.related_item_id`: the programme it belongs to or was filed in |
+| `zastepuje`: `OWN-0007` | programme | this row takes over the programme added by hand, which keeps its decisions and opinions |
+| `ref`, `pytanie_z`, `odpowiedz` | answer | `opinion`: `import_ref`, `asked_at`, `body`; `key` says which programme |
+
+**One rule for whoever exports: an export always lists every programme and application already loaded, closed calls
+included, for both projects at once.** What is left out counts as removed. `answers` can travel alone.
+`pytanie_z` is `decided_at` copied exactly as `api.items` returned it, microseconds included; rounded down, the answer
+would look older than its question and the programme would keep waiting.
+
+It returns `{"opportunities":{"added","updated"},"items":{"added","updated"},"answers","deadlines_changed"}` and raises:
+
+| error | meaning | `p_force` lets it through |
+|---|---|---|
+| `would_remove: 3` | programmes and applications the load leaves out | yes, they stay as they were |
+| `too_many_changes: deadlines 5 of 20`, `… scores …` | more than 20% of the programmes in the load would change | yes |
+| `adopt_conflict: OWN-0007` | the project already has the programme that is to take this row over | no |
+| `unknown_project`, `unknown_item`, `bad_value`, with the code or key | a malformed load | no |
