@@ -15,7 +15,7 @@ Migrated from the "Programy finansowania 2027" dashboard. Two ideas run through 
 |---|---|---|
 | `grants` | all tables | no |
 | `api` | `security definer` RPCs the client calls | yes (the only exposed schema) |
-| `private` | `current_member`, `require_member`, `require_owner` | no |
+| `private` | membership checks and the rules behind the states (section 3) | no |
 
 RLS is on for every table with no policies, so nothing is reachable except through an `api` RPC. No grants to
 `anon`. `grants.member` is the allowlist: rows are created by hand, there is no sign-up, and `auth_id` is bound
@@ -29,7 +29,8 @@ on the member's first sign-in.
 | `opportunity` | 597 | programme facts as read at the operator, shared by both workspaces |
 | `item` | 970 | one row per thing a workspace tracks: 843 programmes, 100 applications, 27 tasks |
 | `item_link` | 28 | synergy / exclusion / dependency / double-funding risk between two programmes |
-| `status_change` | 0 | history of status changes, written by the application |
+| `status_change` | 0 | history of decisions and undos, each with the values it replaced (`before`) |
+| `opinion` | 0 | the team's opinions, and Claude's answers to questions (`kind = 'odpowiedz'`, no author) |
 | `resource` | 40 | organisations, hubs, partners, call sources, coverage gaps |
 | `project_resource` | 80 | what a resource is for in this workspace, and how useful (1–3) |
 | `resource_opportunity` | 165 | which programmes a resource points at |
@@ -43,10 +44,12 @@ opportunity and carries those few fields itself. A task points at its programme 
 
 Enforced with check constraints, not Postgres enums, so they can grow with one migration.
 
-- Status, programmes and applications: `decyzja`, `przygotowanie`, `zlozone`, `przyznane`, `odrzucone`,
-  `obserwuje`, `wyjasnic`, `nie`. Tasks: `otwarte`, `zrobione`.
+- Status, programmes and applications: `decyzja`, `zgoda`, `przygotowanie`, `zlozone`, `przyznane`, `odrzucone`,
+  `obserwuje`, `wyjasnic`, `odpuszczone`, `nie`; the import never writes `zgoda` or `odpuszczone`. Tasks:
+  `otwarte`, `zrobione`.
 - Priority: `P0`–`P4`. Assessment (`ocena`): `tak`, `warunkowo`, `nie`, `do sprawdzenia`.
-- Call state (`nabor`): `aktywny`, `zapowiedziany`, `cykliczny`, `niepotwierdzony`, `stały`.
+- Call state (`nabor`): `aktywny`, `zapowiedziany`, `cykliczny`, `niepotwierdzony`, `stały`,
+  `zakończony`.
 - `kind` (`rodzaj`, 21 values), `operator`, `country_text` and resource `type_text` are uncontrolled text in
   the source and stay text here.
 
@@ -57,12 +60,36 @@ ranges, pools, percentages and conditions, in 8 currencies; 127 values contain n
 Adding numeric columns would need a separate, reviewed extraction and is only worth it if we want to sort or
 total by amount.
 
-## 3. Size budget
+## 3. States
+
+The database stores a status, the screen shows a state. `private.item_state(item, opportunity, today)` is the only
+place that turns one into the other. With `s = coalesce(status, seed_status)`, the first rule that matches wins:
+
+| # | condition | state |
+|---|---|---|
+| 1 | a task | none |
+| 2 | `s` is `przygotowanie` or `zlozone` | `w_toku` |
+| 3 | `s` is `przyznane` or `odrzucone`, or the row is an application | `zakonczone` |
+| 4 | `s` is `zgoda` / `odpuszczone` | the same word |
+| 5 | `s` is `nie` | `odrzucone_claude` when only the import said so, else `nie_dla_nas` |
+| 6 | `s` is `wyjasnic` and no answer has `asked_at >= decided_at` | `pytanie` |
+| 7 | `s` is `obserwuje` and the call has not reopened since the decision (or the first load) | `obserwujemy` |
+| 8 | the deadline has passed, or the call is `zakończony` | `minal` |
+| 9 | anything else | `ocena` |
+
+A call has *reopened* (`private.reopened`) when its deadline changed after that moment and still lies ahead, or when
+it turned `aktywny` after it. The import records both: `opportunity.deadline_changed_at` with
+`previous_deadline_on`, and `opened_at`.
+
+`private.start_by(deadline, effort_days)` is the last day work can start: the deadline minus `effort × 7 / 5` days,
+rounded up. "Today" is the day in `Europe/Warsaw` everywhere (`private.today()`).
+
+## 4. Size budget
 
 After the import the whole dataset is well under 10 MB, against 500 MB on the Supabase Free plan. Size is not a
 constraint here; the Free plan's 7-day pausing is the real one (`docs/OPERATIONS.md`).
 
-## 4. Import
+## 5. Import
 
 `scripts/import/run.sh <dir> [database url]` loads the dashboard's four JSON exports:
 `stage_csv.py` turns them into one CSV, `load.sql` maps it to the tables. It is idempotent — a second run
@@ -75,10 +102,9 @@ Verified on the local stack on 2026-12-29: 970 items (843/100/27), 597 opportuni
 both workspaces, 165 resource links, 28 item links, 17 linked tasks, 0 person-written columns filled, and a
 second run produced identical counts.
 
-## 5. Still open
+## 6. Still open
 
 - Where new calls come from after the migration, and what wins on a conflict. The `seed_` / person split is
   built so that this can be answered later without a rewrite.
-- Whether `owner` stays free text or becomes a foreign key to `grants.member`. Depends on who logs in.
 - `eligibility` (`kto`) differs between the two workspaces on exactly one programme; Keep It Healthy's text was
   kept. Worth one look by hand.
