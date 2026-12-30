@@ -26,6 +26,7 @@ on the member's first sign-in.
 | table | rows after import | what it holds |
 |---|---|---|
 | `project` | 2 | a workspace: `kih`, `senior` |
+| `member_project` | — | which projects a member may see; the owner sees all without a row |
 | `opportunity` | 597 | programme facts as read at the operator, shared by both workspaces |
 | `item` | 970 | one row per thing a workspace tracks: 843 programmes, 100 applications, 27 tasks |
 | `item_link` | 28 | synergy / exclusion / dependency / double-funding risk between two programmes |

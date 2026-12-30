@@ -57,7 +57,7 @@ select throws_ok($$ select api.remove_item('alfa', 'OPP-9001-A') $$,
 
 -- history of a status change
 select api.save('alfa', array['OPP-9001-A'], '{"status":"decyzja"}'::jsonb);
-select is((select changed_by_name from api.history('alfa', 'OPP-9001-A') limit 1), 'Tester',
+select is((select author from api.history('alfa', 'OPP-9001-A') limit 1), 'Tester',
           'the history says who made the change');
 
 select * from finish();

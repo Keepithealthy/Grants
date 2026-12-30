@@ -61,22 +61,30 @@ export const ITEM_TYPE_PL: Record<ItemType, string> = {
   zadanie: 'zadanie',
 };
 
-export const PROGRAMME_STATUSES = ['decyzja', 'przygotowanie', 'zlozone', 'przyznane', 'odrzucone', 'obserwuje', 'wyjasnic', 'nie'] as const;
+export const PROGRAMME_STATUSES = ['decyzja', 'zgoda', 'przygotowanie', 'zlozone', 'przyznane', 'odrzucone', 'obserwuje', 'wyjasnic',
+  'odpuszczone', 'nie'] as const;
 export const TASK_STATUSES = ['otwarte', 'zrobione'] as const;
 export type Status = (typeof PROGRAMME_STATUSES)[number] | (typeof TASK_STATUSES)[number];
 
 export const STATUS_PL: Record<Status, string> = {
   decyzja: 'do decyzji',
+  zgoda: 'do zgody Jana',
   przygotowanie: 'w przygotowaniu',
   zlozone: 'złożone',
   przyznane: 'przyznane',
   odrzucone: 'odrzucone',
   obserwuje: 'obserwuję',
   wyjasnic: 'do wyjaśnienia',
-  nie: 'odpuszczone',
+  odpuszczone: 'odpuszczone',
+  nie: 'nie dla nas',
   otwarte: 'otwarte',
   zrobione: 'zrobione',
 };
+
+/** What the screen shows. The database works it out from the status and today's date (private.item_state). */
+export const STATES = ['ocena', 'zgoda', 'pytanie', 'w_toku', 'zakonczone', 'obserwujemy', 'odpuszczone',
+  'nie_dla_nas', 'odrzucone_claude', 'minal'] as const;
+export type State = (typeof STATES)[number];
 
 /** Which statuses a row may take, by its type. The database refuses anything else with bad_value. */
 export function statusesFor(itemType: ItemType): readonly Status[] {
@@ -152,6 +160,28 @@ export interface ItemRow {
   related_key: string | null;
   steps: Record<string, boolean>;
   links: { key: string; type: string | null; note: string | null }[];
+  /** Null only for a task. */
+  state: State | null;
+  /** The last day work can start; null without a deadline or an effort. */
+  start_by: string | null;
+  effort_days: number | null;
+  value_score: number | null;
+  previous_deadline_on: string | null;
+  /** Finished, and the call has reopened since. */
+  new_edition: boolean;
+  question: string | null;
+  owner_id: string | null;
+  decided_at: string | null;
+  decided_by_name: string | null;
+  past_applications: PastApplication[];
+}
+
+export interface PastApplication {
+  key: string;
+  title: string;
+  edition: string | null;
+  submitted_on: string | null;
+  status: Status | null;
 }
 
 export interface ResourceRow {
@@ -170,8 +200,19 @@ export interface ResourceRow {
   opportunity_keys: string[];
 }
 
-export interface MemberRow { id: string; email: string; name: string | null; role: 'owner' | 'member' }
-export interface HistoryRow { changed_at: string; from_status: string | null; to_status: string | null; changed_by_name: string | null }
+export interface MemberRow { id: string; email: string; name: string; role: 'owner' | 'member'; projects: ProjectCode[] }
+export interface PersonRow { id: string; name: string }
+
+/** Decisions, undos, opinions and Claude's answers in one list, newest first. */
+export interface HistoryRow {
+  at: string;
+  kind: 'decyzja' | 'cofniecie' | 'opinia' | 'odpowiedz';
+  author: string | null;
+  from_status: Status | null;
+  to_status: Status | null;
+  /** The opinion or the answer; for a decision the reason, the question or who leads. */
+  body: string | null;
+}
 
 /** Everything api.save accepts. Anything else is refused by the database with unknown_field. */
 export interface SavePatch {
@@ -202,10 +243,12 @@ export interface SavePatch {
 
 export const RPC = {
   me: 'me',
+  people: 'people',
   items: 'items',
   resources: 'resources',
   save: 'save',
   addItem: 'add_item',
   removeItem: 'remove_item',
   history: 'history',
+  addOpinion: 'add_opinion',
 } as const;
