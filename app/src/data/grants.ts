@@ -1,0 +1,113 @@
+/** Reading and writing for every screen. A row moves only when the database has said yes; nothing is guessed ahead. */
+import { useCallback, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { DefaultOptions, QueryClient, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
+import { ApiError, api } from '../lib/api';
+import type { DecideArgs, DecideTo, HistoryRow, ItemRow, PersonRow, ProjectCode, SavePatch } from '../lib/contract';
+
+/**
+ * `always`: without it a decision made without a connection waits in silence and is sent when the connection is back,
+ * maybe minutes after the person gave up on it.
+ */
+export const queryDefaults: DefaultOptions = {
+  queries: {
+    networkMode: 'always',
+    refetchOnWindowFocus: true,
+    retry: (failures, error) => failures < 1 && error instanceof ApiError && ['offline', 'unknown'].includes(error.code),
+  },
+  mutations: { networkMode: 'always' },
+};
+
+const itemsKey = (project: ProjectCode) => ['items', project];
+const historyKey = (project: ProjectCode) => ['history', project];
+
+/** Resolves when the list and the open history are read again, or could not be; that does not change what was saved. */
+const readAgain = (client: QueryClient, project: ProjectCode) => Promise.all([
+  client.invalidateQueries({ queryKey: itemsKey(project) }),
+  client.invalidateQueries({ queryKey: historyKey(project) }),
+]);
+
+const programmesAndApplications = (rows: ItemRow[]) => rows.filter((r) => r.item_type !== 'zadanie');
+
+export function useItems(project: ProjectCode): UseQueryResult<ItemRow[], ApiError> {
+  return useQuery<ItemRow[], ApiError>({
+    queryKey: itemsKey(project), queryFn: () => api.items(project), select: programmesAndApplications,
+  });
+}
+
+/** Rows as they are now, for whoever has just saved something. */
+export function useCurrentItems(project: ProjectCode): () => ItemRow[] {
+  const client = useQueryClient();
+  return useCallback(() => client.getQueryData<ItemRow[]>(itemsKey(project)) ?? [], [client, project]);
+}
+
+export function usePeople(project: ProjectCode): UseQueryResult<PersonRow[], ApiError> {
+  return useQuery<PersonRow[], ApiError>({ queryKey: ['people', project], queryFn: () => api.people(project), staleTime: 5 * 60_000 });
+}
+
+export function useHistory(project: ProjectCode, key: string | null): UseQueryResult<HistoryRow[], ApiError> {
+  return useQuery<HistoryRow[], ApiError>({
+    queryKey: [...historyKey(project), key], queryFn: () => api.history(project, key as string), enabled: key !== null,
+  });
+}
+
+/** What the person had on screen, sent along so nobody's decision is overwritten unseen. */
+export type Seen = Pick<ItemRow, 'key' | 'state' | 'decided_at' | 'deadline_on'>;
+
+/**
+ * One decision at a time. Both functions resolve after the list has been read again, so the next decision about the same
+ * programme starts from what is true now; a call made while another one runs does nothing and resolves to null.
+ */
+export function useDecide(project: ProjectCode) {
+  const client = useQueryClient();
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+
+  const run = useCallback(async (keys: string[], args: DecideArgs): Promise<number | null> => {
+    if (busy.current) return null;
+    busy.current = true;
+    setPending(true);
+    try {
+      return await api.decide(project, keys, args);
+    } finally {
+      await readAgain(client, project);
+      busy.current = false;
+      setPending(false);
+    }
+  }, [client, project]);
+
+  const decide = useCallback((rows: Seen[], to: DecideTo, extra: Omit<DecideArgs, 'to' | 'seen'> = {}) => run(
+    rows.map((r) => r.key),
+    { to, ...extra, seen: Object.fromEntries(rows.map(({ key, state, decided_at, deadline_on }) => [key, { state, decided_at, deadline_on }])) },
+  ), [run]);
+  const undo = useCallback((keys: string[]) => run(keys, { to: 'cofnij', seen: {} }), [run]);
+
+  return { decide, undo, pending };
+}
+
+export function useSave(project: ProjectCode): UseMutationResult<number, ApiError, { keys: string[]; patch: SavePatch }> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ keys, patch }) => api.save(project, keys, patch),
+    onSettled: () => readAgain(client, project),
+  });
+}
+
+export function useAddOpinion(project: ProjectCode): UseMutationResult<null, ApiError, { key: string; body: string }> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, body }) => api.addOpinion(project, key, body),
+    onSettled: () => client.invalidateQueries({ queryKey: historyKey(project) }),
+  });
+}
+
+export interface NewProgramme { title: string; url: string; deadline: string; anyway: boolean }
+
+export function useAddProgramme(project: ProjectCode): UseMutationResult<string, ApiError, NewProgramme> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ title, url, deadline, anyway }) =>
+      api.addItem(project, { title, itemType: 'program', url: url || undefined, deadline: deadline || undefined, anyway }),
+    onSettled: () => readAgain(client, project),
+  });
+}

@@ -52,7 +52,42 @@ test.describe('navigation', () => {
 
   test('somebody with one project gets no choice, and the address of another leads to their own', async ({ page }) => {
     await signIn(page, 'member', '#/senior/programy/OPP-8047-L');
-    await expect(page).toHaveURL(/#\/kih\/decyzje/);
+    await expect(page).toHaveURL(/#\/kih\/programy/);
     await expect(page.getByLabel('Projekt')).toHaveCount(0);
+  });
+});
+
+test.describe('when something breaks', () => {
+  test('an expired session leads to sign-in, says so, and comes back to the same place', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/terminy');
+    // What a revoked session looks like: the browser still has a token, the database does not accept it.
+    await page.route('**/rest/v1/rpc/items*', (route) => route.fulfill({ status: 401, json: { code: 'PGRST303', message: 'JWT expired' } }));
+    await page.reload();
+    await expect(page.getByText('Sesja wygasła. Zaloguj się ponownie.')).toBeVisible();
+    await page.unroute('**/rest/v1/rpc/items*');
+    await fillSignIn(page, ACCOUNTS.member.email);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terminy');
+  });
+
+  test('a first load that fails can be tried again', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/programy');
+    await page.route('**/rest/v1/rpc/items*', (route) => route.abort());
+    await page.reload();
+    await expect(page.getByText('Brak połączenia.')).toBeVisible();
+    await page.unroute('**/rest/v1/rpc/items*');
+    await page.getByRole('button', { name: 'Spróbuj ponownie' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Programy');
+    await expect(page.getByText('Brak połączenia.')).toBeHidden();
+  });
+
+  test('a refresh that fails keeps the list and says how old it is', async ({ page, context }) => {
+    await signIn(page, 'member', '#/kih/programy');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Programy');
+    await context.setOffline(true);
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.getByText(/^Nie udało się odświeżyć\. Dane z godz\. \d{1,2}:\d{2}\.$/)).toBeVisible();
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.getByText('Nie udało się odświeżyć')).toBeHidden();
   });
 });

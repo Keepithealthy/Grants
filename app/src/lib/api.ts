@@ -1,47 +1,88 @@
 /** Every call the app makes. One place, so the contract is honoured in one place too. */
-import { RPC, errorTextPl } from './contract';
-import type { HistoryRow, ItemRow, MemberRow, PersonRow, ProjectCode, ResourceRow, SavePatch, DecideArgs, NewItem } from './contract';
+import { ERR, ERROR_TEXT_PL, RPC } from './contract';
+import type {
+  DecideArgs, ErrorCode, HistoryRow, ItemRow, MemberRow, NewItem, PersonRow, ProjectCode, ResourceRow, SavePatch,
+} from './contract';
 import { supabase } from './supabase';
 
-async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.rpc(name, args);
-  if (error) throw new Error(errorTextPl(error));
-  return data as T;
+/** What went wrong, in Polish for the person and as a code for the app. */
+export class ApiError extends Error {
+  constructor(
+    readonly code: ErrorCode | 'offline' | 'signed_out' | 'unknown',
+    message: string,
+    /** Whatever the database put after the code: the programmes the error is about. */
+    readonly keys: string[] = [],
+  ) { super(message); }
 }
+
+interface Failure { message: string; code?: string }
+
+/**
+ * Our own codes come first: a missing right and an expired session share the number 42501. `writes` decides whether the
+ * person is told what happened to their change. The text of an unknown error is for the console, not for them.
+ */
+function readFailure({ message, code }: Failure, status: number, writes: boolean): ApiError {
+  const [head = '', keys = ''] = message.split(': ');
+  const known = Object.values(ERR).find((c) => c === head.trim());
+  if (known) return new ApiError(known, ERROR_TEXT_PL[known], keys.split(', ').filter(Boolean));
+  if (status === 0) return new ApiError('offline', writes ? 'Brak połączenia. Nic nie zostało zapisane.' : 'Brak połączenia.');
+  if (status === 401) {
+    return new ApiError('signed_out', `Sesja wygasła. Zaloguj się ponownie${writes ? ', nic nie zostało zapisane' : ''}.`);
+  }
+  console.error(code, message);
+  const saved = !writes ? '' : status >= 500 ? ' Sprawdź, czy zmiana się zapisała.' : ' Nic nie zostało zapisane.';
+  return new ApiError('unknown', `Coś poszło nie tak.${saved}`);
+}
+
+let whenSignedOut: (error: ApiError) => void = () => {};
+/** The database noticed that the session is over before the browser did. */
+export function onSignedOut(tell: (error: ApiError) => void) { whenSignedOut = tell; }
+
+type Reply = { data: unknown; error: Failure | null; status: number };
+
+async function settle<T>(call: PromiseLike<Reply>, writes: boolean): Promise<T> {
+  const { data, error, status } = await Promise.resolve(call)
+    .catch((e: unknown): Reply => ({ data: null, error: { message: String(e) }, status: 0 }));
+  if (!error) return data as T;
+  const failure = readFailure(error, status, writes);
+  if (failure.code === 'signed_out') whenSignedOut(failure);
+  throw failure;
+}
+
+const read = <T>(name: string, args: Record<string, unknown>) => settle<T>(supabase.rpc(name, args), false);
+const write = <T>(name: string, args: Record<string, unknown>) => settle<T>(supabase.rpc(name, args), true);
 
 /** The Data API cuts every answer at `max_rows` (supabase/config.toml) without saying so. */
 const PAGE = 1000;
 
-async function rpcAllRows<T>(name: string, args: Record<string, unknown>): Promise<T[]> {
+async function readAll<T>(name: string, args: Record<string, unknown>): Promise<T[]> {
   const rows: T[] = [];
   for (;;) {
-    const { data, error } = await supabase.rpc(name, args).range(rows.length, rows.length + PAGE - 1);
-    if (error) throw new Error(errorTextPl(error));
-    const page = data as T[];
+    const page = await settle<T[]>(supabase.rpc(name, args).range(rows.length, rows.length + PAGE - 1), false);
     rows.push(...page);
     if (page.length < PAGE) return rows;
   }
 }
 
 export const api = {
-  me: () => rpc<MemberRow[]>(RPC.me, {}).then((rows) => rows[0] ?? null),
-  people: (project: ProjectCode) => rpc<PersonRow[]>(RPC.people, { p_project: project }),
-  items: (project: ProjectCode) => rpcAllRows<ItemRow>(RPC.items, { p_project: project }),
-  resources: (project: ProjectCode) => rpc<ResourceRow[]>(RPC.resources, { p_project: project }),
-  history: (project: ProjectCode, key: string) => rpc<HistoryRow[]>(RPC.history, { p_project: project, p_key: key }),
+  me: () => read<MemberRow[]>(RPC.me, {}).then((rows) => rows[0] ?? null),
+  people: (project: ProjectCode) => read<PersonRow[]>(RPC.people, { p_project: project }),
+  items: (project: ProjectCode) => readAll<ItemRow>(RPC.items, { p_project: project }),
+  resources: (project: ProjectCode) => read<ResourceRow[]>(RPC.resources, { p_project: project }),
+  history: (project: ProjectCode, key: string) => read<HistoryRow[]>(RPC.history, { p_project: project, p_key: key }),
   addOpinion: (project: ProjectCode, key: string, body: string) =>
-    rpc<null>(RPC.addOpinion, { p_project: project, p_key: key, p_body: body }),
+    write<null>(RPC.addOpinion, { p_project: project, p_key: key, p_body: body }),
   decide: (project: ProjectCode, keys: string[], { to, seen, reason, question, person }: DecideArgs) =>
-    rpc<number>(RPC.decide, {
+    write<number>(RPC.decide, {
       p_project: project, p_keys: keys, p_to: to, p_seen: seen,
       p_reason: reason ?? null, p_question: question ?? null, p_person: person ?? null,
     }),
   save: (project: ProjectCode, keys: string[], patch: SavePatch) =>
-    rpc<number>(RPC.save, { p_project: project, p_keys: keys, p_patch: patch }),
+    write<number>(RPC.save, { p_project: project, p_keys: keys, p_patch: patch }),
   addItem: (project: ProjectCode, { title, itemType, relatedKey, url, deadline, anyway }: NewItem) =>
-    rpc<string>(RPC.addItem, {
+    write<string>(RPC.addItem, {
       p_project: project, p_title: title, p_item_type: itemType, p_related_key: relatedKey ?? null,
       p_url: url ?? null, p_deadline: deadline ?? null, p_anyway: anyway ?? false,
     }),
-  removeItem: (project: ProjectCode, key: string) => rpc<number>(RPC.removeItem, { p_project: project, p_key: key }),
+  removeItem: (project: ProjectCode, key: string) => write<number>(RPC.removeItem, { p_project: project, p_key: key }),
 };

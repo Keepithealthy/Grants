@@ -13,7 +13,7 @@
 export const API_SCHEMA = 'api' as const;
 export const CONTRACT_VERSION = 1 as const;
 
-/* Errors. Each RPC raises its code as the message, so error.message below is the whole vocabulary. */
+/* Errors. Each RPC raises its code as the message, sometimes with keys after a colon; src/lib/api.ts reads them. */
 export const ERR = {
   NOT_MEMBER: 'not_a_member',
   NOT_OWNER: 'not_an_owner',
@@ -30,24 +30,14 @@ export type ErrorCode = (typeof ERR)[keyof typeof ERR];
 export const ERROR_TEXT_PL: Record<ErrorCode, string> = {
   not_a_member: 'To konto nie ma dostępu. Poproś Jana o dopisanie Twojego adresu.',
   not_an_owner: 'To może zrobić tylko Jan.',
-  unknown_project: 'Nie znaleziono tej przestrzeni pracy.',
-  unknown_item: 'Nie znaleziono tej pozycji — mogła zostać usunięta. Odśwież widok.',
-  unknown_field: 'Tego pola nie da się zapisać z poziomu aplikacji.',
+  unknown_project: 'Nie ma takiego projektu.',
+  unknown_item: 'Nie ma takiego programu w tym projekcie.',
+  unknown_field: 'Tego pola nie da się tu zapisać.',
   bad_value: 'Ta wartość tu nie pasuje.',
-  not_your_row: 'Usuwać można tylko pozycje dopisane ręcznie.',
+  not_your_row: 'Usuwać można tylko programy dodane ręcznie.',
   changed_meanwhile: 'Ktoś właśnie to zmienił. Pokazuję aktualny stan.',
   already_exists: 'Ten program już jest na liście.',
 };
-
-/** Turns whatever supabase-js hands back into Polish the owner can act on. */
-export function errorTextPl(error: { message?: string } | null | undefined): string {
-  const message = (error?.message ?? '').trim();
-  for (const code of Object.values(ERR)) {
-    if (message.startsWith(code)) return ERROR_TEXT_PL[code];
-  }
-  if (/failed to fetch|networkerror/i.test(message)) return 'Brak połączenia z bazą. Sprawdź, czy lokalny stack działa.';
-  return message || 'Coś poszło nie tak.';
-}
 
 /* Workspaces. The two the dashboard was built around; `code` is what every RPC takes as p_project. */
 export const PROJECTS = [
