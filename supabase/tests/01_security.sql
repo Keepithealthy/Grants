@@ -1,6 +1,6 @@
 -- Nothing is reachable except through an api function, and only for an allowlisted, signed-in account.
 begin;
-select plan(13);
+select plan(14);
 
 select has_schema('grants', 'schema grants exists');
 select has_schema('api',    'schema api exists');
@@ -55,6 +55,13 @@ select is(
     where n.nspname = 'api'
       and not has_function_privilege('authenticated', p.oid, 'execute')),
   0, 'authenticated can execute every api function');
+
+select is(
+  (select array_agg(p.proname::text order by p.proname) from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'api' and 'p_project' = any (p.proargnames)
+      and p.prosrc not like '%private.require_project(%'),
+  null, 'every api function that takes a project checks access to it');
 
 select * from finish();
 rollback;

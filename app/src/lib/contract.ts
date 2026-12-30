@@ -23,6 +23,7 @@ export const ERR = {
   BAD_VALUE: 'bad_value',
   NOT_YOUR_ROW: 'not_your_row',
   CHANGED: 'changed_meanwhile',
+  EXISTS: 'already_exists',
 } as const;
 export type ErrorCode = (typeof ERR)[keyof typeof ERR];
 
@@ -35,6 +36,7 @@ export const ERROR_TEXT_PL: Record<ErrorCode, string> = {
   bad_value: 'Ta wartość tu nie pasuje.',
   not_your_row: 'Usuwać można tylko pozycje dopisane ręcznie.',
   changed_meanwhile: 'Ktoś właśnie to zmienił. Pokazuję aktualny stan.',
+  already_exists: 'Ten program już jest na liście.',
 };
 
 /** Turns whatever supabase-js hands back into Polish the owner can act on. */
@@ -245,6 +247,17 @@ export interface DecideArgs {
   question?: string;
   /** Who leads; required for `przygotowanie` when nobody does yet. */
   person?: string;
+}
+
+export interface NewItem {
+  title: string;
+  itemType: ItemType;
+  relatedKey?: string;
+  /** Only for a programme, like the deadline. */
+  url?: string;
+  deadline?: string;
+  /** Add it although a programme with this link or name is already there. */
+  anyway?: boolean;
 }
 
 export const RPC = {

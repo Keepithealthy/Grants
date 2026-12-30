@@ -1,6 +1,6 @@
 -- Rows a person types in, removing them, the history list, and binding an account on first sign-in.
 begin;
-select plan(13);
+select plan(12);
 
 insert into grants.member (id, email, name, role) values
   ('11111111-1111-1111-1111-111111111111', 'tester@example.test', 'Tester', 'owner');
@@ -33,24 +33,22 @@ select throws_ok($$ select * from api.me() $$, '42501', 'not_a_member',
 
 set local request.jwt.claims = '{"sub":"99999999-9999-9999-9999-999999999999","email":"tester@example.test"}';
 
-select is(api.add_item('alfa', 'Moje zadanie', 'zadanie', null), 'OWN-0001',
-          'the first hand-added row is OWN-0001');
-select is(api.add_item('alfa', 'Drugie zadanie', 'zadanie', 'OPP-9001-A'), 'OWN-0002',
-          'the next one is numbered after it and can point at a programme');
-select is((select related_key from api.items('alfa') where key = 'OWN-0002'), 'OPP-9001-A',
+select matches(api.add_item('alfa', 'Moje zadanie', 'zadanie', null), '^OWN-[0-9]{4,}$',
+               'a hand-added row gets a key of its own');
+select matches(api.add_item('alfa', 'Drugie zadanie', 'zadanie', 'OPP-9001-A'), '^OWN-[0-9]{4,}$',
+               'and can point at a programme');
+select is((select related_key from api.items('alfa') where title = 'Drugie zadanie'), 'OPP-9001-A',
           'the link to the programme is kept');
-select is((select status from api.items('alfa') where key = 'OWN-0001'), 'otwarte',
+select is((select status from api.items('alfa') where title = 'Moje zadanie'), 'otwarte',
           'a hand-added task starts open');
 
-select throws_ok($$ select api.add_item('alfa', 'Program', 'program', null) $$,
-                 'P0001', 'bad_value',
-                 'a programme cannot be added by hand: its facts belong to the import');
 select throws_ok($$ select api.add_item('alfa', '   ', 'zadanie', null) $$,
                  'P0001', 'bad_value',
                  'an empty title is refused');
 
 -- removing
-select is(api.remove_item('alfa', 'OWN-0001'), 1, 'a hand-added row can be removed');
+select is(api.remove_item('alfa', (select key from api.items('alfa') where title = 'Moje zadanie')), 1,
+          'a hand-added row can be removed');
 select throws_ok($$ select api.remove_item('alfa', 'OPP-9001-A') $$,
                  'P0001', 'not_your_row',
                  'an imported row cannot be removed, the next import would bring it back');

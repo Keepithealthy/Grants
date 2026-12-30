@@ -97,11 +97,12 @@ accepted; any other key raises `unknown_field`:
 string clears the field. `changed_at` is set automatically. Raises `unknown_project`, `unknown_item`, `unknown_field`
 or `bad_value` (a value the column's check constraint refuses).
 
-### `api.add_item(p_project text, p_title text, p_item_type text, p_related_key text) → text`
-Adds a row a person typed in — a task, or a programme the import does not know — and returns its key
-(`OWN-0001`, numbered per workspace). `p_item_type` is `zadanie` or `zgloszenie`; a programme cannot be added
-by hand, because programme facts belong to the import. `p_related_key` is optional. Raises `unknown_project`,
-`bad_value` or `unknown_item`.
+### `api.add_item(p_project, p_title text, p_item_type text, p_related_key text, p_url text, p_deadline date, p_anyway boolean) → text`
+Adds a row a person typed in — a programme, a task or an application — and returns its key (`OWN-0001`; one sequence
+for all workspaces, a number is never used twice). Everything after `p_item_type` is optional; `p_url` (http or https)
+and `p_deadline` belong to a programme only. A programme goes to the queue. When the workspace already has a programme
+with the same link or the same name, even one that was turned down, the call raises `already_exists: KEY`, unless
+`p_anyway` is true. Raises `unknown_project`, `bad_value` or `unknown_item`.
 
 ### `api.remove_item(p_project text, p_key text) → integer`
 Soft-deletes a row by setting `deleted_at`. Only rows added by hand can be removed — an imported row is never
@@ -119,4 +120,5 @@ Adds the caller's opinion, 1–2000 characters after trimming. Raises `unknown_i
 
 Every error above arrives as its exact code in the message, so the application can switch on it without
 parsing Polish or Postgres text: `not_a_member`, `not_an_owner`, `unknown_project`, `unknown_item`,
-`unknown_field`, `bad_value`, `not_your_row`, `changed_meanwhile`. Nothing else is raised deliberately.
+`unknown_field`, `bad_value`, `not_your_row`, `changed_meanwhile`,
+`already_exists`. Nothing else is raised deliberately.
