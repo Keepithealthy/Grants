@@ -107,7 +107,7 @@ test('the states of programmes are one choice with their counts, in reach howeve
   await expect(page.getByLabel('Zaznacz: Naukowiec w Firmie')).toHaveCount(0);
 });
 
-/** Everything that can be pressed and is smaller than a thumb, and whatever sticks out sideways. */
+/** Everything that can be pressed and is smaller than a thumb, and whatever sticks out sideways, of the screen or of its own place. */
 const tooSmall = (page: Page) => page.evaluate(async () => {
   // What is still growing is smaller than it will be. What moves with the scroll has no end to wait for.
   await Promise.allSettled(document.getAnimations().filter(({ timeline }) => timeline === document.timeline).map(({ finished }) => finished));
@@ -118,19 +118,23 @@ const tooSmall = (page: Page) => page.evaluate(async () => {
     .map((e) => `${e.tagName} ${e.getAttribute('aria-label') ?? e.textContent} ${Math.round(e.getBoundingClientRect().height)}`);
   const wide = [...root.querySelectorAll<HTMLElement>('*')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > window.innerWidth + 1
     && !e.closest('.vh, .tabs button')).map((e) => `${e.tagName}.${e.className} sticks out to ${Math.round(e.getBoundingClientRect().right)}`);
-  return [...new Set([...small, ...wide])].slice(0, 12);
+  const written = (e: Element) => !e.closest('.vh') && !e.querySelector('.vh') && [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.nodeValue?.trim());
+  const cramped = [...root.querySelectorAll<HTMLElement>('*')].filter((e) => e.checkVisibility() && written(e) && e.clientWidth && e.scrollWidth > e.clientWidth + 1
+    && getComputedStyle(e).overflowX === 'visible').map((e) => `${e.tagName}.${e.className} ${e.textContent?.slice(0, 30)} needs ${e.scrollWidth}, has ${e.clientWidth}`);
+  return [...new Set([...small, ...wide, ...cramped])].slice(0, 12);
 });
 
 test.describe('on the narrowest phone', () => {
-  test.use({ viewport: { width: 360, height: 640 } });
+  test.use({ viewport: { width: 320, height: 640 } });
   for (const [name, address] of [
     ['queue', 'kih/decyzje'], ['deadlines', 'kih/terminy'], ['in progress', 'kih/w-toku'], ['programmes', 'kih/programy'],
-    ['card', 'kih/decyzje/OPP-8001-K'], ['application', 'kih/w-toku/APP-8002'], ['bare card', 'kih/programy/OPP-8038-K'],
+    ['card', 'kih/decyzje/OPP-8001-K'], ['worth it', 'kih/decyzje/OPP-8001-K'], ['application', 'kih/w-toku/APP-8002'], ['bare card', 'kih/programy/OPP-8038-K'],
   ] as const) {
     test(`${name}: nothing sticks out and everything can be hit with a thumb`, async ({ page }) => {
       await signIn(page, 'owner', `#/${address}`);
       if (name === 'programmes') await page.getByLabel('Zaznacz: Szybka Ścieżka: Żywienie').check();
       if (name === 'card') await press(page, 'Nie');
+      if (name === 'worth it') await press(page, 'Tak');
       await expect(page.locator('main button').first()).toBeAttached();
       expect(await tooSmall(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'the page itself does not scroll').toBe(0);

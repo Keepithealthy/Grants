@@ -17,6 +17,14 @@ async function slowly(page: Page, ms: { now: number }) {
   return sent;
 }
 
+/** The list as it would be once a programme had changed, without changing it for the other tests. */
+async function pretend(page: Page, key: string, change: () => object) {
+  await page.route('**/rest/v1/rpc/items*', async (route) => {
+    const response = await route.fetch(), rows = await response.json() as { key: string }[];
+    await route.fulfill({ response, json: rows.map((row) => (row.key === key ? { ...row, ...change() } : row)) });
+  });
+}
+
 const LOST = 'Ostatnia zmiana mogła się nie zapisać. Sprawdź ją po zalogowaniu.';
 
 test.describe('on a slow connection', () => {
@@ -266,11 +274,7 @@ test.describe('when the connection or the session goes', () => {
       sent.push(route.request().postDataJSON());
       return sent.length === 1 ? route.abort() : route.fulfill({ json: 1 });
     });
-    await page.route('**/rest/v1/rpc/items*', async (route) => {
-      const response = await route.fetch(), rows = await response.json() as { key: string; state: string }[];
-      if (sent.length > 1) for (const row of rows) if (row.key === 'OPP-8024-K') row.state = 'nie_dla_nas';
-      await route.fulfill({ response, json: rows });
-    });
+    await pretend(page, 'OPP-8024-K', () => (sent.length > 1 ? { state: 'nie_dla_nas' } : {}));
     await press(page, 'Nie');
     await press(page, 'Brak partnera');
     await expect(message(page)).toContainText('brak połączenia');
@@ -283,20 +287,37 @@ test.describe('when the connection or the session goes', () => {
     await expect(title(page)).toHaveText(next);
   });
 
-  test('an answer lost on its way back is no failure when the list already has the decision', async ({ page }) => {
-    let decided = false;
+  test('an answer lost on its way back is no failure when the list already shows what was done', async ({ page }) => {
+    let now = {};
     await signIn(page, 'member', '#/kih/decyzje/OPP-8024-K');
-    await page.route('**/rest/v1/rpc/decide*', (route) => { decided = true; return route.abort(); });
-    await page.route('**/rest/v1/rpc/items*', async (route) => {
-      const response = await route.fetch(), rows = await response.json() as { key: string; state: string; status: string; decided_at: string }[];
-      const row = rows.find(({ key }) => key === 'OPP-8024-K');
-      if (decided && row) Object.assign(row, { state: 'obserwujemy', status: 'obserwuje', decided_at: new Date().toISOString() });
-      await route.fulfill({ response, json: rows });
+    await pretend(page, 'OPP-8024-K', () => now);
+    await page.route('**/rest/v1/rpc/decide*', (route) => {
+      const { p_to } = route.request().postDataJSON() as { p_to: string };
+      now = p_to === 'cofnij' ? {} : { state: 'obserwujemy', status: p_to, decided_at: new Date().toISOString(), decided_by_name: ACCOUNTS.member.name };
+      return route.abort();
     });
     await press(page, 'Tak');
     await press(page, 'Obserwujemy');
     await expect(message(page)).toContainText('Voucher na Prawo Medyczne: obserwujemy');
     await expect(title(page)).not.toHaveText('Voucher na Prawo Medyczne');
+    await message(page).getByRole('button', { name: 'Cofnij' }).click();
+    await expect(message(page)).toContainText('Voucher na Prawo Medyczne: cofnięto');
+    await expect(title(page)).toHaveText('Voucher na Prawo Medyczne');
+  });
+
+  test('what somebody else has decided the same way in the meantime is not taken for our own', async ({ page }) => {
+    let now = {};
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8024-K');
+    await pretend(page, 'OPP-8024-K', () => now);
+    await page.route('**/rest/v1/rpc/decide*', (route) => {
+      now = { state: 'nie_dla_nas', status: 'nie', reason: 'Inny region', decided_at: new Date().toISOString(), decided_by_name: ACCOUNTS.owner.name };
+      return route.fulfill({ status: 400, json: { code: 'P0001', message: 'changed_meanwhile: OPP-8024-K', details: null, hint: null } });
+    });
+    await press(page, 'Nie');
+    await press(page, 'Brak partnera');
+    await expect(message(page)).toContainText('Voucher na Prawo Medyczne: ktoś właśnie to zmienił');
+    await expect(message(page).getByRole('button', { name: 'Cofnij' })).toHaveCount(0);
+    await expect(bar(page)).toContainText('Nie dla nas: inny region');
   });
 
   test('a session that ended during a decision says that it was not saved', async ({ page }) => {

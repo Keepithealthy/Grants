@@ -65,6 +65,23 @@ test.describe('searching', () => {
     await expect(tick(page, 'Sieć Aniołów Zdrowia')).toBeDisabled();
   });
 
+  test('says when a state is empty, without speaking of a search nobody has made', async ({ page }) => {
+    let decided = false;
+    await page.route('**/rest/v1/rpc/items*', async (route) => {
+      const response = await route.fetch(), rows = await response.json() as { state: string }[];
+      if (decided) for (const row of rows) if (row.state === 'minal') row.state = 'nie_dla_nas';
+      await route.fulfill({ response, json: rows });
+    });
+    await signIn(page, 'member', '#/kih/programy');
+    await state(page, 'Minął').click();
+    await expect(names(page).first()).toBeVisible();
+    decided = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByRole('heading', { name: 'Nic tu nie ma' })).toBeVisible();
+    await page.getByRole('button', { name: /^Nie dla nas: \d+$/ }).click();
+    await expect(names(page).first()).toBeVisible();
+  });
+
   test('says when nothing fits, and where it is when it is somewhere else', async ({ page }) => {
     await signIn(page, 'member', '#/kih/programy');
     await search(page, 'nie ma takiego');

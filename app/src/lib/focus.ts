@@ -13,8 +13,8 @@ export function focusRow(key: string | null) {
   else focusHeading();
 }
 
-/** The answer in the open card that was given last: whatever it has opened hands the focus back to it. */
-export const focusPressed = () => place([...document.querySelectorAll<HTMLElement>('.dock [aria-pressed="true"]')].at(-1));
+/** The answer to the first question in the open card, or to the second: what it has opened hands the focus back to it. */
+export const focusAnswer = (question: 0 | 1) => place(document.querySelectorAll<HTMLElement>('.dock [aria-pressed="true"]')[question]);
 
 /** Long enough for the second half of a double click, too short to notice. */
 export const DOUBLE_CLICK_MS = 400;

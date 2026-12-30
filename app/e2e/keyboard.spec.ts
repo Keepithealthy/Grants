@@ -165,12 +165,36 @@ test.describe('Escape while an answer is begun', () => {
     expect(sent).toBe(0);
   });
 
-  test('leaves a decision looked at again as it was', async ({ page }) => {
-    await signIn(page, 'member', '#/kih/programy/OPP-8016-K');
-    await press(page, 'Zmień decyzję');
-    await expect(bar(page).getByRole('button', { name: 'Bez zmian' })).toBeVisible();
+  test('goes back to what somebody has proposed, and from there out of the card', async ({ page }) => {
+    await signIn(page, 'owner', '#/kih/programy/OPP-8009-K');
+    const [yes, no] = [bar(page).getByRole('button', { name: 'Tak', exact: true }), bar(page).getByRole('button', { name: 'Nie', exact: true })];
+    for (const back of ['Escape', 'n']) {
+      await page.keyboard.press('n');
+      await expect(bar(page).getByText('Dlaczego?')).toBeVisible();
+      await expect(yes).toHaveAttribute('aria-pressed', 'false');
+      await page.keyboard.press(back);
+      await expect(bar(page).getByText('Dlaczego?')).toHaveCount(0);
+      await expect(yes).toHaveAttribute('aria-pressed', 'true');
+      await expect(no).toBeFocused();
+    }
+    await expect(panel(page)).toBeVisible();
     await escape(page);
-    await expect(bar(page)).toContainText('Nie dla nas: nie spełniamy warunków');
+    await expect(panel(page)).toHaveCount(0);
+  });
+
+  test('leaves a decision looked at again as it was', async ({ page }) => {
+    await signIn(page, 'owner', '#/kih/programy/OPP-8042-K');
+    await press(page, 'Zmień decyzję');
+    await press(page, 'Bierzemy');
+    await expect(bar(page).getByLabel('Kto prowadzi?')).toBeFocused();
+    await escape(page);
+    await expect(bar(page).getByRole('button', { name: 'Bierzemy' })).toBeFocused();
+    await press(page, 'Nie');
+    await escape(page);
+    await expect(bar(page).getByRole('button', { name: 'Odpuszczamy' })).toHaveAttribute('aria-pressed', 'true');
+    await escape(page);
+    await expect(bar(page)).toContainText('Odpuszczone');
+    await expect(bar(page).getByRole('button')).toHaveText(['Zmień decyzję']);
     await expect(title(page)).toBeFocused();
     await expect(panel(page)).toBeVisible();
   });

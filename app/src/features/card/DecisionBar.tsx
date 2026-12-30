@@ -6,7 +6,7 @@ import type { Extra } from '../../data/deciding';
 import { useHistory, usePeople } from '../../data/grants';
 import type { DecideTo, ItemRow, ProjectCode } from '../../lib/contract';
 import { useDraft } from '../../lib/drafts';
-import { afterRender, focusCard, focusPressed, goneOn } from '../../lib/focus';
+import { afterRender, focusAnswer, focusCard, goneOn } from '../../lib/focus';
 import { useBack } from '../../lib/shortcuts';
 import { STATE_PL, deadlineLong, decisionText, gaps, inline, resultText, sentences } from '../../lib/queue';
 import { StageSelect } from '../progress/StageSelect';
@@ -65,9 +65,11 @@ type Answer = 'tak' | 'nie' | 'nie wiem';
 function Answers({ project, row, today, me, isOwner, decide, saving: locked }: AnswersProps) {
   /** Looking again at what has been decided. Nothing changes until another answer is chosen. */
   const [again, setAgain] = useState(false);
-  /** To the first question. A proposal comes with one. */
+  /** The answer to the first question given just now. Until there is one, what was proposed or decided before stands. */
+  const [given, setGiven] = useState<Answer | null>(null);
   const proposed = row.state === 'zgoda';
-  const [answer, setAnswer] = useState<Answer | null>(proposed ? 'tak' : null);
+  const before = again && row.state === 'nie_dla_nas' ? 'nie' : proposed || (again && row.state !== 'pytanie') ? 'tak' : null;
+  const answer = given ?? before;
   /** "Bierzemy" has been pressed: who leads is still to be said. */
   const [taking, setTaking] = useState(false);
   const forUs = useId(), worthIt = useId();
@@ -75,20 +77,18 @@ function Answers({ project, row, today, me, isOwner, decide, saving: locked }: A
   function reconsider(on: boolean) {
     setAgain(on);
     setTaking(false);
-    setAnswer(!on ? null : row.state === 'nie_dla_nas' ? 'nie' : row.state === 'obserwujemy' || row.state === 'odpuszczone' ? 'tak' : null);
+    setGiven(null);
     if (!on) afterRender(focusCard);
   }
   function give(next: Answer) {
     // At once: were the focus to move later, it could be taken from what the next key has opened by then.
-    flushSync(() => { setTaking(false); setAnswer(next); });
+    flushSync(() => { setTaking(false); setGiven(next === before ? null : next); });
     if (next === 'tak') document.querySelector<HTMLElement>(`[aria-labelledby="${worthIt}"] button`)?.focus({ preventScroll: true });
   }
-  /** Given just now, and not by a proposal or by what has been decided before. */
-  const mine = answer !== null && !again && !proposed;
-  const back = taking ? () => setTaking(false) : again ? () => reconsider(false) : mine ? () => setAnswer(null) : null;
+  const back = taking ? () => setTaking(false) : given ? () => setGiven(null) : again ? () => reconsider(false) : null;
   /** What has been begun is taken back one step at a time, with Escape or by pressing the same answer again. */
   function release() {
-    focusPressed();
+    focusAnswer(taking ? 1 : 0);
     back?.();
   }
   useBack(back && release);
@@ -103,7 +103,7 @@ function Answers({ project, row, today, me, isOwner, decide, saving: locked }: A
   const says = (text: string, buttons?: ReactNode) => <div className="ask says"><b title={text}>{text}</b>{buttons}</div>;
   const open = taking ? 'bierzemy' : answer !== 'tak' ? answer : null;
   const details = open && <Details open={open} project={project} row={row} me={me} decide={choose} locked={locked} />;
-  const answering = (which: Answer) => () => (mine && answer === which && !taking ? release() : give(which));
+  const answering = (which: Answer) => () => (given === which && !taking ? release() : give(which));
 
   if (row.item_type === 'zgloszenie') return says(resultText(row.status), <StageSelect row={row} isOwner={isOwner} />);
 

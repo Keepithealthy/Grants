@@ -47,6 +47,7 @@ export function ProgrammesScreen(props: ScreenProps) {
   const states = CHOICES.filter((s) => !s || s === state || rows.some((r) => r.state === s));
   /** Nobody should have to go through all the states to learn where something is. */
   const elsewhere = found.length ? [] : states.filter((s) => s && count(s) > 0);
+  const asked = [text && 'słowo', kind && 'rodzaj'].filter(Boolean).join(' albo ');
 
   // Searching for one more keeps what is ticked, another state does not: there other decisions can be made.
   const choose = (next: State | '') => { setChosen(next); setTicks(new Map()); };
@@ -117,8 +118,9 @@ export function ProgrammesScreen(props: ScreenProps) {
       {/* "Nothing" would be taken for "we have never seen it", also when it only stands somewhere else. */}
       {found.length === 0 ? (
         <div className="empty">
-          <h2>{elsewhere.length ? 'Tu nic nie pasuje' : 'Nic nie znaleźliśmy'}</h2>
-          <p>{elsewhere.length ? 'Pasujące programy są w innym stanie:' : `Zmień słowo${kind && ' albo rodzaj'}. Nowy program możesz dodać ręcznie.`}</p>
+          <h2>{!asked ? 'Nic tu nie ma' : elsewhere.length ? 'Tu nic nie pasuje' : 'Nic nie znaleźliśmy'}</h2>
+          <p>{elsewhere.length ? `${asked ? 'Pasujące programy' : 'Programy'} są w innym stanie:`
+            : `${asked && `Zmień ${asked}. `}Nowy program możesz dodać ręcznie.`}</p>
           <p className="ways">
             {elsewhere.map((s) => <button key={s} type="button" className="button" onClick={() => choose(s)}>{nameOf(s)}: {count(s)}</button>)}
           </p>

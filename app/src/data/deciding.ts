@@ -14,11 +14,12 @@ import { useCurrentItems, useDecide } from './grants';
 import type { Seen } from './grants';
 
 type Named = Pick<ItemRow, 'key' | 'title'>;
+type Before = Seen & Pick<ItemRow, 'title' | 'status'>;
 export interface Extra { reason?: string; question?: string; person?: PersonRow }
 
 export interface Deciding {
   /** Resolves after the list has been read again, to whether the decision was saved. */
-  decide(rows: (Seen & Pick<ItemRow, 'title' | 'status'>)[], to: DecideTo, extra?: Extra): Promise<boolean>;
+  decide(rows: Before[], to: DecideTo, extra?: Extra): Promise<boolean>;
   /** Whether a decision about this programme is still on its way to the database. */
   saving(key: string): boolean;
   pending: boolean;
@@ -48,7 +49,8 @@ function backText(rows: ItemRow[]): string {
   return waiting ? `do oceny wraca ${waiting}, w Programach zostaje ${passed.length}, bo ${why}` : `${why}, zostaje w Programach`;
 }
 
-export function useDecidingValue(route: Route, go: Go): Deciding {
+/** `me`: the name of whoever decides here, as the list gives it beside a decision. */
+export function useDecidingValue(route: Route, go: Go, me: string): Deciding {
   const { decide, undo, saving, pending, idle } = useDecide(route.project);
   const current = useCurrentItems(route.project);
   const toast = useToast();
@@ -69,9 +71,9 @@ export function useDecidingValue(route: Route, go: Go): Deciding {
       else say.fail(error.code === 'changed_meanwhile' ? `Nic nie zostało ${what}. Ktoś właśnie zmienił: ${names}.` : error.message, way);
     };
 
-    /** The database may have it after all, with only its answer lost on the way: the list has been read again since. */
-    const wentThrough = (rows: Pick<Seen, 'key' | 'decided_at'>[], to: DecideTo) => rows.every((r) => (
-      current().some((now) => now.key === r.key && now.status === to && now.decided_at !== r.decided_at)));
+    /** The database may have done it after all, with only its answer lost on the way. The list has been read again since. */
+    const shows = (rows: Before[], done: (now: ItemRow, before: Before) => boolean) => rows.every((r) => (
+      current().some((now) => now.key === r.key && done(now, r))));
 
     /** Opens the one programme again in the queue; null when it was decided elsewhere, or together with others. */
     const reopen = ([only, ...others]: Named[]) => {
@@ -80,7 +82,7 @@ export function useDecidingValue(route: Route, go: Go): Deciding {
         : () => { go({ key: only.key }, key !== null); afterRender(focusScreen); };
     };
 
-    async function takeBack(rows: Named[]) {
+    async function takeBack(rows: Before[]) {
       const say = toast.begin(), elsewhere = goneOn();
       const taken = undo(rows.map((r) => r.key));
       // Until a double click is over the message has to stay under it.
@@ -88,9 +90,11 @@ export function useDecidingValue(route: Route, go: Go): Deciding {
       try {
         if (await taken === null) return;
       } catch (error) {
-        tell(say, error, rows, 'cofnięte', { retry: unanswered(error) ? () => void takeBack(rows) : undefined });
-        keepFocus();
-        return;
+        if (!shows(rows, (now, before) => now.decided_at === before.decided_at)) {
+          tell(say, error, rows, 'cofnięte', { retry: unanswered(error) ? () => void takeBack(rows) : undefined });
+          keepFocus();
+          return;
+        }
       }
       say.show('cofnięto', { title: named(rows) });
       if (elsewhere()) { keepFocus(); return; }
@@ -104,12 +108,12 @@ export function useDecidingValue(route: Route, go: Go): Deciding {
       try {
         if (await decide(rows, to, { reason, question, person: person?.id }) === null) return false;
       } catch (error) {
-        if (!wentThrough(rows, to)) {
+        if (!shows(rows, (now, before) => now.status === to && now.decided_at !== before.decided_at && now.decided_by_name === me)) {
           // In the queue the next programme has already come up. Nobody who has begun with it is taken away from it.
           const back = reopen(rows), begun = elsewhere();
           // Many at once are still ticked, and the buttons for them are still there.
-          if (rows.length === 1 && unanswered(error)) tell(say, error, rows, 'zapisane', { retry: () => void save(rows, to, extra) });
-          else tell(say, error, rows, 'zapisane', { open: begun && now.current.key !== keys[0] ? back ?? undefined : undefined });
+          tell(say, error, rows, 'zapisane', rows.length === 1 && unanswered(error) ? { retry: () => void save(rows, to, extra) }
+            : { open: begun && now.current.key !== keys[0] ? back ?? undefined : undefined });
           if (back && !begun) back(); else keepFocus();
           return false;
         }
@@ -126,5 +130,5 @@ export function useDecidingValue(route: Route, go: Go): Deciding {
     };
 
     return { saving, pending, idle, returned, decide: save };
-  }, [route, go, decide, undo, saving, pending, idle, current, toast, returned]);
+  }, [route, go, me, decide, undo, saving, pending, idle, current, toast, returned]);
 }

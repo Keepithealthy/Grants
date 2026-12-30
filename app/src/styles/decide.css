@@ -205,6 +205,7 @@
     padding: 6px 0;
     border-top: 1px solid var(--line);
 
+    dd { text-wrap: pretty; }
     dd > .meta { display: block; margin-top: 2px; }
   }
 
@@ -390,10 +391,11 @@
   .two > .empty { background: var(--surface); }
   .ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; &:empty { display: none; } }
 
-  /* Three tabs with their counts, also beside a card on a tablet */
+  /* Three tabs with their counts, also beside a card on a tablet, and three answers in words */
   @container (max-width: 339px) {
     .tabs { gap: 0; padding-inline: 6px; }
     .tabs button { padding: 0 7px; font-size: var(--text-s); }
+    .answers .button { padding-inline: 4px; font-size: var(--text-s); }
   }
 
   /* Less and less room for both questions in one line: first goes the name of the second one, then the keys, ... */
@@ -413,6 +415,8 @@
 
     .rating { grid-template: auto auto / repeat(4, auto); grid-auto-flow: column; justify-content: space-between; dt { font-size: var(--text-s); } }
   }
+  @container (max-width: 389px) { .rating i { --step: 9px; } }
+  @container (max-width: 339px) { .rating { grid-template: repeat(4, auto) / auto auto; justify-content: start; column-gap: 44px; } }
 
   /* Two of everything side by side */
   @container (min-width: 620px) {
@@ -441,7 +445,6 @@
 
     /* Under the thumb: the first question lowest, and whatever comes with the answer above it */
     .dock {
-      --side: 12px;
       order: 1;
       top: auto;
       bottom: 0;
