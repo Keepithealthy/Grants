@@ -49,7 +49,7 @@ export const STATE_PL: Record<State, string> = {
   ocena: 'Do oceny',
   zgoda: 'Czeka na zgodę',
   pytanie: 'Pytanie do Claude',
-  w_toku: 'Bierzemy',
+  w_toku: 'W toku',
   zakonczone: 'Zakończone',
   obserwujemy: 'Obserwujemy',
   odpuszczone: 'Odpuszczone',
@@ -90,12 +90,31 @@ export function closed(row: ItemRow, today: string): boolean {
   return (row.state === 'minal' || (row.call_state === 'zakończony' && !filed)) && (daysLeft(row, today) ?? 0) >= 0;
 }
 
-/** Red when there is too little time left to prepare, amber when at most a week is left to start. */
-export function toneOf(row: ItemRow, today: string): 'dan' | 'warn' | '' {
+/** What we took and have not filed, although its day has passed or the operator has closed the call. */
+export const overdue = (row: ItemRow, today: string): boolean =>
+  row.status === 'przygotowanie' && ((daysLeft(row, today) ?? 0) < 0 || closed(row, today));
+
+/** The states in which a programme waits for somebody's answer. */
+export const WAITING: (State | null)[] = ['ocena', 'zgoda', 'pytanie'];
+
+/**
+ * Red when there is too little time left to prepare, amber when at most a week is left to start. Only where somebody has
+ * something to do in that time: colours on what is parked would teach people not to look at them. What we took and have not
+ * filed stays red after its day, until somebody says how it ended.
+ */
+export function toneOf(row: ItemRow, today: string): 'danger' | 'warn' | '' {
+  if (overdue(row, today)) return 'danger';
   const days = daysBetween(today, row.start_by ?? '');
-  const passed = (daysLeft(row, today) ?? 0) < 0;
-  if (days === null || passed || closed(row, today) || row.state === 'minal' || row.state === 'zakonczone' || row.status === 'zlozone') return '';
-  return days < 0 ? 'dan' : days <= 7 ? 'warn' : '';
+  if (row.status !== 'przygotowanie' && !WAITING.includes(row.state)) return '';
+  if (days === null || (daysLeft(row, today) ?? 0) < 0 || closed(row, today)) return '';
+  return days < 0 ? 'danger' : days <= 7 ? 'warn' : '';
+}
+
+const plural = new Intl.PluralRules('pl-PL');
+/** '1 program', '3 programy', '5 programów'. */
+export function programmes(n: number): string {
+  const form = plural.select(n);
+  return `${n} ${form === 'one' ? 'program' : form === 'few' ? 'programy' : 'programów'}`;
 }
 
 export function workdays(n: number): string {
@@ -133,12 +152,24 @@ export function deadlineLong(row: ItemRow, today: string): string {
 
 export function startText(row: ItemRow, today: string): string {
   const left = daysLeft(row, today), days = daysBetween(today, row.start_by ?? '');
-  if (left !== null && left < 0) return dayPassed(row.deadline_on ?? '', today);
+  if (left !== null && left < 0) return overdue(row, today) ? `${workdays(-left)} po terminie` : dayPassed(row.deadline_on ?? '', today);
   if (closed(row, today)) return '';
   if (row.status === 'zlozone') return 'złożone';
   if (row.effort_days === null) return 'nakład nieznany';
   if (days === null) return `${workdays(row.effort_days)} pracy`;
   return days < 0 ? 'za mało czasu' : days === 0 ? 'zacząć dziś' : `zacząć do ${formatDay(row.start_by)}`;
+}
+
+/** A call that cannot be applied to yet. */
+export function openingText(row: ItemRow, today: string): string {
+  if (row.opens_on) return row.opens_on > today ? `nabór rusza ${formatDayYear(row.opens_on)}` : '';
+  return row.call_state === 'zapowiedziany' ? 'nabór jeszcze nie ruszył' : '';
+}
+
+/** For a row of the queue: what `byStart` goes by, so that the order can be read from the rows. */
+export function orderText(row: ItemRow, today: string): string {
+  const ahead = !closed(row, today) && (daysLeft(row, today) ?? -1) >= 0;
+  return ahead && !row.start_by && row.status !== 'zlozone' ? `termin ${formatDay(row.deadline_on)}` : startText(row, today);
 }
 
 /** The earlier start first, then the higher score; what has no date comes last. */
@@ -179,9 +210,8 @@ const pieces = (text: string | null, separator: string | RegExp) => (text ?? '')
 /** A semicolon, or the end of a sentence that is not just an abbreviation. */
 const SENTENCES = /;|(?<!\b(?:min|maks|np|ok|art|ust|pkt|tys|tj|tzn|r|nr|ul|dr|prof|sp|o|m\.in))\.\s+(?=\p{Lu})/u;
 
-export function blockers(row: ItemRow): string[] {
-  return [...new Set(pieces(row.blocker, SENTENCES))];
-}
+/** A text of several sentences as a list. */
+export const sentences = (text: string | null): string[] => [...new Set(pieces(text, SENTENCES))];
 
 /** What `missing_info` calls the fields of the card: a list of short names with commas between them. */
 const FIELD_NAMES = ['termin', 'kwota', 'nakład', 'wkład', 'kto może', 'rodzaj pomocy'];
@@ -211,11 +241,10 @@ export function about(row: ItemRow): string {
 
 export const amount = (row: ItemRow): string => (row.value_text && !notGiven(row.value_text) ? inline(row.value_text) : 'kwota nieznana');
 
-export function scores(row: ItemRow): string {
-  const given = ([['dopasowanie', row.fit], ['wartość', row.value_score], ['szansa', row.chance]] as const)
-    .filter(([, points]) => points !== null).map(([name, points]) => `${name} ${points}`);
-  return given.length ? `${given.join(', ')}\u00a0z\u00a05` : '';
-}
+/** What Claude thinks of it, each from one to five; only what was given. */
+export const scores = (row: ItemRow): [what: string, points: number][] =>
+  ([['dopasowanie', row.fit], ['wartość', row.value_score], ['szansa', row.chance]] as const)
+    .flatMap(([what, points]) => (points === null ? [] : [[what, points] as [string, number]]));
 
 /** A day in the past: with its year when it could be taken for a later one. */
 function dayPassed(day: string, today: string): string {

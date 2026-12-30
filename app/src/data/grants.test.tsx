@@ -104,6 +104,30 @@ describe('deciding', () => {
     expect(card.current.pending).toBe(false);
   });
 
+  it('sends the next decision without waiting for the long list to be read again', async () => {
+    const card = await openCard();
+    const usual = answer;
+    let read = () => {};
+    answer = async (name, args) => {
+      if (name === 'items') await new Promise<void>((done) => { read = done; });
+      return usual(name, args);
+    };
+    const { decide } = card.current;
+    const over: string[] = [];
+    await act(async () => {
+      void decide([item('A')], 'zlozone').then(() => over.push('A'));
+      void decide([item('B')], 'zlozone').then(() => over.push('B'));
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(sent('decide')).toHaveLength(2);
+    // Until the list is read again both stay where they were, marked as being saved.
+    expect(over).toEqual([]);
+    expect([card.current.saving('A'), card.current.saving('B'), card.current.saving('C')]).toEqual([true, true, false]);
+    await act(async () => { read(); await new Promise((done) => setTimeout(done, 20)); });
+    expect(over.sort()).toEqual(['A', 'B']);
+    expect([card.current.saving('A'), card.current.pending]).toEqual([false, false]);
+  });
+
   it('does not send what still waits once the person has left', async () => {
     const usual = answer;
     answer = async (name, args) => { if (name === 'decide') await new Promise((done) => setTimeout(done, 20)); return usual(name, args); };
@@ -224,6 +248,13 @@ it('reads the list again when the person comes back to the window, also when it 
   listenToWindow();
   await openCard();
   await act(async () => { window.dispatchEvent(new Event('focus')); await new Promise((done) => setTimeout(done, 20)); });
+  expect(sent('items')).toHaveLength(2);
+});
+
+it('reads the list again as soon as the connection is back', async () => {
+  await openCard();
+  onlineManager.setOnline(false);
+  await act(async () => { onlineManager.setOnline(true); await new Promise((done) => setTimeout(done, 20)); });
   expect(sent('items')).toHaveLength(2);
 });
 

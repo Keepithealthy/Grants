@@ -53,19 +53,29 @@ test('a changed name is checked again instead of being added anyway', async ({ p
   await expect(form(page).getByRole('button', { name: 'Dodaj mimo to' })).toHaveCount(0);
 });
 
-test('a link without https and a day that has passed are refused before sending', async ({ page }) => {
+test('what is wrong is said under its field, in Polish, and nothing is sent until it is right', async ({ page }) => {
   await signIn(page, 'member', '#/kih/terminy');
-  let sent = 0;
-  await page.route('**/rest/v1/rpc/add_item*', (route) => { sent += 1; return route.continue(); });
+  const sent: { p_url: string }[] = [];
+  await page.route('**/rest/v1/rpc/add_item*', (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: 'OWN-9999' }); });
   await open(page);
-  await form(page).getByLabel('Nazwa').fill('Coś nowego');
-  for (const [name, wrong, right] of [['Link do naboru', 'example.test/targi', ''], ['Termin, jeśli znany', inDays(-3), '']] as const) {
-    await form(page).getByLabel(name).fill(wrong);
-    await form(page).getByRole('button', { name: 'Dodaj', exact: true }).click();
-    await expect(form(page).getByLabel(name)).toBeFocused();
-    await form(page).getByLabel(name).fill(right);
+  const add = form(page).getByRole('button', { name: 'Dodaj', exact: true });
+  for (const [name, wrong, says, right] of [
+    ['Nazwa', '  ', 'Wpisz nazwę programu.', 'Coś nowego'],
+    ['Link do naboru', 'nie pamiętam', 'To nie jest adres strony. Najlepiej skopiować go z przeglądarki.', 'example.test/targi'],
+    ['Termin, jeśli znany', inDays(-3), 'Ten dzień już minął.', ''],
+  ] as const) {
+    const field = form(page).getByLabel(name);
+    await field.fill(wrong);
+    await add.click();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAccessibleDescription(says);
+    await field.fill(right);
+    await expect(form(page).getByText(says)).toHaveCount(0);
   }
-  expect(sent).toBe(0);
+  expect(sent).toHaveLength(0);
+  await add.click();
+  await expect(message(page)).toContainText('Coś nowego: dodano do oceny');
+  expect(sent.map((s) => s.p_url)).toEqual(['https://example.test/targi']); // nobody types https by hand
 });
 
 test('what was typed stays when it could not be saved', async ({ page, context }) => {

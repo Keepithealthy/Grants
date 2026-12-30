@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ACCOUNTS, fillSignIn, menu, signIn } from './helpers';
+import { ACCOUNTS, fillSignIn, menu, signIn, signOut } from './helpers';
 
 test.describe('sign-in', () => {
   test('an unknown account cannot sign in at all', async ({ page }) => {
@@ -18,8 +18,8 @@ test.describe('sign-in', () => {
 
   test('signing out leads back to the sign-in screen', async ({ page }) => {
     await signIn(page, 'member');
-    await expect(page.getByText(ACCOUNTS.member.name)).toBeVisible();
-    await page.getByRole('button', { name: 'Wyloguj' }).click();
+    await expect(page.getByRole('button', { name: `Konto: ${ACCOUNTS.member.name}` })).toBeVisible();
+    await signOut(page);
     await expect(page.getByLabel('Hasło')).toBeVisible();
     await expect(page.getByText('Sesja wygasła')).toHaveCount(0);
   });
@@ -48,6 +48,18 @@ test.describe('navigation', () => {
     await menu(page).getByRole('link', { name: 'Programy' }).click();
     await project.selectOption({ label: 'Projekt senioralny' });
     await expect(page).toHaveURL(/#\/senior\/programy$/);
+  });
+
+  test('a tab, the history and a bookmark are called after what is open', async ({ page }) => {
+    await signIn(page, 'owner', '#/kih/terminy');
+    await expect(page).toHaveTitle('Terminy, KIH i Dr Kiwi | Granty');
+    await page.getByRole('button', { name: /^Nagroda Cyfrowy Pacjent termin/ }).click();
+    await expect(page).toHaveTitle('Nagroda Cyfrowy Pacjent, KIH i Dr Kiwi | Granty');
+    await page.getByRole('button', { name: 'Wróć' }).click();
+    await page.getByLabel('Projekt').selectOption('senior');
+    await expect(page).toHaveTitle('Terminy, Projekt senioralny | Granty');
+    await signOut(page);
+    await expect(page).toHaveTitle(/^Granty/);
   });
 
   test('somebody with one project gets no choice, and the address of another leads to their own', async ({ page }) => {
@@ -80,6 +92,7 @@ test.describe('when something breaks', () => {
     await signIn(page, 'member', '#/kih/programy');
     await page.route('**/rest/v1/rpc/items*', (route) => route.abort());
     await page.reload();
+    await expect(page.getByRole('heading', { name: 'Nie udało się wczytać programów' })).toBeVisible();
     await expect(page.getByText('Brak połączenia.')).toBeVisible();
     await page.unroute('**/rest/v1/rpc/items*');
     await page.getByRole('button', { name: 'Spróbuj ponownie' }).click();
@@ -92,9 +105,13 @@ test.describe('when something breaks', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Programy');
     await context.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-    await expect(page.getByText(/^Nie udało się odświeżyć\. Dane z godz\. \d{1,2}:\d{2}\.$/)).toBeVisible();
+    await expect(page.getByText(/^Nie udało się odświeżyć\. Dane z godz\. \d{1,2}:\d{2}\. Spróbuj teraz$/)).toBeVisible();
+    await expect(page.locator('tbody .name').first()).toBeVisible();
+    await page.route('**/rest/v1/rpc/items*', (route) => route.abort()); // so that coming back online does not help yet
     await context.setOffline(false);
-    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForTimeout(300);
+    await page.unroute('**/rest/v1/rpc/items*');
+    await page.getByRole('button', { name: 'Spróbuj teraz' }).click();
     await expect(page.getByText('Nie udało się odświeżyć')).toBeHidden();
   });
 });

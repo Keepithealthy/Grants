@@ -1,0 +1,236 @@
+/* What comes over the page: the card on other screens, small windows, messages, and the page before there is a page. */
+@layer parts {
+  dialog {
+    padding: 0;
+    border: 0;
+    background: var(--surface);
+    color: inherit;
+
+    &::backdrop {
+      background: rgb(16 26 21 / 0.32);
+      animation: appear var(--slow) var(--arrive);
+    }
+  }
+
+  .panel {
+    margin: 0 0 0 auto;
+    width: min(760px, 100%);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    box-shadow: var(--over);
+
+    &[open] {
+      display: flex;
+      flex-direction: column;
+      animation: from-side var(--slow) var(--arrive);
+    }
+
+    .card { flex: 1; min-height: 0; }
+  }
+
+  .panel-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 40px;
+    padding: 0 20px 0 28px;
+    border-bottom: 1px solid var(--line);
+    background: var(--canvas);
+
+    .steps { align-self: center; margin-left: auto; }
+  }
+
+  /* Only when saving takes so long that somebody could wonder */
+  .slow { animation: appear var(--base) 1s both; }
+
+  .window {
+    width: min(420px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    border-radius: var(--radius-l);
+    box-shadow: var(--over);
+
+    &[open] { animation: grow var(--slow) var(--arrive); }
+    > div { padding: 20px 22px; }
+    h2 { font: 700 20px/1.3 var(--serif); }
+
+    form { display: grid; gap: 14px; margin-top: 14px; }
+
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-top: 4px;
+    }
+  }
+
+  .keys {
+    h3 { margin: 16px 0 4px; color: var(--ink-mute); font-size: var(--text-s); font-weight: 500; }
+    dl > div { display: grid; grid-template-columns: 78px minmax(0, 1fr); padding: 5px 0; }
+    dt { display: flex; gap: 3px; align-items: center; }
+    kbd { display: inline-grid; min-width: 20px; height: 20px; font-size: 11.5px; }
+    footer { justify-content: space-between; margin-top: 18px; }
+  }
+
+  .toast {
+    position: fixed;
+    z-index: 9;
+    bottom: 12px;
+    left: 204px;
+    width: clamp(270px, calc(26vw - 24px), 376px);
+    border-radius: var(--radius-l);
+    background: #0c1811;
+    color: #f2f7f4;
+    box-shadow: var(--float);
+    animation: rise var(--base) var(--arrive);
+
+    p {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 44px;
+      padding: 7px 8px 7px 12px;
+
+      + p { border-top: 1px solid rgb(255 255 255 / 0.12); }
+      > span { flex: 1; font-size: var(--text-s); line-height: 1.4; }
+      > svg { color: #7fd3b2; }
+      &.failed > svg { color: #ffb4a8; }
+    }
+
+    button {
+      flex: none;
+      height: 28px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: var(--radius);
+      background: rgb(255 255 255 / 0.1);
+      color: #a9efd3;
+      font-size: var(--text-s);
+      font-weight: 600;
+      transition: background-color var(--fast), opacity var(--fast);
+
+      &:hover { background: rgb(255 255 255 / 0.18); }
+      &:active { background: rgb(255 255 255 / 0.26); }
+      &[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+    }
+
+    :focus-visible { outline-color: #a9efd3; }
+  }
+
+  .panel .toast { left: auto; right: 16px; bottom: 64px; }
+
+  /* Above the bar for what is ticked: its buttons are needed right after a failure */
+  main:has(.bulk) ~ [role="status"] .toast { bottom: calc(var(--control) + 32px); }
+
+  /* A place of its own at the foot of the queue, or under the bar of a card on a phone: it covers nothing and may stay */
+  .docked { flex: none; }
+
+  .docked .toast, .panel .docked .toast {
+    position: static;
+    width: auto;
+    margin-right: 1px;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: none;
+
+    p + p { border-top-color: var(--line); }
+    p > svg { color: var(--accent-bright); }
+    p.failed { background: var(--danger-soft); > svg { color: var(--danger); } }
+
+    button {
+      background: var(--accent-soft);
+      color: var(--accent-press);
+
+      &:hover { background: var(--mint); }
+    }
+
+    :focus-visible { outline-color: var(--accent-bright); }
+  }
+
+  /* Before anything can be shown, and when nothing can */
+  .full-page {
+    flex: 1;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
+    text-wrap: balance;
+
+    > svg { width: 36px; height: 36px; stroke: none; }
+    h1 { font: 700 var(--title) / 1.3 var(--serif); }
+    p { max-width: 44ch; }
+  }
+
+  /* The shape of what is coming, so that nothing jumps when it comes */
+  .skeleton {
+    > div { padding: 0 14px; overflow: hidden; }
+    .tabs { margin: 0 -14px; }
+
+    > div:first-child { background: linear-gradient(var(--line), var(--line)) right / 1px 100% no-repeat; }
+
+    p {
+      display: grid;
+      align-content: center;
+      gap: 9px;
+      height: 48px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    i {
+      height: 9px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, var(--line) 40%, var(--sunken) 50%, var(--line) 60%) 100% 0 / 300% 100%;
+      animation: wait 1.4s linear infinite;
+
+      + i { width: 46%; height: 7px; }
+    }
+
+    &.two > div:last-child {
+      display: grid;
+      align-content: start;
+      gap: 16px;
+      padding: 28px;
+      background: var(--surface);
+
+      i { height: 12px; width: 68%; &:first-child { width: 42%; height: 22px; } }
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .toast { left: 12px; }
+  }
+
+  @media (max-width: 699px) {
+    .panel[open] { animation-name: from-below; }
+    .panel-bar { gap: 8px; height: 48px; padding: 0 8px 0 16px; .link { min-height: var(--control); } }
+    .window footer .button { flex: 1; }
+    .window form .tick, .keys .tick { min-height: var(--control); }
+
+    .toast {
+      right: 10px;
+      bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+      left: 10px;
+      width: auto;
+
+      button { height: var(--control); padding: 0 12px; }
+    }
+
+    .panel .toast { right: 10px; bottom: calc(112px + env(safe-area-inset-bottom, 0px)); left: 10px; }
+    .panel .docked .toast { margin: 0; border-top: 0; border-bottom: 1px solid var(--line); }
+    main:has(.bulk) ~ [role="status"] .toast { bottom: calc(167px + env(safe-area-inset-bottom, 0px)); }
+    .skeleton.two > div:last-child { display: none; }
+  }
+
+  @keyframes appear { from { opacity: 0; } }
+  @keyframes grow { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
+  @keyframes from-side { from { opacity: 0; transform: translateX(40px); } }
+  @keyframes from-below { from { opacity: 0; transform: translateY(24px); } }
+  @keyframes wait { to { background-position: 0 0; } }
+}

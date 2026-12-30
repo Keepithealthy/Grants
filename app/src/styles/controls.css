@@ -1,0 +1,262 @@
+/* What can be pressed, chosen or typed into. Every one has all its states here and nowhere else. */
+@layer controls {
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: var(--control);
+    padding: 0 11px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color var(--fast), border-color var(--fast), color var(--fast), opacity var(--fast), scale var(--fast);
+
+    &:hover {
+      background: var(--accent-tint);
+      border-color: var(--accent-bright);
+    }
+
+    &:active {
+      background: var(--accent-soft);
+      scale: 0.97;
+    }
+
+    &[aria-pressed="true"] {
+      background: var(--accent-soft);
+      border-color: var(--accent-bright);
+      color: var(--accent-press);
+    }
+
+    &.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+
+      &:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+      &:active { background: var(--accent-press); }
+    }
+
+    /* Not available at this step */
+    &:disabled {
+      background: transparent;
+      border-color: var(--line);
+      color: #87948d;
+      cursor: default;
+      scale: 1;
+    }
+
+    /* Available again in a moment: something is being saved */
+    &[aria-disabled="true"] {
+      cursor: default;
+      opacity: 0.5;
+      scale: 1;
+      transition: opacity var(--fast) 0.2s;
+    }
+  }
+
+  /* The key that does the same. Only where there is a keyboard */
+  kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    color: var(--ink-mute);
+    font: 500 10.5px/1 var(--font);
+
+    .button & { margin-right: -4px; }
+    .button.primary & { border-color: rgb(255 255 255 / 0.35); color: #fff; }
+    .button[aria-pressed="true"] & { border-color: var(--accent-bright); color: inherit; }
+    .button:disabled & { border-color: var(--line); color: inherit; }
+
+    [data-no-keys] & { display: none; }
+    @media (hover: none), (pointer: coarse) { display: none; }
+  }
+
+  .link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    text-underline-offset: 3px;
+
+    &:hover { text-decoration: underline; }
+    &:active { color: var(--accent-press); }
+    svg { width: 13px; height: 13px; }
+  }
+
+  /* Only an icon; its name is hidden text inside */
+  .icon-button {
+    display: grid;
+    place-items: center;
+    width: var(--control);
+    height: var(--control);
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--ink-mute);
+    transition: background-color var(--fast), color var(--fast);
+
+    &:hover { background: var(--sunken); color: var(--ink); }
+    &:active { background: var(--accent-soft); }
+    &:disabled { opacity: 0.35; cursor: default; background: none; }
+    svg { width: 16px; height: 16px; }
+  }
+
+  input, select, textarea {
+    width: 100%;
+    height: var(--control);
+    padding: 0 9px;
+    border: 1px solid var(--field-line);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    transition: border-color var(--fast), box-shadow var(--fast);
+
+    &:hover { border-color: var(--ink-mute); }
+    &:focus-visible { outline: 0; border-color: var(--accent-bright); box-shadow: 0 0 0 3px rgb(43 132 102 / 0.22); }
+    &::placeholder { color: var(--ink-mute); opacity: 1; }
+    &:is(:user-invalid, [aria-invalid]) { border-color: var(--danger); }
+  }
+
+  select {
+    appearance: none;
+    padding-right: 26px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2359685f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+    background-position: right 7px center;
+    background-size: 15px;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
+    field-sizing: content;
+
+    /* Nobody and nothing chosen yet */
+    &:has(option[value=""]:checked) { color: var(--ink-mute); }
+
+    option { color: var(--ink); background: var(--surface); }
+  }
+
+  textarea {
+    display: block;
+    height: auto;
+    min-height: 52px;
+    padding: 6px 9px;
+    resize: vertical;
+    field-sizing: content;
+    max-height: 40dvh;
+  }
+
+  input[type="checkbox"] {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    padding: 0;
+    margin: 0;
+    border-radius: 4px;
+
+    &::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      scale: 0;
+      background: #fff;
+      clip-path: polygon(14% 47%, 0 62%, 38% 100%, 100% 18%, 85% 5%, 37% 70%);
+      transition: scale var(--fast) var(--arrive);
+    }
+
+    &:checked, &:indeterminate { background: var(--accent); border-color: var(--accent); }
+    &:checked::before { scale: 1; }
+    &:indeterminate::before { scale: 1; clip-path: inset(38% 0); }
+    &:disabled { border-color: var(--line-strong); background: var(--sunken); cursor: default; }
+  }
+
+  /* A phone zooms into a field with smaller text */
+  @media (max-width: 699px) {
+    input, select, textarea { font-size: 16px; }
+    input[type="checkbox"] { width: 20px; height: 20px; border-radius: 5px; &::before { width: 12px; height: 12px; } }
+  }
+
+  .field {
+    display: grid;
+    gap: 4px;
+    font-weight: 500;
+
+    :is(input, select, textarea), .danger { font-weight: 400; }
+    .danger { font-size: var(--text-s); }
+  }
+
+  /* Where one of a few things is shown, with how many there are */
+  .tabs {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    height: var(--bar);
+    padding: 0 10px;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+      height: var(--control);
+      padding: 0 8px;
+      border: 0;
+      border-radius: var(--radius);
+      background: none;
+      color: var(--ink-mute);
+      font-weight: 500;
+      transition: background-color var(--fast), color var(--fast);
+
+      b { font-size: var(--text-s); font-weight: 500; }
+      &:hover { background: var(--accent-tint); color: var(--ink); }
+      &[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-press); }
+
+      /* Somebody waits for this very person */
+      &.mine b { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--warn-soft); color: var(--warn); font-weight: 600; line-height: 18px; text-align: center; }
+
+      /* Not one of the others */
+      &.apart { position: relative; margin-left: 17px; }
+      &.apart::before { content: ""; position: absolute; inset: 6px auto 6px -9px; width: 1px; background: var(--line-strong); }
+    }
+  }
+
+  /* How a programme stands. The word says it, the colour repeats it */
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+
+    &::before {
+      content: "";
+      flex: none;
+      width: 7px;
+      height: 7px;
+      border: 1.5px solid var(--ink-mute);
+      border-radius: 50%;
+    }
+
+    /* A ring waits for somebody, half of one is looked at, a dot is taken, a short line is over */
+    &.waits::before { border-color: var(--warn-fill); }
+    &.asks::before { border-color: var(--info); }
+    &.watched::before { border-color: var(--accent-bright); background: linear-gradient(90deg, var(--accent-bright) 50%, transparent 0); }
+    &.taken::before { border-color: var(--accent-bright); background: var(--accent-bright); }
+    &.off { color: var(--ink-mute); &::before { height: 0; border-width: 1px; border-radius: 0; border-color: var(--field-line); } }
+  }
+}

@@ -1,6 +1,6 @@
 import { devices, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { answer, bar, line, menu, message, panel, press, queueRows, rowOf, signIn, tab, title } from './helpers';
+import { answer, bar, line, menu, message, panel, press, queueRows, rowOf, signIn, signOut, tab, title } from './helpers';
 
 const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['iPhone 14'];
 test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
@@ -14,6 +14,8 @@ test('the queue: decide, propose and take back with a thumb', async ({ page }) =
   await press(page, 'Inny region');
   await expect(message(page)).toContainText('Start Global: Czechy: nie dla nas, inny region');
   await expect(title(page)).toHaveText('Digital Food Lab');
+  await expect(title(page)).toBeInViewport({ ratio: 1 }); // the message has its own place and covers nothing of the next programme
+  await expect(bar(page).getByRole('button', { name: 'Tak', exact: true })).toBeInViewport({ ratio: 1 });
   await message(page).getByRole('button', { name: 'Cofnij' }).tap();
   await expect(title(page)).toHaveText('Start Global: Czechy');
   await press(page, 'Tak');
@@ -61,7 +63,7 @@ test('a double tap opens the reasons and does not choose one', async ({ page }) 
     await expect(title(page)).toHaveText('Zdrowe Miasta 2027');
     await page.unroute('**/rest/v1/rpc/decide*');
     await page.getByRole('button', { name: 'Wróć' }).tap();
-    await page.getByRole('button', { name: 'Wyloguj' }).tap();
+    await signOut(page);
     await expect(page.getByLabel('Hasło')).toBeVisible();
   }
 });
@@ -84,13 +86,15 @@ test('what is under way fits in a few lines, without empty ones', async ({ page 
 });
 
 /** Everything that can be pressed and is smaller than a thumb, and whatever sticks out sideways. */
-const tooSmall = (page: Page) => page.evaluate(() => {
+const tooSmall = (page: Page) => page.evaluate(async () => {
+  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished)); // what is still growing is smaller than it will be
   const root = document.querySelector('dialog[open]') ?? document.body;
   const small = [...root.querySelectorAll<HTMLElement>('a,button,input,select,textarea')].filter((e) => e.checkVisibility({ visibilityProperty: true }))
-    .map((e) => (e.closest('label.ck') ?? e) as HTMLElement).filter((e) => e.getBoundingClientRect().height < 37.5)
+    .map((e) => (e.closest('label.tick') ?? (e.matches('.name') ? e.closest('tr') : e)) as HTMLElement) // the whole line opens a programme
+    .filter((e) => e.getBoundingClientRect().height < 37.5)
     .map((e) => `${e.tagName} ${e.getAttribute('aria-label') ?? e.textContent} ${Math.round(e.getBoundingClientRect().height)}`);
   const wide = [...root.querySelectorAll<HTMLElement>('*')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > window.innerWidth + 1
-    && !e.closest('.vh')).map((e) => `${e.tagName}.${e.className} sticks out to ${Math.round(e.getBoundingClientRect().right)}`);
+    && !e.closest('.vh, .tabs button')).map((e) => `${e.tagName}.${e.className} sticks out to ${Math.round(e.getBoundingClientRect().right)}`);
   return [...new Set([...small, ...wide])].slice(0, 12);
 });
 
@@ -106,6 +110,7 @@ test.describe('on the narrowest phone', () => {
       if (name === 'card') await press(page, 'Nie');
       await expect(page.locator('main button').first()).toBeAttached();
       expect(await tooSmall(page)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'the page itself does not scroll').toBe(0);
     });
   }
 

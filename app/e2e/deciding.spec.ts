@@ -15,21 +15,30 @@ test.describe('deciding', () => {
     await expect(title(page)).toBeFocused();
   });
 
-  test('Nie wiem offers what is missing as the question and hands it to Claude', async ({ page }) => {
+  test('Nie wiem offers what nobody knows as words for the question, and hands it to Claude', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8007-K');
     await press(page, 'Nie wiem');
     const question = bar(page).getByLabel('Co Claude ma sprawdzić?');
-    await expect(question).toHaveValue('Kto prowadzi konsorcja w tym temacie');
+    await expect(question).toBeFocused();
+    await expect(question).toHaveValue('');
+    await press(page, 'Przekaż Claude'); // an empty question is not sent
+    await expect(question).toBeFocused();
+    await question.fill('Jaki jest limit na partnera');
+    await bar(page).getByRole('button', { name: 'Kto prowadzi konsorcja w tym temacie' }).click();
+    await expect(question).toHaveValue('Jaki jest limit na partnera, kto prowadzi konsorcja w tym temacie');
     await question.fill('Kto prowadzi konsorcja i czy szukają partnera od żywienia?');
-    await press(page, 'Przekaż Claude');
+    await question.press('Control+Enter');
     await expect(message(page)).toContainText('EuroPrevent, konkurs 3: pytanie do Claude');
     await tab(page, 'Pytania').click();
     await rowOf(page, 'EuroPrevent, konkurs 3').click();
     await expect(bar(page)).toContainText('Pytanie do Claude’a: Kto prowadzi konsorcja i czy szukają partnera od żywienia?');
     await press(page, 'Oceń bez czekania');
+    await expect(bar(page).getByText('Dla nas?')).toBeVisible();
+    await expect(rowOf(page, 'EuroPrevent, konkurs 3')).toBeVisible(); // it waits for Claude until somebody answers
+    await press(page, 'Przywróć do oceny');
     await expect(title(page)).toHaveText('EuroPrevent, konkurs 3');
     await expect(tab(page, 'Do oceny')).toHaveAttribute('aria-pressed', 'true');
-    await expect(bar(page).getByText('Dla nas?')).toBeVisible();
+    await expect(bar(page).getByRole('button', { name: 'Przywróć do oceny' })).toHaveCount(0);
   });
 
   test('Tak only opens the second question; a member proposes, the owner takes and says who leads', async ({ page, browser }) => {
@@ -49,13 +58,13 @@ test.describe('deciding', () => {
     await rowOf(owner, 'Konkurs Innowator Mazur').click();
     await expect(bar(owner)).toContainText(`${ACCOUNTS.member.name} proponuje wziąć. Decyzja należy do Ciebie.`);
     await press(owner, 'Bierzemy');
-    await bar(owner).getByLabel('Kto prowadzi?').selectOption({ label: ACCOUNTS.member.name });
+    await expect(bar(owner).getByLabel('Kto prowadzi?').locator('option:checked')).toHaveText(ACCOUNTS.member.name); // who proposed it
     await press(owner, 'Potwierdź');
     await expect(message(owner)).toContainText(`Konkurs Innowator Mazur: bierzemy, prowadzi ${ACCOUNTS.member.name}`);
     await owner.goto('/#/kih/w-toku/OPP-8025-K');
     await expect(bar(owner)).toContainText(`Bierzemy. Prowadzi ${ACCOUNTS.member.name}`);
     await expect(card(owner).locator('.talk')).toContainText('Proponuję wziąć');
-    await expect(bar(owner).getByRole('button', { name: 'Zmień decyzję' })).toBeVisible();
+    await expect(bar(owner).getByRole('button', { name: 'Przywróć do oceny' })).toBeVisible();
 
     await page.goto('/#/kih/w-toku/OPP-8025-K');
     await page.reload();
@@ -74,17 +83,60 @@ test.describe('deciding', () => {
     await expect(rowOf(page, 'Tydzień Innowacji Wiedeń')).toHaveAttribute('aria-current', 'true');
   });
 
-  test('Zmień decyzję brings it back later, and the card stays open', async ({ page }) => {
+  test('Zmień decyzję keeps the old answer until there is another one', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8031-K');
     await press(page, 'Tak');
     await press(page, 'Obserwujemy');
     await expect(rowOf(page, 'Etykieta Dobra Aplikacja')).toHaveCount(0);
+    let sent = 0;
+    page.on('request', (request) => { if (request.url().includes('/rpc/decide')) sent += 1; });
     await page.goto('/#/kih/programy/OPP-8031-K');
-    await expect(bar(page)).toContainText('Obserwujemy');
+    const now = bar(page).getByRole('button', { name: 'Obserwujemy' });
+    for (const back of ['Bez zmian', 'Obserwujemy']) {
+      await press(page, 'Zmień decyzję');
+      await expect(now).toHaveAttribute('aria-pressed', 'true');
+      await press(page, back); // the same answer again changes nothing either
+      await expect(now).toHaveCount(0);
+      await expect(bar(page)).toContainText('Obserwujemy');
+    }
+    expect(sent).toBe(0);
+
     await press(page, 'Zmień decyzję');
+    await press(page, 'Odpuszczamy');
+    await expect(message(page)).toContainText('Etykieta Dobra Aplikacja: odpuszczamy');
+    await expect(bar(page)).toContainText('Odpuszczone');
+    await press(page, 'Zmień decyzję');
+    await press(page, 'Przywróć do oceny');
     await expect(message(page)).toContainText('Etykieta Dobra Aplikacja: wraca do oceny');
     await expect(title(page)).toHaveText('Etykieta Dobra Aplikacja');
     await expect(bar(page).getByRole('button', { name: 'Tak', exact: true })).toBeFocused();
+    expect(sent).toBe(2);
+  });
+
+  test('Nie dla nas can be given another reason', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/programy/OPP-8016-K');
+    await press(page, 'Zmień decyzję');
+    await expect(bar(page).getByRole('button', { name: 'Nie spełniamy warunków' })).toHaveAttribute('aria-pressed', 'true');
+    await press(page, 'Inny region');
+    await expect(bar(page)).toContainText('Nie dla nas: inny region');
+    await message(page).getByRole('button', { name: 'Cofnij' }).click();
+    await expect(bar(page)).toContainText('Nie dla nas: nie spełniamy warunków');
+  });
+
+  test('the way back stands under the queue, on the programme that is open now, until the next decision', async ({ page }) => {
+    await page.route('**/rest/v1/rpc/decide*', (route) => route.fulfill({ json: 1 }));
+    await page.clock.install();
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8027-K');
+    await press(page, 'Tak');
+    await press(page, 'Obserwujemy');
+    await expect(message(page)).toContainText('Dostępne Aplikacje: obserwujemy');
+    const [toast, queue] = [await message(page).boundingBox(), await page.getByRole('region', { name: 'Kolejka' }).boundingBox()];
+    expect(toast?.x).toBeGreaterThanOrEqual(queue?.x ?? 0);
+    expect((toast?.x ?? 0) + (toast?.width ?? 0)).toBeLessThanOrEqual((queue?.x ?? 0) + (queue?.width ?? 0));
+    await page.clock.runFor('10:00');
+    await expect(message(page).getByRole('button', { name: 'Cofnij' })).toBeVisible();
+    await page.clock.runFor('05:00'); // by now the database would refuse
+    await expect(message(page)).toHaveCount(0);
   });
 
   test('two people: the second sees what the first chose, and keeps what they typed', async ({ page, browser }) => {
@@ -108,6 +160,8 @@ test.describe('deciding', () => {
     await press(page, 'Zmień decyzję');
     await press(page, 'Nie wiem');
     await expect(bar(page).getByLabel('Co Claude ma sprawdzić?')).toHaveValue('Czy wkład rzeczowy');
+    await press(page, 'Przywróć do oceny');
+    await expect(message(page)).toContainText('Badania Kliniczne dla MŚP: wraca do oceny');
   });
 
   test('double click: one programme changes, the next one waits untouched', async ({ page }) => {
@@ -121,7 +175,7 @@ test.describe('deciding', () => {
     await expect(bar(page).getByRole('button', { name: 'Tak', exact: true })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('says that nothing was saved when there is no connection, and stays', async ({ page, context }) => {
+  test('says that nothing was saved when there is no connection, and comes back to it', async ({ page, context }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8026-K');
     await press(page, 'Tak');
     await context.setOffline(true);
@@ -172,7 +226,7 @@ test.describe('what the bar says', () => {
     await expect(bar(page).getByText('Dla nas?')).toBeVisible();
     await page.goto('/#/kih/programy/OPP-8044-K');
     await expect(bar(page)).toContainText('Przyznane');
-    await expect(bar(page).getByRole('button', { name: 'Zmień decyzję' })).toHaveCount(0);
+    await expect(bar(page).getByRole('button', { name: 'Przywróć do oceny' })).toHaveCount(0);
     await bar(page).getByLabel('Etap').selectOption({ label: 'Odrzucone' });
     await expect(message(page)).toContainText('Mikrogranty dla Dietetyki: odrzucone');
     await message(page).getByRole('button', { name: 'Cofnij' }).click();

@@ -1,0 +1,94 @@
+/*
+ * Every value the app is drawn with. DESIGN.md says why. Colours come from the Dr Kiwi App Design System; the scale is
+ * denser than in the patients' app, because this is a tool people sit in for hours.
+ */
+:root {
+  color-scheme: light;
+
+  /* Text, from what is read to what only names it */
+  --ink: #17211c;
+  --ink-soft: #46534c;
+  --ink-mute: #59685f;
+
+  /* Surfaces: what is worked on is white, what frames it is not */
+  --surface: #fff;
+  --canvas: #f5f8f6;
+  --sunken: #ecf1ee;
+  --line: #e2e8e5;
+  --line-strong: #c2ccc7;
+  --field-line: #83918a;
+
+  /* One accent. Tint is for what the pointer is on, soft for what is chosen */
+  --accent: #1d6549;
+  --accent-hover: #17543c;
+  --accent-press: #11432f;
+  --accent-bright: #2b8466;
+  --accent-tint: #eef5f1;
+  --accent-soft: #d6e9df;
+
+  /* Colours that mean something and are used for nothing else */
+  --warn: #7a4f00;
+  --warn-fill: #bd7f08;
+  --warn-soft: #fcf1da;
+  --danger: #b42318;
+  --danger-fill: #cf3a2c;
+  --danger-soft: #fdecea;
+  --info: #1d4ed8;
+
+  /* The dark frame */
+  --forest: #15201b;
+  --forest-hover: #1f2c26;
+  --forest-chosen: #2c3d35;
+  --forest-line: #3a4841;
+  --on-forest: #c3cec8;
+  --on-forest-mute: #93a39a;
+  --mint: #9dd3be;
+
+  /* Type */
+  --font: Montserrat, system-ui, sans-serif;
+  --serif: "Playfair Display", Georgia, serif;
+  --text-s: 12px;
+  --text: 13px;
+  --text-l: 15px;
+  --title: 21px;
+
+  /* Sizes */
+  --control: 28px;
+  --row: 44px;
+  --bar: 44px;
+  --gutter: 16px;
+  --radius: 6px;
+  --radius-l: 10px;
+
+  /* Depth: the higher, the wider and the fainter. Never pure black */
+  --float: 0 8px 20px -6px rgb(16 32 24 / 0.22), 0 2px 5px -2px rgb(16 32 24 / 0.12);
+  --over: 0 28px 64px -20px rgb(16 32 24 / 0.4), 0 6px 16px -8px rgb(16 32 24 / 0.18);
+
+  /* Motion answers what the person did: quick in, quicker out */
+  --fast: 100ms;
+  --base: 180ms;
+  --slow: 260ms;
+  --arrive: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* A phone: everything that can be pressed is at least as big as a thumb needs */
+@media (max-width: 699px) {
+  :root {
+    --text-s: 12.5px;
+    --text: 14px;
+    --control: 38px;
+    --row: 54px;
+    --bar: 48px;
+    --radius: 8px;
+    --radius-l: 14px;
+  }
+}
+
+/* A tablet, or a laptop with a touch screen */
+@media (min-width: 700px) and (pointer: coarse) {
+  :root {
+    --control: 36px;
+    --row: 50px;
+    --bar: 50px;
+  }
+}

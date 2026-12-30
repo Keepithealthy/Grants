@@ -1,78 +1,90 @@
-import type { ItemRow, State } from '../../lib/contract';
+import type { ReactNode } from 'react';
+import type { ItemRow } from '../../lib/contract';
 import { bar, months } from '../../lib/axis';
-import { GROUP_PL, byStart, deadlineLong, formatDay, groupOf, startText, toneOf } from '../../lib/queue';
+import { GROUP_PL, WAITING, byStart, deadlineLong, formatDay, groupOf, overdue, startText, toneOf } from '../../lib/queue';
+import { ListCard } from '../card/ListCard';
+import { ProgrammeTile } from '../programmes/ProgrammeTile';
 import type { ScreenProps } from '../shell/screen';
 
-const WAITING: State[] = ['ocena', 'zgoda', 'pytanie'];
+const LATE = 'Po terminie';
 
-/** What has to happen in the next ninety days, and what has no date to put on the axis. */
-export function DeadlinesScreen({ rows, today, go }: ScreenProps) {
+/** What has to happen in the next ninety days on one axis, and under it whatever has no place there. */
+export function DeadlinesScreen(props: ScreenProps) {
+  const { rows, today, route, go } = props;
   const lines = months(today);
-  const open = (key: string) => () => go({ key });
-  const dated = (states: State[]) => rows
-    .filter((r) => r.state && states.includes(r.state) && bar(r, today))
-    .sort((a, b) => (a.deadline_on ?? '').localeCompare(b.deadline_on ?? '') || byStart(today)(a, b));
-  // Only what still waits for somebody: a filed application has no deadline any more, and that is fine.
-  const undated = rows.filter((r) => r.item_type === 'program' && !r.deadline_on
-    && ((r.state && WAITING.includes(r.state)) || r.status === 'przygotowanie')).sort(byStart(today));
+  const byDay = (a: ItemRow, b: ItemRow) => (a.deadline_on ?? '').localeCompare(b.deadline_on ?? '') || byStart(today)(a, b);
 
-  const parts: [string, ItemRow[]][] = [['W toku', dated(['w_toku'])], ['Czekają na decyzję', dated(WAITING)]];
-  const lists = (['ciagly', 'nieznany', 'zamkniete'] as const)
-    .map((group): [string, ItemRow[]] => [GROUP_PL[group], undated.filter((r) => groupOf(r, today) === group)]);
-  const nothing = parts.every(([, programmes]) => programmes.length === 0);
+  // Everything somebody still has to do something about. A filed application has no deadline any more, and that is fine.
+  const live = rows.filter((r) => r.item_type === 'program' && (r.state === 'w_toku' || WAITING.includes(r.state)));
+  const late = live.filter((r) => overdue(r, today)), ahead = live.filter((r) => !overdue(r, today));
+  const near = ahead.filter((r) => bar(r, today)).sort(byDay);
+  const rest = ahead.filter((r) => !bar(r, today) && r.status !== 'zlozone').sort(byStart(today));
+
+  const parts: [string, ItemRow[]][] = [
+    [LATE, late.sort(byDay)],
+    ['W toku', near.filter((r) => r.state === 'w_toku')],
+    ['Czekają na decyzję', near.filter((r) => r.state !== 'w_toku')],
+  ];
+  const lists: [string, ItemRow[]][] = [
+    ['Termin za ponad 90 dni', rest.filter((r) => r.deadline_on)],
+    ...(['ciagly', 'nieznany', 'zamkniete'] as const).map((group): [string, ItemRow[]] =>
+      [GROUP_PL[group], rest.filter((r) => !r.deadline_on && groupOf(r, today) === group)]),
+  ];
+  const nothing = parts.every(([, some]) => some.length === 0);
+  const open = (key: string) => () => go({ key });
+  const part = ([name, some]: [string, ItemRow[]], content: ReactNode) => some.length > 0 && (
+    <section key={name} aria-label={name}>
+      <h2 className={name === LATE ? 'part late' : 'part'}><span>{name}</span> <span className="meta" aria-hidden="true">{some.length}</span></h2>
+      {content}
+    </section>
+  );
 
   return (
     <>
-      <div className="top">
-        <h1 className="keep" tabIndex={-1}>Terminy</h1>
-        <p className="meta">Pasek to czas na przygotowanie, kreska to termin naboru</p>
+      <div className="head">
+        <h1 tabIndex={-1}>Terminy</h1>
+        <p className="meta legend"><i className="sample" aria-hidden="true" />czas na przygotowanie, do dnia naboru</p>
       </div>
-      <div className="pad g">
+      <div className="timeline">
         {nothing ? <p className="empty">Nic nie ma terminu w ciągu 90 dni.</p> : (
-          <div className="tl axis" aria-hidden="true">
-            <span /><span /><span />
+          <div className="line axis" aria-hidden="true">
             <div className="ax">
+              <span className={(lines[0]?.at ?? 100) > 9 ? 'now' : 'now tight'}>dziś</span>
               {lines.map((m) => (
                 <span key={m.label} style={m.before ? { right: `${100 - m.at}%` } : { left: `${m.at}%` }}>
-                  {m.label.slice(0, 3)}<span className={m.before ? 'rest' : undefined}>{m.label.slice(3)}</span>
+                  {m.label.slice(0, 3)}<span className="long">{m.label.slice(3)}</span>
                 </span>
               ))}
             </div>
           </div>
         )}
-        {parts.map(([name, programmes]) => programmes.length > 0 && (
-          <section key={name} aria-label={name}>
-            <h2 className="gh">{name}</h2>
-            {programmes.map((r) => <Line key={r.key} row={r} today={today} lines={lines} onOpen={open(r.key)} />)}
-          </section>
-        ))}
-        {lists.map(([name, programmes]) => programmes.length > 0 && (
-          <section key={name} aria-label={name}>
-            <h2 className="gh">{name}</h2>
-            <p className="names">
-              {programmes.map((r) => <button key={r.key} type="button" className="a" data-key={r.key} onClick={open(r.key)}>{r.title}</button>)}
-            </p>
-          </section>
-        ))}
+        {parts.map((p) => part(p, p[1].map((r) => (
+          <Line key={r.key} row={r} today={today} lines={lines} current={r.key === route.key} onOpen={open(r.key)} />
+        ))))}
+        {lists.map((l) => part(l, (
+          <div className="tiles">
+            {l[1].map((r) => <ProgrammeTile key={r.key} row={r} today={today} current={r.key === route.key} onOpen={open(r.key)} />)}
+          </div>
+        )))}
       </div>
+      {route.key && <ListCard {...props} programme={route.key} order={[...parts, ...lists].flatMap(([, some]) => some.map((r) => r.key))} />}
     </>
   );
 }
 
-function Line({ row, today, lines, onOpen }: { row: ItemRow; today: string; lines: { at: number }[]; onOpen: () => void }) {
-  const span = bar(row, today), tone = toneOf(row, today), day = formatDay(row.deadline_on);
-  const start = startText(row, today) || deadlineLong(row, today);
-  if (!span) return null;
+interface LineProps { row: ItemRow; today: string; lines: { at: number }[]; current: boolean; onOpen: () => void }
+
+function Line({ row, today, lines, current, onOpen }: LineProps) {
+  const span = bar(row, today), tone = toneOf(row, today);
   return (
-    <button type="button" className="tl" data-key={row.key} onClick={onOpen}
-            aria-label={`${row.title}, termin ${day}, ${start}`}>
+    <button type="button" className="line" data-key={row.key} aria-current={current || undefined} onClick={onOpen}>
       <strong title={row.title}>{row.title}</strong>
-      <span className="day">{day}</span>
-      <span className={`meta ${tone}`}>{start}</span>
-      <span className="tk">
+      <span className="day"><span className="vh">termin </span>{formatDay(row.deadline_on) || '–'}</span>
+      <span className={`meta ${tone}`}>{startText(row, today) || deadlineLong(row, today)}</span>
+      <span className="track">
         {lines.map((m) => <em key={m.at} style={{ left: `${m.at}%` }} />)}
-        {span.to > span.from && <i className={tone} style={{ left: `${span.from}%`, width: `${span.to - span.from}%` }} />}
-        <b style={{ left: `calc(${span.to}% - 2px)` }} />
+        {span && span.to > span.from && <i className={tone} style={{ left: `${span.from}%`, width: `${span.to - span.from}%` }} />}
+        {span && <b style={{ left: `${span.to}%` }} />}
       </span>
     </button>
   );

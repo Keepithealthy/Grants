@@ -1,99 +1,149 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Seen } from '../../data/grants';
 import type { ItemRow, State } from '../../lib/contract';
 import { STATES } from '../../lib/contract';
-import { STATE_PL, amount, byDeadline, capital, deadlineCell, find, kinds, stateText, toneOf } from '../../lib/queue';
+import { useDraft } from '../../lib/drafts';
+import { STATE_PL, amount, byDeadline, capital, find, kinds, stateText } from '../../lib/queue';
 import type { Filter } from '../../lib/queue';
+import { ListCard } from '../card/ListCard';
+import { SearchIcon } from '../shell/icons';
 import type { ScreenProps } from '../shell/screen';
 import { BulkBar } from './BulkBar';
+import { DeadlineCell } from './DeadlineCell';
+import { ProgrammeRow } from './ProgrammeRow';
 
-const DOTS: Partial<Record<State, string>> = { zgoda: 'info', pytanie: 'info', w_toku: 'ok' };
+const MARKS: Record<State, string> = {
+  ocena: '', zgoda: 'waits', pytanie: 'asks', w_toku: 'taken', zakonczone: 'off', obserwujemy: 'watched', odpuszczone: 'off', nie_dla_nas: 'off',
+  odrzucone_claude: 'off', minal: 'off',
+};
+
+/** What Claude has turned down stands apart: nobody else has looked at it, so it is not among the others. */
+const CHOICES: (State | '')[] = ['', ...STATES.filter((s) => s !== 'odrzucone_claude'), 'odrzucone_claude'];
+const nameOf = (state: State | '') => (state ? STATE_PL[state] : 'Wszystkie');
 
 /** Taken and finished programmes are decided one by one, with who leads and how it ended. */
 const tickable = (row: ItemRow) => row.item_type === 'program' && row.state !== 'w_toku' && row.state !== 'zakonczone';
 const same = (seen: Seen | undefined, row: ItemRow) => seen !== undefined && seen.state === row.state
   && seen.decided_at === row.decided_at && seen.deadline_on === row.deadline_on;
 
-export function ProgrammesScreen({ rows, today, go }: ScreenProps) {
-  const [filter, setFilter] = useState<Filter>({ text: '', state: '', kind: '' });
+export function ProgrammesScreen(props: ScreenProps) {
+  const { rows, today, route, go } = props;
+  // Kept like a text half typed: whoever comes back from another screen finds the list the way they left it.
+  const [text, setText] = useDraft(`${route.project} szukaj`);
+  const [kind, setKind] = useDraft(`${route.project} rodzaj`);
+  const [chosen, setChosen] = useDraft(`${route.project} stan`);
+  const state = chosen as State | '', filter: Filter = { text, state, kind };
   /** What the person saw when they ticked it. A row that has changed since is not ticked any more. */
   const [ticks, setTicks] = useState<ReadonlyMap<string, Seen>>(new Map());
+  const last = useRef<string>(null);
 
   const found = find(rows, filter).sort(byDeadline(today));
   const free = found.filter(tickable);
-  const ticked = free.filter((r) => same(ticks.get(r.key), r));
-  const hidden = filter.state ? 0 : find(rows, { ...filter, state: 'odrzucone_claude' }).length;
+  const ticked = new Set(rows.filter((r) => tickable(r) && same(ticks.get(r.key), r)));
+  const freeTicked = free.filter((r) => ticked.has(r)).length;
+  const count = (s: State | '') => find(rows, { ...filter, state: s }).length;
+  const elsewhere = (['', 'odrzucone_claude'] as const).filter((s) => s !== state && count(s) > 0);
 
-  // Nobody decides about something they cannot see.
-  const show = (next: Partial<Filter>) => { setFilter({ ...filter, ...next }); setTicks(new Map()); };
-  const tick = (chosen: ItemRow[]) => setTicks(new Map(chosen.map((r) => [r.key, r])));
+  // Searching for one more keeps what is ticked, another state does not: there other decisions can be made.
+  const choose = (next: State | '') => { setChosen(next); setTicks(new Map()); };
+  function tick(some: ItemRow[], on: boolean) {
+    const kept = [...ticked].filter((r) => !some.includes(r));
+    setTicks(new Map((on ? [...kept, ...some] : kept).map((r) => [r.key, r])));
+  }
+  /** With Shift everything between the last one and this one too, as in any list of files. */
+  function press(row: ItemRow, on: boolean, shift: boolean) {
+    const at = found.indexOf(row), from = shift ? found.findIndex((r) => r.key === last.current) : -1;
+    tick(from < 0 ? [row] : found.slice(Math.min(at, from), Math.max(at, from) + 1).filter(tickable), on);
+    last.current = row.key;
+  }
 
   return (
     <>
-      <div className="top">
+      <div className="head">
         <h1 tabIndex={-1}>Programy</h1>
-        <input type="search" aria-label="Szukaj" placeholder="Szukaj nazwy lub organizatora" value={filter.text}
-               onChange={(e) => show({ text: e.target.value })} />
-        <select aria-label="Stan" value={filter.state} onChange={(e) => show({ state: e.target.value as State | '' })}>
-          <option value="">Każdy stan</option>
-          {STATES.map((s) => <option key={s} value={s}>{STATE_PL[s]}</option>)}
-        </select>
-        <select aria-label="Rodzaj" value={filter.kind} onChange={(e) => show({ kind: e.target.value })}>
+        <label className="search">
+          <SearchIcon />
+          <input type="search" aria-label="Szukaj" placeholder="Nazwa lub organizator" aria-keyshortcuts="/" value={text}
+                 onChange={(e) => setText(e.target.value)} />
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+        <select aria-label="Rodzaj" value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="">Każdy rodzaj</option>
-          {[...new Set([...kinds(rows, filter.state), filter.kind])].filter(Boolean).map((k) => <option key={k}>{k}</option>)}
+          {[...new Set([...kinds(rows, state), kind])].filter(Boolean).map((k) => <option key={k}>{k}</option>)}
         </select>
-        {filter.state && <button type="button" className="a" onClick={() => show({ state: '' })}>Pokaż wszystkie</button>}
-        {hidden > 0 && (
-          <button type="button" className="a" onClick={() => show({ state: 'odrzucone_claude' })}>Odrzucone przez Claude: {hidden}</button>
-        )}
+        <p className="vh" role="status">Programów: {found.length}</p>
       </div>
-      {found.length === 0 ? (
-        <div className="empty"><h3>Nic nie znaleźliśmy</h3><p>Zmień słowo albo wybierz inny stan.</p></div>
-      ) : (
-        <table className="pk">
+      <div className="tabs" role="group" aria-label="Stan">
+        {CHOICES.filter((s) => !s || s === state || rows.some((r) => r.state === s)).map((s) => (
+          <button key={s} type="button" className={s === 'odrzucone_claude' ? 'apart' : undefined} aria-pressed={s === state}
+                  title={s ? undefined : 'Bez odrzuconych przez Claude'} onClick={() => choose(s)}>
+            {nameOf(s)} <b>{count(s)}</b>
+          </button>
+        ))}
+      </div>
+      {found.length > 0 && (
+        <table className="programmes">
           <thead>
             <tr>
               <th>
-                <label className="ck">
+                <label className="tick">
                   <input type="checkbox" aria-label="Zaznacz wszystkie" disabled={free.length === 0}
-                         checked={free.length > 0 && ticked.length === free.length}
-                         onChange={(e) => tick(e.target.checked ? free : [])} />
+                         ref={(box) => { if (box) box.indeterminate = freeTicked > 0 && freeTicked < free.length; }}
+                         checked={free.length > 0 && freeTicked === free.length} onChange={(e) => tick(free, e.target.checked)} />
                 </label>
               </th>
-              <th>Program</th><th className="o">Organizator</th><th>Rodzaj i kwota</th><th>Termin</th><th>Stan</th>
+              <th>Program</th><th>Rodzaj i kwota</th><th>Termin</th><th>Stan</th>
             </tr>
           </thead>
           <tbody>
             {found.map((row) => (
-              <Line key={row.key} row={row} today={today} ticked={ticked.includes(row)} onOpen={() => go({ key: row.key })}
-                    onTick={(on) => tick(on ? [...ticked, row] : ticked.filter((r) => r !== row))} />
+              <Line key={row.key} row={row} today={today} current={row.key === route.key} ticked={ticked.has(row)}
+                    onOpen={() => go({ key: row.key })} onTick={(on, shift) => press(row, on, shift)} />
             ))}
           </tbody>
         </table>
       )}
-      {ticked.length > 0 && <BulkBar ticked={ticked} state={filter.state} onClear={() => setTicks(new Map())} />}
+      {/* "Nothing" would be taken for "we have never seen it", also when Claude has already turned it down. */}
+      {found.length === 0 ? (
+        <div className="empty">
+          <h2>{elsewhere.length ? 'Tu nic nie pasuje' : 'Nic nie znaleźliśmy'}</h2>
+          <p>{elsewhere.length ? 'Pasujące programy są w innym stanie:' : 'Zmień słowo albo wybierz inny stan.'}</p>
+          {elsewhere.map((s) => <button key={s} type="button" className="button" onClick={() => choose(s)}>{nameOf(s)}: {count(s)}</button>)}
+        </div>
+      ) : text && !state && elsewhere.length > 0 && (
+        <p className="more">
+          Pasuje też do odrzuconych przez Claude: {count('odrzucone_claude')}.{' '}
+          <button type="button" className="link" onClick={() => choose('odrzucone_claude')}>Pokaż</button>
+        </p>
+      )}
+      {ticked.size > 0 && (
+        <BulkBar ticked={[...ticked]} hidden={ticked.size - freeTicked} state={state} onClear={() => setTicks(new Map())} />
+      )}
+      {route.key && <ListCard {...props} programme={route.key} order={found.map((r) => r.key)} />}
     </>
   );
 }
 
-interface LineProps { row: ItemRow; today: string; ticked: boolean; onTick: (on: boolean) => void; onOpen: () => void }
+interface LineProps { row: ItemRow; today: string; current: boolean; ticked: boolean; onTick: (on: boolean, shift: boolean) => void; onOpen: () => void }
 
-function Line({ row, today, ticked, onTick, onOpen }: LineProps) {
+function Line({ row, today, current, ticked, onTick, onOpen }: LineProps) {
   const what = [row.kind && capital(row.kind), row.item_type === 'program' && amount(row)].filter(Boolean).join(', ');
-  const state = stateText(row);
+  const [state, note] = stateText(row).split(', ');
   return (
-    <tr>
+    <ProgrammeRow row={row} below={row.operator ?? ''} current={current} ticked={ticked} onOpen={onOpen} before={(
       <td>
-        <label className="ck">
+        <label className="tick">
           <input type="checkbox" aria-label={`Zaznacz: ${row.title}`} disabled={!tickable(row)} checked={ticked}
-                 onChange={(e) => onTick(e.target.checked)} />
+                 onChange={(e) => onTick(e.target.checked, (e.nativeEvent as globalThis.MouseEvent).shiftKey)} />
         </label>
       </td>
-      <td><button type="button" className="n" data-key={row.key} onClick={onOpen}>{row.title}</button></td>
-      <td className="o meta" title={row.operator ?? undefined}>{row.operator}</td>
-      <td className="meta" title={what}><span className="cut">{what}</span></td>
-      <td className={`nw ${toneOf(row, today)}`}>{row.item_type === 'program' ? deadlineCell(row, today) : '–'}</td>
-      <td title={state}><span className={`dot ${(row.state && DOTS[row.state]) ?? ''}`}>{state}</span></td>
-    </tr>
+    )}>
+      <td className="meta" title={what}><span className="clamp">{what}</span></td>
+      <DeadlineCell row={row} today={today} />
+      <td>
+        <span className={`state ${row.state ? MARKS[row.state] : ''}`}>{state}{note && <span className="vh">, </span>}</span>
+        {note && <span className="meta">{note}</span>}
+      </td>
+    </ProgrammeRow>
   );
 }

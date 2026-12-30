@@ -1,11 +1,23 @@
 import { expect, test } from '@playwright/test';
-import { panel, signIn } from './helpers';
+import type { Page } from '@playwright/test';
+import { menu, message, panel, signIn } from './helpers';
+
+type Row = { key: string; status: string; deadline_on: string | null; start_by: string | null; call_state: string };
+/** The same programmes, with some of their dates changed on the way to the app. */
+async function withDates(page: Page, changes: Record<string, Partial<Row>>) {
+  await page.route('**/rest/v1/rpc/items*', async (route) => {
+    const response = await route.fetch(), rows = await response.json() as Row[];
+    await route.fulfill({ response, json: rows.map((row) => ({ ...row, ...changes[row.key] })) });
+  });
+}
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 test('the next ninety days: what we take, what waits, and what has no date', async ({ page }) => {
   await signIn(page, 'member', '#/kih/terminy');
   const part = (name: string) => page.getByRole('region', { name });
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['W toku', 'Czekają na decyzję', 'Nabór ciągły', 'Termin nieznany']);
-  await expect(part('W toku').getByRole('button', { name: /^Prototyp MedTech, termin \d{1,2} \p{L}{3}/u })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(
+    ['W toku', 'Czekają na decyzję', 'Nabór ciągły', 'Termin nieznany'].map((name) => new RegExp(`^${name} \\d+$`)));
+  await expect(part('W toku').getByRole('button', { name: /^Prototyp MedTech termin \d{1,2} \p{L}{3}/u })).toBeVisible();
   await expect(part('Czekają na decyzję').locator('strong').first()).toHaveText('Akcelerator HealthHub Zima');
   await expect(part('Nabór ciągły').getByRole('button', { name: 'Pożyczka Rozwój Cyfrowy' })).toBeVisible();
   await expect(part('Termin nieznany').getByRole('button', { name: 'Regionalny Bon na Cyfryzację' })).toBeVisible();
@@ -19,9 +31,9 @@ for (const [what, width] of [['a computer', 1440], ['a phone', 390]] as const) {
   test(`the day of the deadline is written out on ${what}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await signIn(page, 'member', '#/kih/terminy');
-    const row = page.getByRole('button', { name: /^Pilotaż Miasto Zdrowia, termin/ }); // effort unknown, so no other day in sight
-    const day = /termin (\d{1,2} \p{L}{3})/u.exec(await row.getAttribute('aria-label') ?? '')?.[1] as string;
-    await expect(row.getByText(day, { exact: true })).toBeVisible();
+    const row = page.getByRole('button', { name: /^Pilotaż Miasto Zdrowia termin/ }); // effort unknown, so no other day in sight
+    await expect(row.locator('.day')).toBeVisible();
+    await expect(row.locator('.day')).toHaveText(/^termin \d{1,2} \p{L}{3}$/u);
     await expect(row).toContainText('nakład nieznany');
   });
 }
@@ -33,9 +45,10 @@ test('the names of the months never run into each other', async ({ page }) => {
     await page.clock.setFixedTime(new Date(`${day}T10:00:00Z`));
     await page.getByRole('link', { name: 'Programy' }).click();
     await page.getByRole('link', { name: 'Terminy' }).click();
-    const names = page.locator('.ax > span');
+    const names = page.locator('.ax > span:visible'); // "dziś" and the months
     if (!await names.count()) continue; // nothing within ninety days of that date, so no axis either
-    const boxes = await names.evaluateAll((all) => all.map((name) => { const box = name.getBoundingClientRect(); return [box.left, box.right]; }));
+    const boxes = (await names.evaluateAll((all) => all.map((name) => { const box = name.getBoundingClientRect(); return [box.left, box.right]; })))
+      .sort(([a = 0], [b = 0]) => a - b);
     boxes.slice(1).forEach(([left], i) => expect(left, `${day}, name ${i + 2}`).toBeGreaterThan(boxes[i]?.[1] ?? 0));
     expect(boxes.at(-1)?.[1]).toBeLessThanOrEqual(700);
   }
@@ -43,7 +56,7 @@ test('the names of the months never run into each other', async ({ page }) => {
 
 test('a row opens its card, and closing it leads back to the row', async ({ page }) => {
   await signIn(page, 'member', '#/kih/terminy');
-  const row = page.getByRole('button', { name: /^Nagroda Cyfrowy Pacjent, termin/ });
+  const row = page.getByRole('button', { name: /^Nagroda Cyfrowy Pacjent termin/ });
   await row.click();
   await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Nagroda Cyfrowy Pacjent');
   await page.getByRole('button', { name: 'Wróć' }).click();
@@ -51,20 +64,48 @@ test('a row opens its card, and closing it leads back to the row', async ({ page
 });
 
 test('a call the operator has closed leaves nothing to prepare, and nobody loses sight of it', async ({ page }) => {
-  await page.route('**/rest/v1/rpc/items*', async (route) => {
-    const response = await route.fetch();
-    const rows = await response.json() as { key: string; deadline_on: string | null; start_by: string | null; call_state: string }[];
-    for (const row of rows) {
-      if (row.key === 'OPP-8009-K') row.call_state = 'zakończony';
-      if (row.key === 'OPP-8013-K') Object.assign(row, { call_state: 'zakończony', deadline_on: null, start_by: null });
-    }
-    await route.fulfill({ response, json: rows });
+  await withDates(page, {
+    'OPP-8009-K': { call_state: 'zakończony' }, 'OPP-8012-K': { call_state: 'zakończony', deadline_on: null, start_by: null },
+    'OPP-8010-K': { call_state: 'zakończony', deadline_on: null, start_by: null },
   });
   await signIn(page, 'owner', '#/kih/terminy');
-  const berlin = page.getByRole('button', { name: /^Most Zdrowia Berlin, / });
+  const berlin = page.getByRole('button', { name: /^Most Zdrowia Berlin termin/ });
   await expect(berlin).toContainText('nabór zamknięty');
-  await expect(berlin.locator('.tk i')).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Już zamknięte' }).getByRole('button')).toHaveText(['Prototyp MedTech']);
+  await expect(berlin.locator('.track i')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Po terminie' }).getByRole('button')).toHaveText([/^Akcelerator Klinika Jutra.*nabór zamknięty$/]);
+  await expect(page.getByRole('region', { name: 'Już zamknięte' }).getByRole('button')).toHaveText([/^Stypendium Założyciele Jutra/]);
   await page.goto('/#/kih/decyzje/OPP-8009-K');
   await expect(page.getByRole('region', { name: 'Już zamknięte' })).toContainText('Most Zdrowia Berlin');
+});
+
+test('what we took and have not filed in time stands first, on every screen that shows it, until somebody says how it ended', async ({ page }) => {
+  await withDates(page, { 'OPP-8013-K': { deadline_on: inDays(-2), start_by: inDays(-20) } });
+  await signIn(page, 'member', '#/kih/terminy');
+  await expect(menu(page).getByRole('link', { name: 'W toku' })).toHaveAccessibleName('W toku 1 po terminie');
+  await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('Po terminie 1');
+  const late = page.getByRole('region', { name: 'Po terminie' }).getByRole('button');
+  await expect(late).toHaveText([/^Prototyp MedTech.*2 dni po terminie$/]);
+  await menu(page).getByRole('link', { name: 'W toku' }).click();
+  await expect(page.getByRole('rowgroup').filter({ hasText: /^Po terminie/ }).getByRole('row')).toHaveCount(2); // its heading and the one programme
+  await expect(page.getByRole('row').filter({ hasText: 'Prototyp MedTech' })).toContainText('2 dni po terminie');
+
+  await page.route('**/rest/v1/rpc/decide*', (route) => route.fulfill({ json: 1 }));
+  await withDates(page, { 'OPP-8013-K': { deadline_on: inDays(-2), start_by: inDays(-20), status: 'zlozone' } });
+  await page.getByLabel('Etap: Prototyp MedTech').selectOption({ label: 'Złożone' });
+  await expect(message(page)).toContainText('Prototyp MedTech: złożone');
+  await expect(menu(page).getByRole('link', { name: 'W toku' })).toHaveAccessibleName('W toku');
+  await expect(page.getByRole('rowgroup').filter({ hasText: /^Po terminie/ })).toHaveCount(0);
+});
+
+test('a deadline further than ninety days away is listed under the axis, and one card leads to the next', async ({ page }) => {
+  await withDates(page, { 'OPP-8007-K': { deadline_on: inDays(140), start_by: inDays(84) } });
+  await signIn(page, 'member', '#/kih/terminy');
+  const far = page.getByRole('region', { name: 'Termin za ponad 90 dni' }).getByRole('button');
+  await expect(far).toHaveCount(1);
+  await expect(far).toContainText('EuroPrevent, konkurs 3');
+  await far.click();
+  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('EuroPrevent, konkurs 3');
+  await page.keyboard.press('j');
+  const next = page.getByRole('region', { name: 'Nabór ciągły' }).locator('strong').first();
+  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText(await next.innerText());
 });

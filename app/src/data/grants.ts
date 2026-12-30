@@ -13,6 +13,7 @@ export const queryDefaults: DefaultOptions = {
   queries: {
     networkMode: 'always',
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true, // off by itself with `always`
     retry: (failures, error) => failures < 1 && error instanceof ApiError && ['offline', 'unknown'].includes(error.code),
   },
   mutations: { networkMode: 'always' },
@@ -66,16 +67,16 @@ export function useHistory(project: ProjectCode, key: string | null): UseQueryRe
 export type Seen = Pick<ItemRow, 'key' | 'state' | 'decided_at' | 'deadline_on'>;
 
 /**
- * One decision at a time; the next one waits for its turn. Both functions resolve after the list has been read again, so
- * a later decision about the same programme starts from what is true now. A second call about a programme that is
- * already being decided does nothing and resolves to null, and so does one that still waits when the person signs out:
- * it must not be saved under the name of whoever signs in next.
+ * One decision at a time; the next one waits for its turn, but not for the long list to be read again after the one
+ * before it. Both functions resolve after that reading, so a later decision about the same programme starts from what is
+ * true now; until then `saving` names the programme. A second call about it does nothing and resolves to null, and so
+ * does one that still waits when the person signs out: it must not be saved under the name of whoever signs in next.
  */
 export function useDecide(project: ProjectCode) {
   const client = useQueryClient();
   const underWay = useRef(new Set<string>());
   const last = useRef<Promise<unknown>>(Promise.resolve());
-  const [pending, setPending] = useState(false);
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
   /** A decision could not be saved since somebody last asked. */
   const lost = useRef(false);
   const here = useRef(true);
@@ -88,14 +89,14 @@ export function useDecide(project: ProjectCode) {
     const ours = keys.map((key) => `${project} ${key}`);
     if (ours.some((key) => underWay.current.has(key))) return null;
     ours.forEach((key) => underWay.current.add(key));
-    setPending(true);
-    const mine = last.current.then(() => (here.current ? api.decide(project, keys, args) : null)).finally(() => readAgain(client, project));
+    setShown(new Set(underWay.current));
+    const mine = last.current.then(() => (here.current ? api.decide(project, keys, args) : null));
     last.current = mine.catch(() => { lost.current = true; });
     try {
-      return await mine;
+      return await mine.finally(() => readAgain(client, project));
     } finally {
       ours.forEach((key) => underWay.current.delete(key));
-      setPending(underWay.current.size > 0);
+      setShown(new Set(underWay.current));
     }
   }, [client, project]);
 
@@ -104,14 +105,15 @@ export function useDecide(project: ProjectCode) {
     { to, ...extra, seen: Object.fromEntries(rows.map(({ key, state, decided_at, deadline_on }) => [key, { state, decided_at, deadline_on }])) },
   ), [run]);
   const undo = useCallback((keys: string[]) => run(keys, { to: 'cofnij', seen: {} }), [run]);
+  const saving = useCallback((key: string) => shown.has(`${project} ${key}`), [shown, project]);
 
   const idle = useCallback(async () => {
     lost.current = false;
-    while (underWay.current.size > 0) await last.current;
+    for (let waited; waited !== last.current;) { waited = last.current; await waited; }
     return !lost.current;
   }, []);
 
-  return { decide, undo, pending, idle };
+  return { decide, undo, saving, pending: shown.size > 0, idle };
 }
 
 export function useSave(project: ProjectCode): UseMutationResult<number, ApiError, { keys: string[]; patch: SavePatch }> {

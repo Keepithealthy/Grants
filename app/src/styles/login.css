@@ -1,0 +1,121 @@
+/* The way in: the picture of what the app is about beside the form, above it on a phone. */
+@layer parts {
+  .login {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 13fr);
+    min-height: 0;
+
+    > header {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 32px 0 32px 36px;
+      overflow: hidden;
+      background: var(--forest);
+      color: var(--on-forest);
+    }
+
+    > main {
+      display: grid;
+      place-items: center;
+      padding: 32px 24px;
+      background: var(--surface);
+    }
+
+    .brand { padding: 0; }
+
+    .motto {
+      max-width: 17em;
+      color: #fff;
+      font: 700 26px/1.25 var(--serif);
+      text-wrap: balance;
+    }
+
+    form {
+      display: grid;
+      gap: 14px;
+      width: min(300px, 100%);
+      --control: 36px;
+      --text: 14px;
+      font-size: 14px;
+
+      h1 { margin-bottom: 2px; font: 700 24px/1.2 var(--serif); }
+      .primary { margin-top: 4px; }
+    }
+  }
+
+  /* The field with "Pokaż" inside its right end */
+  .with-button {
+    position: relative;
+
+    input { padding-right: 66px; }
+    button { position: absolute; inset: 0 11px 0 auto; font-size: var(--text-s); }
+  }
+
+  .notice {
+    display: flex;
+    gap: 9px;
+    padding: 9px 11px;
+    border-radius: var(--radius);
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-weight: 500;
+    animation: rise var(--base) var(--arrive);
+
+    svg { margin-top: 3px; }
+  }
+
+  /* The picture: ninety days, drawn once from left to right */
+  .picture {
+    flex: 1;
+    display: grid;
+    align-content: center;
+    gap: clamp(12px, 2.6vh, 26px);
+    max-height: 460px;
+    background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.07) 0 1px, transparent 1px 33.33%);
+
+    i {
+      position: relative;
+      height: 9px;
+      border-radius: 4px 0 0 4px;
+      background: var(--accent-bright);
+      transform-origin: left;
+      animation: draw 0.7s var(--arrive) both;
+
+      &.late { background: #dba334; }
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -5px 0 -5px auto;
+        width: 2px;
+        background: #fff;
+      }
+
+      &:nth-child(2) { animation-delay: 40ms; }
+      &:nth-child(3) { animation-delay: 80ms; }
+      &:nth-child(4) { animation-delay: 120ms; }
+      &:nth-child(5) { animation-delay: 160ms; }
+      &:nth-child(6) { animation-delay: 200ms; }
+      &:nth-child(7) { animation-delay: 240ms; }
+      &:nth-child(8) { animation-delay: 280ms; }
+      &:nth-child(9) { animation-delay: 320ms; }
+      &:nth-child(10) { animation-delay: 360ms; }
+    }
+  }
+
+  @media (max-width: 799px) {
+    .login {
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+      overflow: auto;
+
+      > header { gap: 14px; padding: 20px 0 20px 24px; }
+      > main { place-items: start center; padding-top: 28px; }
+      .motto { font-size: 20px; }
+      .picture { gap: 7px; i { height: 5px; &::after { inset-block: -3px; } &:nth-child(n + 7) { display: none; } } }
+      form { width: min(360px, 100%); --control: 44px; font-size: 15px; }
+    }
+  }
+}

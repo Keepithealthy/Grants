@@ -8,5 +8,7 @@ export interface ScreenProps {
   today: string;
   route: Route;
   go: Go;
+  /** The id of the person who is signed in. */
+  me: string;
   isOwner: boolean;
 }

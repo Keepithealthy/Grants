@@ -1,34 +1,49 @@
-import { byStart, deadlineCell, toneOf } from '../../lib/queue';
+import { byStart, formatDayYear, overdue } from '../../lib/queue';
+import type { ItemRow } from '../../lib/contract';
+import { ListCard } from '../card/ListCard';
+import { DeadlineCell } from '../programmes/DeadlineCell';
+import { ProgrammeRow } from '../programmes/ProgrammeRow';
 import type { ScreenProps } from '../shell/screen';
 import { LeadSelect } from './LeadSelect';
 import { StageSelect } from './StageSelect';
 
-/** What we take, until there is a result: preparation first. */
-export function ProgressScreen({ rows, today, route, go, isOwner }: ScreenProps) {
-  const inPreparation = (status: string | null) => (status === 'przygotowanie' ? 0 : 1);
-  const taken = rows.filter((r) => r.state === 'w_toku')
-    .sort((a, b) => inPreparation(a.status) - inPreparation(b.status) || byStart(today)(a, b));
+/** What we take, until there is a result: what is late, then what is being prepared, then what has been filed. */
+export function ProgressScreen(props: ScreenProps) {
+  const { rows, today, route, go, isOwner } = props;
+  const taken = rows.filter((r) => r.state === 'w_toku').sort(byStart(today));
+  const late = taken.filter((r) => overdue(r, today));
+  const parts: [string, ItemRow[]][] = [
+    ['Po terminie', late],
+    ['W przygotowaniu', taken.filter((r) => r.status === 'przygotowanie' && !late.includes(r))],
+    ['Złożone, czekamy na wynik', taken.filter((r) => r.status !== 'przygotowanie')],
+  ];
   return (
     <>
-      <div className="top"><h1 className="keep" tabIndex={-1}>W toku</h1></div>
+      <div className="head"><h1 tabIndex={-1}>W toku</h1></div>
       {taken.length === 0 ? (
-        <div className="empty"><h3>Jeszcze nic nie bierzemy</h3><p>Program pojawi się tu, gdy Jan wybierze „Bierzemy”.</p></div>
+        <div className="empty"><h2>Jeszcze nic nie bierzemy</h2><p>Program pojawi się tu, gdy Jan wybierze „Bierzemy”.</p></div>
       ) : (
-        <table className="wt">
+        <table className="taken">
           <thead><tr><th>Program</th><th>Prowadzi</th><th>Etap</th><th>Termin</th><th>Następny krok</th></tr></thead>
-          <tbody>
-            {taken.map((row) => (
-              <tr key={row.key}>
-                <td><button type="button" className="n" data-key={row.key} onClick={() => go({ key: row.key })}>{row.title}</button></td>
-                <td><LeadSelect project={route.project} row={row} isOwner={isOwner} /></td>
-                <td><StageSelect row={row} isOwner={isOwner} label={`Etap: ${row.title}`} /></td>
-                {row.item_type === 'program' ? <td className={`nw ${toneOf(row, today)}`}>{deadlineCell(row, today)}</td> : <td className="none">–</td>}
-                {row.next_step ? <td>{row.next_step}</td> : <td className="none">–</td>}
+          {parts.map(([name, some]) => some.length > 0 && (
+            <tbody key={name}>
+              <tr className={some === late ? 'part late' : 'part'}>
+                <th colSpan={5} scope="rowgroup">{name} <span className="meta" aria-hidden="true">{some.length}</span></th>
               </tr>
-            ))}
-          </tbody>
+              {some.map((row) => (
+                <ProgrammeRow key={row.key} row={row} current={row.key === route.key} onOpen={() => go({ key: row.key })}
+                              below={[row.operator, row.submitted_on && `złożone ${formatDayYear(row.submitted_on)}`].filter(Boolean).join(', ')}>
+                  <td><LeadSelect project={route.project} row={row} isOwner={isOwner} /></td>
+                  <td><StageSelect row={row} isOwner={isOwner} label={`Etap: ${row.title}`} /></td>
+                  <DeadlineCell row={row} today={today} />
+                  {row.next_step ? <td><span className="clamp" title={row.next_step}>{row.next_step}</span></td> : <td className="none">–</td>}
+                </ProgrammeRow>
+              ))}
+            </tbody>
+          ))}
         </table>
       )}
+      {route.key && <ListCard {...props} programme={route.key} order={parts.flatMap(([, some]) => some.map((r) => r.key))} />}
     </>
   );
 }

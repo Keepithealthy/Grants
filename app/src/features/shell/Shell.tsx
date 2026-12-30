@@ -2,62 +2,78 @@ import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { PROJECTS } from '../../lib/contract';
 import type { MemberRow, ProjectCode } from '../../lib/contract';
+import { focusScreen } from '../../lib/focus';
 import { formatRoute } from '../../lib/route';
 import type { Route, View } from '../../lib/route';
-import { CalendarIcon, InboxIcon, ListIcon, PlusIcon, ProgressIcon } from './icons';
+import { CalendarIcon, InboxIcon, KeyboardIcon, LeaveIcon, ListIcon, Mark, MoreIcon, PlusIcon, ProgressIcon } from './icons';
 import { ToastSlot } from './Toast';
 
-const MENU: { view: View; label: string; Icon: () => ReactNode }[] = [
+export const MENU: { view: View; label: string; Icon: () => ReactNode }[] = [
   { view: 'decyzje', label: 'Decyzje', Icon: InboxIcon },
   { view: 'terminy', label: 'Terminy', Icon: CalendarIcon },
   { view: 'w-toku', label: 'W toku', Icon: ProgressIcon },
   { view: 'programy', label: 'Programy', Icon: ListIcon },
 ];
 
+const initials = (name: string) => name.split(/\s+/).map((word) => word.replace(/^\P{L}+/u, '').charAt(0)).join('').slice(0, 2).toUpperCase();
+
 interface ShellProps {
   member: MemberRow;
   route: Route;
   go: (next: Partial<Route>) => void;
-  /** How many programmes wait for this person. */
+  /** How many programmes wait for this person, and how many of those we take have missed their deadline. */
   waiting: number;
+  late: number;
   onAdd: () => void;
+  onKeys: () => void;
   /** Signing out waits for what is still being saved. */
   leaving: boolean;
   onSignOut: () => void;
   children: ReactNode;
 }
 
-export function Shell({ member, route, go, waiting, onAdd, leaving, onSignOut, children }: ShellProps) {
+export function Shell({ member, route, go, waiting, late, onAdd, onKeys, leaving, onSignOut, children }: ShellProps) {
   const projects = PROJECTS.filter((p) => member.projects.includes(p.code));
+  const account = useRef<HTMLDivElement>(null);
   // All screens scroll in the same place; a new one starts at its top, where the most urgent things are.
   const main = useRef<HTMLElement>(null);
   useLayoutEffect(() => { if (main.current) main.current.scrollTop = 0; }, [route.view, route.project]);
+  const counts: Partial<Record<View, [n: number, what: string]>> = { decyzje: [waiting, 'do decyzji'], 'w-toku': [late, 'po terminie'] };
   return (
     <div className="app">
-      <aside>
-        <p className="brand">Granty</p>
+      <button type="button" className="button skip" onClick={focusScreen}>Przejdź do treści</button>
+      <aside className="frame">
+        <p className="brand"><Mark />Granty</p>
         {projects.length > 1 && (
-          <select aria-label="Projekt" value={route.project} onChange={(e) => go({ project: e.target.value as ProjectCode })}>
+          <select className="project" aria-label="Projekt" value={route.project} onChange={(e) => go({ project: e.target.value as ProjectCode })}>
             {projects.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
           </select>
         )}
-        <nav aria-label="Widoki">
-          {MENU.map(({ view, label, Icon }) => (
-            <a key={view} href={formatRoute({ project: route.project, view, key: null })}
-               aria-current={view === route.view ? 'page' : undefined}>
-              <Icon />{label}
-              {view === 'decyzje' && waiting > 0 && (
-                <><b aria-hidden="true">{waiting}</b><span className="vh">{waiting} do decyzji</span></>
-              )}
-            </a>
-          ))}
+        <nav className="menu" aria-label="Widoki">
+          {MENU.map(({ view, label, Icon }) => {
+            const [n, what] = counts[view] ?? [0, ''];
+            return (
+              <a key={view} href={formatRoute({ project: route.project, view, key: null })}
+                 aria-current={view === route.view ? 'page' : undefined}>
+                <Icon />{label}
+                {n > 0 && <><b className={view === 'w-toku' ? 'late' : undefined} title={`${n} ${what}`} aria-hidden="true">{n}</b><span className="vh">{n} {what}</span></>}
+              </a>
+            );
+          })}
         </nav>
-        <button type="button" className="b add" aria-label="Dodaj program" onClick={onAdd}>
+        <button type="button" className="button add" aria-label="Dodaj program" onClick={onAdd}>
           <PlusIcon /><span>Dodaj program</span>
         </button>
-        <div className="me">
-          <span title={member.name}>{member.name}</span>
-          <button type="button" aria-disabled={leaving || undefined} onClick={onSignOut}>Wyloguj</button>
+        <button type="button" className="account" popoverTarget="account">
+          <span className="initials" aria-hidden="true">{initials(member.name)}</span>
+          <span className="vh">Konto: </span><span className="ellipsis">{member.name}</span><MoreIcon />
+        </button>
+        <div id="account" popover="auto" className="popup" ref={account}>
+          <p className="meta">Zalogowano jako {member.name}</p>
+          <button type="button" aria-keyshortcuts="?" onClick={() => { account.current?.hidePopover(); onKeys(); }}>
+            <KeyboardIcon />Skróty klawiszowe<kbd aria-hidden="true">?</kbd>
+          </button>
+          <button type="button" aria-disabled={leaving || undefined} onClick={onSignOut}><LeaveIcon />{leaving ? 'Zapisuję i wylogowuję…' : 'Wyloguj'}</button>
         </div>
       </aside>
       <main ref={main} tabIndex={-1}>{children}</main>

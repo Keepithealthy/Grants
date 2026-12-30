@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { ACCOUNTS, line, message, signIn } from './helpers';
+import { ACCOUNTS, line, message, signIn, signOut, state } from './helpers';
 
 test.describe('in progress', () => {
-  test('lists what we take, preparation first, with who leads and the next step', async ({ page }) => {
+  test('lists what we take, what is being prepared first, with who leads and the next step', async ({ page }) => {
     await signIn(page, 'member', '#/kih/w-toku');
     // Other tests take programmes too, so only these five are compared.
     const five = ['Prototyp MedTech', 'Akcelerator Klinika Jutra', 'Laboratorium Zdrowych Miast', 'Wizytówka Innowacji', 'Sieć Aniołów Zdrowia'];
+    await expect(page.getByRole('rowheader')).toHaveText([/^W przygotowaniu \d+$/, /^Złożone, czekamy na wynik \d+$/]);
     await expect(line(page, 'Prototyp MedTech')).toBeVisible();
-    expect((await page.locator('tbody .n').allInnerTexts()).filter((name) => five.includes(name))).toEqual(five);
+    expect((await page.locator('tbody .name').allInnerTexts()).filter((name) => five.includes(name))).toEqual(five);
     await expect(line(page, 'Prototyp MedTech')).toContainText(ACCOUNTS.owner.name);
     await expect(line(page, 'Prototyp MedTech')).toContainText('Wysłać kosztorys do księgowości');
     await expect(line(page, 'Laboratorium Zdrowych Miast')).toContainText('Osoba z arkusza');
@@ -18,7 +19,7 @@ test.describe('in progress', () => {
   test('the owner changes who leads, a member only reads it', async ({ page }) => {
     await signIn(page, 'member', '#/kih/w-toku');
     await expect(page.getByLabel('Prowadzi: Prototyp MedTech')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Wyloguj' }).click();
+    await signOut(page);
     await signIn(page, 'owner', '#/kih/w-toku');
     const lead = page.getByLabel('Prowadzi: Prototyp MedTech');
     await lead.selectOption({ label: ACCOUNTS.member.name });
@@ -50,7 +51,7 @@ test.describe('in progress', () => {
     await expect(line(page, 'Akcelerator Klinika Jutra')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     await page.goto('/#/kih/programy');
-    await page.getByLabel('Stan').selectOption({ label: 'Zakończone' });
+    await state(page, 'Zakończone').click();
     await expect(line(page, 'Akcelerator Klinika Jutra')).toContainText('Odrzucone');
     await message(page).getByRole('button', { name: 'Cofnij' }).click();
     await expect(line(page, 'Akcelerator Klinika Jutra')).toHaveCount(0);

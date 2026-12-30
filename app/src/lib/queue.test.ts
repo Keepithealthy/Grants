@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemRow } from './contract';
 import {
-  GROUP_PL, about, amount, blockers, byDeadline, byStart, checkedText, daysBetween, deadlineCell, deadlineLong, deadlineShort, decisionText, find, fold, formatDay, formatDayYear,
-  gaps, groupOf, kinds, parseDate, queue, scores, startText, stateText, toneOf, warsawToday, workdays,
+  GROUP_PL, about, amount, byDeadline, byStart, checkedText, daysBetween, deadlineCell, deadlineLong, deadlineShort, decisionText, find, fold, formatDay, formatDayYear,
+  gaps, groupOf, kinds, openingText, orderText, overdue, parseDate, programmes, queue, scores, sentences, startText, stateText, toneOf, warsawToday,
+  workdays,
 } from './queue';
 
 const today = '2027-01-10';
@@ -49,10 +50,22 @@ describe('search', () => {
   });
 });
 
+describe('what the queue is ordered by', () => {
+  it('is the day to start, and the deadline when nobody knows how much work it is', () => {
+    expect(orderText(row({ deadline_on: '2027-02-01', effort_days: 10, start_by: '2027-01-18' }), today)).toBe('zacząć do 18 sty');
+    expect(orderText(row({ deadline_on: '2027-01-20', effort_days: 10, start_by: '2027-01-06' }), today)).toBe('za mało czasu');
+    expect(orderText(row({ deadline_on: '2027-01-20' }), today)).toBe('termin 20 sty');
+    expect(orderText(row(), today)).toBe('nakład nieznany');
+    expect(orderText(row({ call_state: 'stały', effort_days: 2 }), today)).toBe('2 dni pracy');
+    expect(orderText(row({ deadline_on: '2027-01-09', state: 'pytanie' }), today)).toBe('9 sty');
+    expect(orderText(row({ deadline_on: '2027-02-09', state: 'zgoda', call_state: 'zakończony' }), today)).toBe('');
+  });
+});
+
 describe('what a row says', () => {
   const cases: [string, Partial<ItemRow>, string | null, string, string, string][] = [
     // what, row, group, tone, deadline, start
-    ['too late to prepare', { deadline_on: '2027-01-20', effort_days: 10, start_by: '2027-01-06' }, 'tydzien', 'dan', '10 dni', 'za mało czasu'],
+    ['too late to prepare', { deadline_on: '2027-01-20', effort_days: 10, start_by: '2027-01-06' }, 'tydzien', 'danger', '10 dni', 'za mało czasu'],
     ['start today', { deadline_on: '2027-01-24', effort_days: 10, start_by: '2027-01-10' }, 'tydzien', 'warn', '14 dni', 'zacząć dziś'],
     ['start in seven days', { deadline_on: '2027-01-31', effort_days: 10, start_by: '2027-01-17' }, 'tydzien', 'warn', '21 dni', 'zacząć do 17 sty'],
     ['start in eight days', { deadline_on: '2027-02-01', effort_days: 10, start_by: '2027-01-18' }, 'miesiac', '', '22 dni', 'zacząć do 18 sty'],
@@ -63,7 +76,9 @@ describe('what a row says', () => {
     ['passed', { deadline_on: '2027-01-09', state: 'minal' }, null, '', 'minął', '9 sty'],
     ['closed by the operator before its day', { deadline_on: '2027-02-09', state: 'minal', call_state: 'zakończony' }, null, '', 'zamknięty', ''],
     ['closed by the operator while it waits for consent', { deadline_on: '2027-02-09', state: 'zgoda', call_state: 'zakończony', effort_days: 10, start_by: '2027-01-12' }, 'zamkniete', '', 'zamknięty', ''],
-    ['closed while we prepare, without a day', { state: 'w_toku', status: 'przygotowanie', call_state: 'zakończony' }, 'zamkniete', '', 'zamknięty', ''],
+    ['closed while we prepare, without a day', { state: 'w_toku', status: 'przygotowanie', call_state: 'zakończony' }, 'zamkniete', 'danger', 'zamknięty', ''],
+    ['taken, not filed, and passed', { deadline_on: '2027-01-08', effort_days: 3, start_by: '2027-01-04', state: 'w_toku', status: 'przygotowanie' }, 'zamkniete', 'danger', 'minął', '2 dni po terminie'],
+    ['parked, with too little time', { deadline_on: '2027-01-20', effort_days: 10, start_by: '2027-01-06', state: 'obserwujemy', status: 'obserwuje' }, null, '', '10 dni', 'za mało czasu'],
     ['filed, and closed since', { deadline_on: '2027-01-20', state: 'w_toku', status: 'zlozone', call_state: 'zakończony' }, null, '', '10 dni', 'złożone'],
     ['submitted before its day', { deadline_on: '2027-01-20', effort_days: 10, start_by: '2027-01-06', state: 'w_toku', status: 'zlozone' }, null, '', '10 dni', 'złożone'],
     ['asked about, and passed meanwhile', { deadline_on: '2027-01-09', effort_days: 3, start_by: '2027-01-04', state: 'pytanie' }, 'zamkniete', '', 'minął', '9 sty'],
@@ -78,9 +93,31 @@ describe('what a row says', () => {
     expect(startText(r, today)).toBe(start);
   });
 
+  it('says that a call has not opened yet, and says nothing about one that has', () => {
+    const opens = (given: Partial<ItemRow>) => openingText(row(given), today);
+    expect(opens({ call_state: 'zapowiedziany', opens_on: '2027-02-01' })).toBe('nabór rusza 1 lut 2027');
+    expect(opens({ call_state: 'zapowiedziany', opens_on: null })).toBe('nabór jeszcze nie ruszył');
+    expect(opens({ call_state: 'zapowiedziany', opens_on: '2027-01-10' })).toBe('');
+    expect(opens({ call_state: 'aktywny', opens_on: null })).toBe('');
+  });
+
+  it('knows what we took and have not filed in time', () => {
+    const taken = { state: 'w_toku', status: 'przygotowanie' } as const;
+    expect(overdue(row({ ...taken, deadline_on: '2027-01-09' }), today)).toBe(true);
+    expect(overdue(row({ ...taken, deadline_on: '2027-03-01', call_state: 'zakończony' }), today)).toBe(true);
+    expect(overdue(row({ ...taken, deadline_on: '2027-01-10', start_by: '2027-01-02' }), today)).toBe(false);
+    expect(overdue(row({ ...taken, status: 'zlozone', deadline_on: '2027-01-09' }), today)).toBe(false);
+    expect(overdue(row({ state: 'minal', deadline_on: '2027-01-09' }), today)).toBe(false);
+  });
+
   it('knows what day it is in Warsaw', () => {
     expect(warsawToday(new Date('2026-12-30T23:30:00Z'))).toBe('2026-12-31');
     expect(warsawToday(new Date('2026-12-30T22:30:00Z'))).toBe('2026-12-30');
+  });
+
+  it('declines programmes', () => {
+    expect([1, 2, 5, 12, 22, 25, 513].map(programmes))
+      .toEqual(['1 program', '2 programy', '5 programów', '12 programów', '22 programy', '25 programów', '513 programów']);
   });
 
   it('declines days', () => {
@@ -115,11 +152,11 @@ describe('what a row says', () => {
 });
 
 describe('what the card lists', () => {
-  it('splits the blockers into sentences of their own', () => {
-    expect(blockers(row({ blocker: 'potrzebny partner; min. 3 lata działalności' }))).toEqual(['Potrzebny partner', 'Min. 3 lata działalności']);
-    expect(blockers(row({ blocker: 'Trzeba mieć spółkę, a tej nie ma. Rejestracja trwa min. Dwa miesiące.' })))
+  it('splits a long text into sentences of their own', () => {
+    expect(sentences('potrzebny partner; min. 3 lata działalności')).toEqual(['Potrzebny partner', 'Min. 3 lata działalności']);
+    expect(sentences('Trzeba mieć spółkę, a tej nie ma. Rejestracja trwa min. Dwa miesiące.'))
       .toEqual(['Trzeba mieć spółkę, a tej nie ma', 'Rejestracja trwa min. Dwa miesiące']);
-    expect(blockers(row())).toEqual([]);
+    expect(sentences(null)).toEqual([]);
   });
 
   it('names the empty fields first, then what else is missing, each once', () => {
@@ -163,9 +200,9 @@ describe('what the card lists', () => {
   });
 
   it('names only the scores Claude gave', () => {
-    expect(scores(row({ fit: 4, value_score: 5, chance: 3 }))).toBe('dopasowanie 4, wartość 5, szansa 3\u00a0z\u00a05');
-    expect(scores(row({ fit: 4, chance: 3 }))).toBe('dopasowanie 4, szansa 3\u00a0z\u00a05');
-    expect(scores(row())).toBe('');
+    expect(scores(row({ fit: 4, value_score: 5, chance: 3 }))).toEqual([['dopasowanie', 4], ['wartość', 5], ['szansa', 3]]);
+    expect(scores(row({ fit: 4, chance: 3 }))).toEqual([['dopasowanie', 4], ['szansa', 3]]);
+    expect(scores(row())).toEqual([]);
   });
 
   it('says where and when the facts were checked', () => {
@@ -182,7 +219,7 @@ describe('what the card lists', () => {
     expect(stateText(row({ state: 'zakonczone', status: 'przyznane' }))).toBe('Przyznane');
     expect(stateText(row({ item_type: 'zgloszenie', state: 'zakonczone', status: 'wyjasnic' }))).toBe('Wynik nieznany');
     expect(stateText(row({ item_type: 'zgloszenie', state: 'w_toku', status: 'zlozone' }))).toBe('Złożone');
-    expect(stateText(row({ state: 'w_toku', status: 'zlozone' }))).toBe('Bierzemy');
+    expect(stateText(row({ state: 'w_toku', status: 'zlozone' }))).toBe('W toku');
   });
 });
 

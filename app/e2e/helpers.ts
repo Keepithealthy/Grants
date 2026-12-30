@@ -22,6 +22,10 @@ export async function signIn(page: Page, who: Who, address = '') {
 }
 
 export const menu = (page: Page): Locator => page.getByRole('navigation', { name: 'Widoki' });
+export async function signOut(page: Page) {
+  await page.getByRole('button', { name: /^Konto: / }).click();
+  await page.getByRole('button', { name: 'Wyloguj' }).click();
+}
 
 /** The open programme, beside the queue or in the panel. */
 export const card = (page: Page): Locator => page.getByRole('article');
@@ -35,9 +39,8 @@ export const listed = (page: Page, heading: string): Locator =>
   card(page).locator('section', { has: page.getByRole('heading', { name: heading }) }).getByRole('listitem');
 export const title = (page: Page): Locator => card(page).getByRole('heading', { level: 2 });
 export const bar = (page: Page): Locator => card(page).getByRole('region', { name: 'Decyzja' });
-/** Buttons that have just appeared ignore a press for a moment; a person never notices, a test would. */
+/** A proposal cannot be answered before it can have been read; a person never notices, a test would. */
 export async function ready(button: Locator): Promise<Locator> {
-  await expect(button).not.toHaveAttribute('data-wait');
   await expect(button).not.toHaveAttribute('aria-disabled', 'true');
   return button;
 }
@@ -47,5 +50,7 @@ export const press = async (page: Page, name: string) => (await answer(page, nam
 export const message = (page: Page): Locator => page.getByRole('status').locator('.toast');
 export const countOf = async (page: Page, name: string): Promise<number> => Number(await tab(page, name).locator('b').innerText());
 export const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Karta programu' });
+/** The states above the list of programmes. */
+export const state = (page: Page, name: string): Locator => page.getByRole('group', { name: 'Stan' }).getByRole('button', { name: new RegExp(`^${name} \\d+$`) });
 /** A row of a table, by the programme in it. */
 export const line = (page: Page, name: string): Locator => page.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) });

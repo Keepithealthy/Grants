@@ -1,0 +1,295 @@
+/* The frame around every screen: a dark side on a computer, a bar on a tablet, a bar and a menu under the thumb on a phone. */
+@layer parts {
+  .app {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template: minmax(0, 1fr) / 192px minmax(0, 1fr);
+  }
+
+  /* First in the page for whoever goes by keyboard; nobody else ever sees it */
+  .skip {
+    position: fixed;
+    top: 8px;
+    left: 10px;
+    z-index: 9;
+
+    &:not(:focus-visible) { clip-path: inset(50%); }
+  }
+
+  .frame {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 10px 10px;
+    background: var(--forest);
+    color: var(--on-forest);
+
+    :focus-visible { outline-color: var(--mint); }
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 6px;
+    color: #fff;
+    font: 700 18px/1 var(--serif);
+
+    svg { width: 20px; height: 20px; stroke: none; }
+  }
+
+  .project {
+    height: 32px;
+    border-color: var(--forest-line);
+    background-color: var(--forest-hover);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c3cec8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 9.5 4-4 4 4M8 14.5l4 4 4-4'/%3E%3C/svg%3E");
+    color: #fff;
+    font-weight: 500;
+
+    &:hover { border-color: var(--on-forest-mute); }
+    &:focus-visible { border-color: var(--mint); box-shadow: 0 0 0 3px rgb(157 211 190 / 0.25); }
+  }
+
+  .menu {
+    display: grid;
+    gap: 2px;
+
+    a {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: var(--radius);
+      color: var(--on-forest);
+      font-weight: 500;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color var(--fast), color var(--fast);
+
+      svg { width: 16px; height: 16px; opacity: 0.85; }
+      &:hover { background: var(--forest-hover); color: #fff; }
+
+      &[aria-current] {
+        background: var(--forest-chosen);
+        color: #fff;
+        svg { color: var(--mint); opacity: 1; }
+      }
+    }
+
+    b {
+      margin-left: auto;
+      color: var(--mint);
+      font-size: var(--text-s);
+      font-weight: 500;
+
+      /* What we take and have not filed in time */
+      &.late { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger-fill); color: #fff; font-weight: 600; line-height: 18px; text-align: center; }
+    }
+  }
+
+  .add {
+    margin-top: auto;
+    height: 32px;
+    border-color: var(--forest-line);
+    background: none;
+    color: #fff;
+
+    &:hover { border-color: var(--on-forest-mute); background: var(--forest-hover); }
+    &:active { background: var(--forest-chosen); }
+  }
+
+  .account {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 36px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    text-align: left;
+    transition: background-color var(--fast);
+
+    &:hover, &:has(+ :popover-open) { background: var(--forest-hover); }
+    svg { margin-left: auto; opacity: 0.7; }
+  }
+
+  .initials {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent-press);
+    font: 600 10.5px/1 var(--font);
+    letter-spacing: 0.02em;
+  }
+
+  /* What the account button opens, right above it */
+  .popup {
+    inset: auto auto 54px 10px;
+    width: 220px;
+    margin: 0;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--over);
+
+    p { padding: 5px 9px 7px; }
+
+    button {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 32px;
+      padding: 0 9px;
+      border: 0;
+      border-radius: var(--radius);
+      background: none;
+      text-align: left;
+
+      &:hover { background: var(--accent-tint); }
+      svg { color: var(--ink-mute); }
+      kbd { margin-left: auto; }
+    }
+  }
+
+  /* Positioned, so that hidden text far down a list belongs to it and does not make the page itself longer */
+  main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+
+    > * { flex: none; }
+  }
+
+  /* The bar with a screen's name and its tools */
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    min-height: var(--bar);
+    padding: 7px var(--gutter);
+    border-bottom: 1px solid var(--line);
+    background: var(--canvas);
+
+    h1 { font-size: 15px; }
+  }
+
+  /* The list is older than it should be */
+  .stale {
+    padding: 6px var(--gutter);
+    border-bottom: 1px solid var(--line);
+    background: var(--warn-soft);
+    color: var(--warn);
+    font-size: var(--text-s);
+
+    .link { padding: 0; color: inherit; text-decoration: underline; }
+  }
+
+  @media (max-width: 1023px) {
+    .app { display: flex; flex-direction: column; }
+
+    .frame {
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+      height: 48px;
+      padding: 0 var(--gutter);
+    }
+
+    .brand { padding: 0; }
+    .menu { display: flex; margin-right: auto; a { gap: 6px; } svg { display: none; } }
+    .project { order: 2; width: auto; flex: 0 1 168px; min-width: 0; text-overflow: ellipsis; }
+    .add { order: 3; margin: 0; width: 34px; padding: 0; span { display: none; } }
+    .account { order: 4; padding: 0 2px; > svg { display: none; } > .ellipsis { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } }
+    .popup { inset: 50px 10px auto auto; }
+    main { flex: 1; }
+  }
+
+  @media (max-width: 699px) {
+    .frame { height: 52px; gap: 8px; }
+    .project { order: 0; flex: 1; height: var(--control); font-size: 14px; }
+    .add { width: var(--control); height: var(--control); svg { width: 16px; height: 16px; } }
+    .account { height: var(--control); min-width: var(--control); justify-content: center; }
+    .initials { width: 28px; height: 28px; font-size: 11.5px; }
+    .popup button { min-height: 44px; }
+
+    .menu {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 6;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+      margin: 0;
+      padding-bottom: env(safe-area-inset-bottom, 0);
+      border-top: 1px solid var(--line);
+      background: rgb(255 255 255 / 0.94);
+      backdrop-filter: blur(12px);
+
+      a {
+        flex-direction: column;
+        justify-content: center;
+        gap: 3px;
+        height: 54px;
+        padding: 0;
+        border-radius: 0;
+        color: var(--ink-mute);
+        font-size: 11.5px;
+
+        &:hover { background: none; color: var(--ink-mute); }
+
+        &[aria-current] {
+          background: none;
+          color: var(--accent);
+          font-weight: 600;
+          svg { background: var(--accent-soft); color: var(--accent-press); }
+        }
+
+        /* The pill behind the icon says where one is, also without colour */
+        svg {
+          display: block;
+          width: 44px;
+          height: 24px;
+          padding: 3px 13px;
+          border-radius: 12px;
+          opacity: 1;
+          transition: background-color var(--base);
+        }
+      }
+
+      b {
+        position: absolute;
+        top: 4px;
+        left: calc(50% + 12px);
+        min-width: 17px;
+        margin: 0;
+        padding: 0 4px;
+        border-radius: 9px;
+        background: var(--accent);
+        color: #fff;
+        font: 600 10.5px/17px var(--font);
+        text-align: center;
+
+        &.late { min-width: 17px; padding: 0 4px; line-height: 17px; }
+      }
+    }
+
+    .app > main { margin-bottom: calc(55px + env(safe-area-inset-bottom, 0px)); }
+  }
+}

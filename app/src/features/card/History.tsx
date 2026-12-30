@@ -4,11 +4,11 @@ import type { HistoryRow, ItemRow, ProjectCode } from '../../lib/contract';
 import { useDraft } from '../../lib/drafts';
 import { ago, decisionText, warsawDay } from '../../lib/queue';
 
-const text = (h: HistoryRow): string => {
-  if (h.kind === 'opinia' || h.kind === 'odpowiedz') return h.body ?? '';
-  return h.kind === 'cofniecie' ? 'Cofa decyzję' : decisionText(h.to_status, h.body, h.from_status);
-};
+const said = (h: HistoryRow) => h.kind === 'opinia' || h.kind === 'odpowiedz';
+const text = (h: HistoryRow): string => (said(h) ? h.body ?? ''
+  : h.kind === 'cofniecie' ? 'Cofa decyzję' : decisionText(h.to_status, h.body, h.from_status));
 
+/** What people wrote stands out from what they pressed. */
 export function History({ project, row, today }: { project: ProjectCode; row: ItemRow; today: string }) {
   const history = useHistory(project, row.key);
   const opinion = useAddOpinion(project);
@@ -24,16 +24,18 @@ export function History({ project, row, today }: { project: ProjectCode; row: It
   return (
     <section className="talk">
       <h3>Opinie i historia</h3>
-      {history.data?.map((h, i) => (
-        <p key={`${h.at}-${i}`}><b>{h.author ?? 'Ktoś'}</b> <span className="meta">{ago(warsawDay(h.at), today)}</span> {text(h)}</p>
-      ))}
-      {history.isError && !history.data && <p className="meta">Nie udało się wczytać historii. {history.error.message}</p>}
       <form onSubmit={(e) => void add(e)}>
         <input aria-label="Twoja opinia" placeholder="Dopisz opinię" maxLength={2000} autoComplete="off" value={draft}
                onChange={(e) => setDraft(e.target.value)} />
-        <button className="b" aria-disabled={opinion.isPending}>Dodaj</button>
+        <button className="button" aria-disabled={opinion.isPending}>Dodaj</button>
       </form>
-      {opinion.isError && <p className="bad" role="alert">{opinion.error.message}</p>}
+      {opinion.isError && <p className="danger" role="alert">{opinion.error.message}</p>}
+      {history.data?.map((h, i) => (
+        <p key={`${h.at}-${i}`} className={said(h) ? 'said' : undefined}>
+          <b>{h.author ?? 'Ktoś'}</b> <span className="meta">{ago(warsawDay(h.at), today)}</span> <span>{text(h)}</span>
+        </p>
+      ))}
+      {history.isError && !history.data && <p className="meta">Nie udało się wczytać historii. {history.error.message}</p>}
     </section>
   );
 }

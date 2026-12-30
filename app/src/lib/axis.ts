@@ -1,11 +1,22 @@
-/** Where things stand on an axis of ninety days that starts today, in percent. */
+/** Where things stand between today and a deadline, in percent. */
 import type { ItemRow } from './contract';
 import { closed, daysBetween, parseDate } from './queue';
 
+/** How far the axis shared by all programmes reaches. */
 const DAYS = 90;
-const at = (days: number) => Math.round(days / DAYS * 1000) / 10;
+const at = (days: number, all = DAYS) => Math.round(days / all * 1000) / 10;
 
-/** From the day work must start to the deadline; null when the deadline is not on the axis. Filed or closed is nothing to prepare. */
+/**
+ * The way from today to the programme's own deadline: how much of it is left before the work has to start. All of it when
+ * nobody knows how much work it is; null when there is no deadline ahead, or nothing to prepare any more.
+ */
+export function lead(row: ItemRow, today: string): number | null {
+  const end = daysBetween(today, row.deadline_on ?? '');
+  if (end === null || end < 0 || row.status === 'zlozone' || closed(row, today)) return null;
+  return end === 0 ? 0 : at(Math.max(0, daysBetween(today, row.start_by ?? '') ?? end), end);
+}
+
+/** On an axis of ninety days that starts today: from the day work must start to the deadline; null when that is not on it. */
 export function bar(row: ItemRow, today: string): { from: number; to: number } | null {
   const end = daysBetween(today, row.deadline_on ?? '');
   if (end === null || end < 0 || end > DAYS) return null;

@@ -1,21 +1,24 @@
 import { useEffect, useState } from 'react';
+import { PROJECTS } from './lib/contract';
 import type { MemberRow } from './lib/contract';
 import { useRoute } from './lib/route';
+import { useShortcuts } from './lib/shortcuts';
 import { supabaseConfigured } from './lib/supabase';
-import { warsawToday } from './lib/queue';
+import { overdue, warsawToday } from './lib/queue';
 import { DecidingProvider, useDecidingValue } from './data/deciding';
 import { useItems } from './data/grants';
 import { AddProgramme } from './features/add/AddProgramme';
 import { useAuth } from './features/auth/AuthProvider';
 import { LoginScreen } from './features/auth/LoginScreen';
-import { CardPanel } from './features/card/CardPanel';
-import { OpenCard } from './features/card/OpenCard';
 import { DeadlinesScreen } from './features/deadlines/DeadlinesScreen';
 import { DecisionsScreen } from './features/decisions/DecisionsScreen';
 import { ProgrammesScreen } from './features/programmes/ProgrammesScreen';
 import { ProgressScreen } from './features/progress/ProgressScreen';
-import { Shell } from './features/shell/Shell';
+import { Keys } from './features/shell/Keys';
+import { MENU, Shell } from './features/shell/Shell';
+import { Skeleton } from './features/shell/Skeleton';
 import { ToastProvider } from './features/shell/Toast';
+import { Mark } from './features/shell/icons';
 
 export function App() {
   const { session, member, refusal, ended, failure, retry, loading, signOut } = useAuth();
@@ -30,27 +33,31 @@ export function App() {
       </main>
     );
   }
-  if (loading) return <main className="full-page"><p>Sprawdzam sesję…</p></main>;
+  if (loading) return <main className="full-page"><Mark /><p className="slow">Sprawdzam sesję…</p></main>;
   if (!session || refusal) return <LoginScreen notice={refusal ?? ended} />;
   if (failure || !member) {
     return (
       <main className="full-page">
+        <Mark />
+        <h1>Nie udało się wejść</h1>
         <p role="alert">{failure ?? 'Coś poszło nie tak.'}</p>
-        <button type="button" className="b" onClick={retry}>Spróbuj ponownie</button>
+        <button type="button" className="button" onClick={retry}>Spróbuj ponownie</button>
       </main>
     );
   }
   if (member.projects.length === 0) {
     return (
       <main className="full-page">
+        <Mark />
         <p>Nie masz jeszcze dostępu do żadnego projektu. Może go dać tylko Jan.</p>
-        <button type="button" className="b" onClick={() => void signOut()}>Wyloguj</button>
+        <button type="button" className="button" onClick={() => void signOut()}>Wyloguj</button>
       </main>
     );
   }
   return <ToastProvider><Workspace member={member} onSignOut={signOut} /></ToastProvider>;
 }
 
+const TITLE = document.title;
 const clock = new Intl.DateTimeFormat('pl-PL', { hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Warsaw' });
 
 /** Whoever signs out on a shared computer cannot be kept there by a connection that never answers. */
@@ -61,11 +68,21 @@ function Workspace({ member, onSignOut }: { member: MemberRow; onSignOut: (why?:
   const items = useItems(route.project);
   const deciding = useDecidingValue(route, go);
   const [adding, setAdding] = useState(false);
+  const [keysShown, setKeysShown] = useState(false);
+  const [keysOn, turnKeys] = useShortcuts();
   const [leaving, setLeaving] = useState(false);
   const isOwner = member.role === 'owner';
   const today = warsawToday();
 
   const renamed = items.data?.find((i) => route.key && i.former_key === route.key)?.key;
+
+  // What a tab, the history and a bookmark are called by.
+  const where = items.data?.find((i) => i.key === route.key)?.title ?? MENU.find((m) => m.view === route.view)?.label;
+  const project = PROJECTS.find((p) => p.code === route.project)?.name;
+  useEffect(() => {
+    document.title = `${where}, ${project} | Granty`;
+    return () => { document.title = TITLE; };
+  }, [where, project]);
 
   // An address of a project this person cannot see, a mistyped one, or one with a programme's old key does not stay in
   // the bar. The address as it is now, not `route`: the screen may have written the first programme into it a moment ago.
@@ -80,37 +97,37 @@ function Workspace({ member, onSignOut }: { member: MemberRow; onSignOut: (why?:
     setLeaving(false);
   }
 
-  const waiting = (items.data ?? []).filter((i) => i.item_type === 'program'
-    && (i.state === 'ocena' || (isOwner && i.state === 'zgoda'))).length;
+  const rows = items.data ?? [];
+  const waiting = rows.filter((i) => i.item_type === 'program' && (i.state === 'ocena' || (isOwner && i.state === 'zgoda'))).length;
+  const late = rows.filter((i) => overdue(i, today)).length;
 
   let screen;
-  if (items.isPending) screen = <p className="empty">Wczytuję programy…</p>;
+  if (items.isPending) screen = <Skeleton view={route.view} />;
   else if (!items.data) {
     screen = (
       <div className="empty">
+        <h2>Nie udało się wczytać programów</h2>
         <p role="alert">{items.error.message}</p>
-        <p><button type="button" className="b" onClick={() => void items.refetch()}>Spróbuj ponownie</button></p>
+        <button type="button" className="button" onClick={() => void items.refetch()}>Spróbuj ponownie</button>
       </div>
     );
   } else {
-    const props = { rows: items.data, today, route, go, isOwner };
     const Screen = { decyzje: DecisionsScreen, terminy: DeadlinesScreen, 'w-toku': ProgressScreen, programy: ProgrammesScreen }[route.view];
-    screen = (
-      <>
-        <Screen key={route.project} {...props} />
-        {route.key && route.view !== 'decyzje' && <CardPanel programme={route.key} go={go}><OpenCard {...props} /></CardPanel>}
-      </>
-    );
+    screen = <Screen key={route.project} rows={rows} today={today} route={route} go={go} me={member.id} isOwner={isOwner} />;
   }
 
   return (
-    <Shell member={member} route={route} go={go} waiting={waiting} onAdd={() => setAdding(true)}
+    <Shell member={member} route={route} go={go} waiting={waiting} late={late} onAdd={() => setAdding(true)} onKeys={() => setKeysShown(true)}
            leaving={leaving} onSignOut={() => void leave()}>
       {items.isRefetchError && (
-        <p className="stale" role="status">Nie udało się odświeżyć. Dane z godz. {clock.format(items.dataUpdatedAt)}.</p>
+        <p className="stale" role="status">
+          Nie udało się odświeżyć. Dane z godz. {clock.format(items.dataUpdatedAt)}.{' '}
+          <button type="button" className="link" onClick={() => void items.refetch()}>Spróbuj teraz</button>
+        </p>
       )}
       <DecidingProvider value={deciding}>{screen}</DecidingProvider>
       {adding && <AddProgramme project={route.project} today={today} go={go} onClose={() => setAdding(false)} />}
+      {keysShown && <Keys isOwner={isOwner} on={keysOn} onTurn={turnKeys} onClose={() => setKeysShown(false)} />}
     </Shell>
   );
 }

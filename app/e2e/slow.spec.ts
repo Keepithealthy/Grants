@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { ACCOUNTS, answer, bar, card, fillSignIn, line, menu, message, press, queueRows, rowOf, signIn, tab, title } from './helpers';
+import { ACCOUNTS, answer, bar, card, fillSignIn, line, menu, message, press, queueRows, rowOf, signIn, signOut, tab, title } from './helpers';
 
 /**
  * Decisions that take `ms` to save. Nothing reaches the database, so these tests take no programme away from the others;
@@ -20,27 +20,29 @@ async function slowly(page: Page, ms: { now: number }) {
 const LOST = 'Ostatnia zmiana mogła się nie zapisać. Sprawdź ją po zalogowaniu.';
 
 test.describe('on a slow connection', () => {
-  for (const [save, every, presses] of [[1200, 700, 4], [4000, 2500, 3], [2000, 2600, 2]] as const) test(`pressing every ${every} ms decides one proposal, not the next one too`, async ({ page }) => {
+  test('the next proposal comes at once, and pressing on does not decide it unseen', async ({ page }) => {
     await signIn(page, 'owner', '#/kih/decyzje/OPP-8009-K');
     await expect(rowOf(page, 'Stypendium Założyciele Jutra')).toBeVisible();
     const names = await queueRows(page).locator('strong').allInnerTexts(); // other tests propose programmes too
     const next = names[names.indexOf('Most Zdrowia Berlin') + 1] as string;
-    const sent = await slowly(page, { now: save });
+    const sent = await slowly(page, { now: 3000 });
     const watch = await answer(page, 'Obserwujemy');
     const spot = await watch.boundingBox();
     if (!spot) throw new Error('no button');
-    for (let i = 0; i < presses; i += 1) {
-      if (i) await page.waitForTimeout(every);
-      await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    const click = () => page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await click();
+    await expect(title(page)).toHaveText(next, { timeout: 500 });
+    for (let i = 0; i < 3; i += 1) {
+      await page.waitForTimeout(300);
+      await click();
     }
-    await expect(title(page)).toHaveText(next);
     await expect(watch).toHaveCSS('opacity', '0.5'); // and it can be seen why nothing happens
     expect(sent).toEqual([['OPP-8009-K', 'obserwuje']]);
-    // Whoever has had time to look at it can decide about this one as well, whatever they pressed before.
-    await page.waitForTimeout(1500);
+    // Whoever has had time to look at it can decide about this one as well, even with the first one still on its way.
     await expect(watch).toHaveCSS('opacity', '1');
-    await watch.click();
+    await click();
     await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]?.[1]).toBe('obserwuje');
   });
 
   test('pressing the next proposal too early does not put it off', async ({ page }) => {
@@ -53,24 +55,27 @@ test.describe('on a slow connection', () => {
     await expect(title(page)).not.toHaveText('Most Zdrowia Berlin');
     const shown = Date.now();
     await expect(watch).toHaveCSS('opacity', '0.5');
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(500);
     await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
     await answer(page, 'Obserwujemy');
-    expect(Date.now() - shown).toBeLessThan(2100);
+    expect(Date.now() - shown).toBeLessThan(1450);
   });
 
-  test('the buttons show that a decision is being saved', async ({ page }) => {
+  test('the queue shows what is still being saved, and does not lead back to it', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8005-K');
-    await slowly(page, { now: 2500 });
-    const no = bar(page).getByRole('button', { name: 'Nie', exact: true });
+    const name = await title(page).innerText(), row = rowOf(page, name);
+    await slowly(page, { now: 2000 });
     await press(page, 'Nie');
-    await expect(no).toHaveCSS('opacity', '1');
     await press(page, 'Brak partnera');
-    await expect(bar(page)).toHaveAttribute('aria-busy', 'true');
-    await expect(no).toHaveCSS('opacity', '0.5');
-    await expect(message(page)).toBeVisible();
-    await expect(bar(page)).not.toHaveAttribute('aria-busy', 'true');
-    await expect(no).toHaveCSS('opacity', '1');
+    await expect(title(page)).not.toHaveText(name, { timeout: 500 });
+    await expect(row).toHaveAttribute('aria-busy', 'true');
+    await expect(row).toContainText('zapisuję…');
+    const now = await title(page).innerText();
+    await page.keyboard.press('k');
+    await expect(title(page)).not.toHaveText(now);
+    await expect(title(page)).not.toHaveText(name);
+    await expect(message(page)).toContainText(`${name}: nie dla nas`);
+    await expect(row).not.toHaveAttribute('aria-busy', 'true');
   });
 
   test('Cofnij pressed while the next decision is being saved waits for its turn, and says when it is done', async ({ page }) => {
@@ -128,7 +133,7 @@ test.describe('on a slow connection', () => {
     page.on('request', (request) => { if (request.url().includes('/rpc/decide')) people.add(request.headers().authorization); });
     await page.getByLabel('Etap: Laboratorium Zdrowych Miast').selectOption({ label: 'Przyznane' });
     await page.getByLabel('Etap: Prototyp MedTech').selectOption({ label: 'Przyznane' });
-    await page.getByRole('button', { name: 'Wyloguj' }).click();
+    await signOut(page);
     await expect(page.getByLabel('Hasło')).toBeVisible();
     expect(sent).toHaveLength(2);
     expect(people.size).toBe(1);
@@ -140,9 +145,8 @@ test.describe('on a slow connection', () => {
     await signIn(page, 'member', '#/kih/w-toku');
     await slowly(page, { now: 60_000 });
     await page.getByLabel('Etap: Prototyp MedTech').selectOption({ label: 'Przyznane' });
-    const out = page.getByRole('button', { name: 'Wyloguj' });
-    await out.click();
-    await expect(out).toHaveAttribute('aria-disabled', 'true');
+    await signOut(page);
+    await expect(page.getByRole('button', { name: 'Zapisuję i wylogowuję…' })).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByLabel('Hasło')).toBeVisible({ timeout: 13_000 });
     await expect(page.getByText(LOST)).toBeVisible();
   });
@@ -155,7 +159,7 @@ test.describe('on a slow connection', () => {
     });
     await page.route('**/auth/v1/logout*', (route) => route.abort()); // the connection that lost the change is not there for this either
     await page.getByLabel('Etap: Prototyp MedTech').selectOption({ label: 'Przyznane' });
-    await page.getByRole('button', { name: 'Wyloguj' }).click();
+    await signOut(page);
     await expect(page.getByLabel('Hasło')).toBeVisible();
     await expect(page.getByText(LOST)).toBeVisible();
   });
@@ -189,6 +193,9 @@ test.describe('on a slow connection', () => {
     await rowOf(page, 'Voucher na Prawo Medyczne').click();
     await expect(message(page)).toContainText('Digital Food Lab: ktoś właśnie to zmienił. Pokazuję aktualny stan.');
     await expect(title(page)).toHaveText('Voucher na Prawo Medyczne');
+    await message(page).getByRole('button', { name: 'Otwórz' }).click();
+    await expect(title(page)).toHaveText('Digital Food Lab');
+    await expect(message(page)).toHaveCount(0);
   });
 
   test('taking a decision back does not interrupt somebody who already writes about another programme', async ({ page }) => {
@@ -223,10 +230,11 @@ test.describe('on a slow connection', () => {
     expect(sent.at(-1)?.[1]).toBe('cofnij');
   });
 
-  test('Zmień decyzję does not either', async ({ page }) => {
+  test('sending one back to the queue does not either', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8016-K');
     await slowly(page, { now: 1200 });
     await press(page, 'Zmień decyzję');
+    await press(page, 'Przywróć do oceny');
     await rowOf(page, 'Voucher na Prawo Medyczne').click();
     await card(page).getByLabel('Twoja opinia').pressSequentially('Dobry program na start roku', { delay: 80 });
     await expect(message(page)).toBeVisible();
@@ -335,7 +343,7 @@ test.describe('moving around', () => {
     await signIn(page, 'owner', '#/kih/programy/OPP-8044-K');
     const sent = await slowly(page, { now: 0 });
     await expect(bar(page).getByLabel('Etap')).toBeVisible();
-    await press(page, 'Zmień decyzję');
+    await press(page, 'Przywróć do oceny');
     await expect.poll(() => sent).toEqual([['OPP-8044-K', 'decyzja']]);
   });
 
@@ -344,7 +352,7 @@ test.describe('moving around', () => {
     for (const width of [700, 1024, 1200, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const state = line(page, 'Horyzont Prewencji').getByRole('cell').last();
-      const amount = line(page, 'Szybka Ścieżka: Żywienie').getByRole('cell').nth(width < 1200 ? 2 : 3);
+      const amount = line(page, 'Szybka Ścieżka: Żywienie').getByRole('cell').nth(2);
       await expect(amount).toHaveText('Grant B+R, 500 tys.–3 mln zł');
       for (const cell of [state, amount]) {
         expect(await cell.evaluate((td) => td.scrollWidth - td.clientWidth), `${await cell.innerText()} at ${width} px`).toBeLessThanOrEqual(0);

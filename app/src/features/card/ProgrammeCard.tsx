@@ -1,39 +1,47 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { ItemRow, ProjectCode } from '../../lib/contract';
 import { CARD_TITLE } from '../../lib/focus';
 import {
-  about, blockers, checkedText, deadlineLong, formatDayYear, gaps, inline, notGiven, resultText, scores, startText, toneOf, workdays,
+  about, capital, checkedText, deadlineLong, formatDayYear, gaps, inline, notGiven, openingText, resultText, scores, sentences, startText, toneOf,
+  workdays,
 } from '../../lib/queue';
 import { ExternalIcon } from '../shell/icons';
 import { History } from './History';
+import { Runway } from './Runway';
 
 interface CardProps {
   project: ProjectCode;
   row: ItemRow;
   today: string;
-  /** The decision, between the name and the facts. */
+  /** Which one of the queue it is, and the way to its neighbours. */
+  steps?: ReactNode;
+  /** The decision; always at the bottom of the card, where the hand can stay. */
   bar?: ReactNode;
 }
 
 /** Everything known about a programme, in the order it is read when deciding. */
-export function ProgrammeCard({ project, row, today, bar }: CardProps) {
+export function ProgrammeCard({ project, row, today, steps, bar }: CardProps) {
   const application = row.item_type === 'zgloszenie';
-  const why = application ? row.application_note : row.why;
   return (
     <>
-      <header className="hd">
-        <h2 id={CARD_TITLE} tabIndex={-1}>{row.title}</h2>
-        <div className="go">
+      <header className="card-head">
+        <div>
+          <h2 id={CARD_TITLE} tabIndex={-1}>{row.title}</h2>
+          <p className="meta">{about(row)}</p>
+        </div>
+        {steps}
+        <p className="links">
           <Outside href={row.url}>Strona naboru</Outside>
           <Outside href={row.doc_url}>Regulamin</Outside>
-        </div>
-        <p className="meta">{about(row)}</p>
+        </p>
       </header>
       {bar}
-      <div className="in">
-        {why && <p className="why">{why}</p>}
-        {application ? <ApplicationFacts row={row} /> : <ProgrammeFacts row={row} today={today} />}
-        <History key={row.key} project={project} row={row} today={today} />
+      <div className="card-body">
+        {application ? <Application row={row} /> : <><Verdict row={row} /><Facts row={row} today={today} /></>}
+        <div className="rest">
+          {!application && <Conditions row={row} />}
+          <History key={row.key} project={project} row={row} today={today} />
+        </div>
       </div>
     </>
   );
@@ -43,42 +51,85 @@ export function ProgrammeCard({ project, row, today, bar }: CardProps) {
 function Outside({ href, children }: { href: string | null; children: string }) {
   if (!href) return null;
   if (!/^https?:\/\//i.test(href)) return <span className="meta">{children}: {href}</span>;
-  return <a className="a" href={href} target="_blank" rel="noopener noreferrer">{children}<ExternalIcon /></a>;
+  return <a className="link" href={href} target="_blank" rel="noopener noreferrer">{children}<ExternalIcon /></a>;
 }
 
-/** Two fields side by side, or one below another when a text is long enough to leave a hole next to its neighbour. */
-function Facts({ facts, longest = 0 }: { facts: [string, ReactNode][]; longest?: number }) {
-  return <dl className={longest > 100 ? 'one' : undefined}>{facts.map(([name, value]) => <Fact key={name} name={name}>{value}</Fact>)}</dl>;
-}
-const Fact = ({ name, children }: { name: string; children: ReactNode }) => <><dt>{name}</dt><dd>{children}</dd></>;
+const Fact = ({ name, children }: { name: string; children: ReactNode }) => <div><dt>{name}</dt><dd>{children}</dd></div>;
+const given = (value: string | null) => (value ? inline(value) : <span className="none">nie podano</span>);
+const Bullets = ({ lines, none }: { lines: string[]; none?: string }) => (
+  lines.length ? <ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul> : <p className="none">{none}</p>
+);
 
-function ProgrammeFacts({ row, today }: { row: ItemRow; today: string }) {
-  const given = (value: string | null) => (value ? inline(value) : 'nie podano');
-  const deadline = deadlineLong(row, today);
-  const checked = checkedText(row, today), rated = scores(row);
-  const missing = gaps(row), blocking = blockers(row);
-  const earlier = row.past_applications;
-  const longest = Math.max(...[row.deadline_note, row.value_text, row.contribution_text, row.eligibility, row.state_aid_text]
-    .map((text) => text?.length ?? 0));
+/** What a decision turns on: what it gives us, how good Claude thinks it is, what stands in the way and what comes first. */
+function Verdict({ row }: { row: ItemRow }) {
+  const points = scores(row);
+  if (row.added_by_hand && !row.assessment) return <p className="verdict none">Claude jeszcze nie sprawdził tego programu.</p>;
+  return (
+    <div className="verdict">
+      {row.why && <p className="why">{row.why}</p>}
+      {(row.assessment || points.length > 0) && (
+        <dl className="scores">
+          {row.assessment && <Fact name="Ocena Claude">{row.assessment}</Fact>}
+          {points.map(([what, n]) => (
+            <Fact key={what} name={capital(what)}><i style={{ '--points': n } as CSSProperties} />{n}<span className="vh"> z 5</span></Fact>
+          ))}
+        </dl>
+      )}
+      <section className="blocks">
+        <h3>Co blokuje</h3>
+        <Bullets lines={sentences(row.blocker)} none="Nic nie znaleziono" />
+      </section>
+      {row.next_step && <section><h3>Następny krok</h3><p>{row.next_step}</p></section>}
+    </div>
+  );
+}
+
+/** What programmes are compared by; what is always of one size comes first. */
+function Facts({ row, today }: { row: ItemRow; today: string }) {
+  const deadline = deadlineLong(row, today), checked = checkedText(row, today), opening = openingText(row, today);
+  return (
+    <dl className="facts">
+      <Fact name="Termin">
+        {deadline !== 'nie podano' ? <span className="big">{deadline}</span> : !row.deadline_note && !opening && given(null)}
+        {opening && <span className="opening">{capital(opening)}</span>}
+        {row.deadline_note && <span className={deadline === 'nie podano' ? undefined : 'meta'}>{row.deadline_note}</span>}
+      </Fact>
+      <Fact name="Praca"><Work row={row} today={today} /></Fact>
+      <Fact name="Kwota">{given(row.value_text)}</Fact>
+      <Fact name="Wkład własny">{given(row.contribution_text)}</Fact>
+      <Fact name="Rodzaj pomocy">{given(row.state_aid_text)}</Fact>
+      {row.consortium_text && <Fact name="Konsorcjum">{inline(row.consortium_text)}</Fact>}
+      {row.trl_text && <Fact name="TRL">{inline(row.trl_text)}</Fact>}
+      {checked && <Fact name="Sprawdzone">{checked}</Fact>}
+    </dl>
+  );
+}
+
+function Work({ row, today }: { row: ItemRow; today: string }) {
+  if (row.effort_days === null) return <>{given(null)}<Runway row={row} today={today} /></>;
+  const start = row.start_by && !(row.deadline_on && row.deadline_on < today) ? startText(row, today) : '';
   return (
     <>
-      <Facts longest={longest} facts={[
-        ['Termin', row.deadline_note && deadline === 'nie podano' ? row.deadline_note
-          : <>{deadline}{row.deadline_note && <span className="meta note">{row.deadline_note}</span>}</>],
-        ['Kwota', given(row.value_text)],
-        ['Praca', <Work key="work" row={row} today={today} />],
-        ['Wkład własny', given(row.contribution_text)],
-        ['Kto może', row.eligibility ?? 'nie podano'],
-        ['Rodzaj pomocy', given(row.state_aid_text)],
-        ...(rated ? [['Ocena Claude', rated] as [string, ReactNode]] : []),
-        ...(checked ? [['Sprawdzone', checked] as [string, ReactNode]] : []),
-      ]} />
-      <div className="cols">
-        <section className="bl"><h3>Co blokuje</h3><Bullets lines={blocking} none="Nic nie znaleziono" /></section>
-        <section className="un"><h3>Czego nie wiemy</h3><Bullets lines={missing} none="Wszystko uzupełnione" /></section>
-      </div>
+      {`${workdays(row.effort_days)} (szacunek)`}
+      {start && <>, <span className={`nowrap ${toneOf(row, today)}`}>{start === 'za mało czasu' ? 'za mało czasu dla jednej osoby' : start}</span></>}
+      <Runway row={row} today={today} />
+    </>
+  );
+}
+
+/** Who can apply and what they take on, what nobody knows yet, and how it went before. */
+function Conditions({ row }: { row: ItemRow }) {
+  const earlier = row.past_applications;
+  return (
+    <>
+      <dl className="who"><Fact name="Kto może">{row.eligibility ?? given(null)}</Fact></dl>
+      {row.obligations_text && <section><h3>Zobowiązania i wykluczenia</h3><Bullets lines={sentences(row.obligations_text)} /></section>}
+      <section className="gaps">
+        <h3>Czego nie wiemy</h3>
+        <Bullets lines={gaps(row)} none="Wszystko uzupełnione" />
+      </section>
       {(earlier.length > 0 || !notGiven(row.application_note)) && (
-        <section className="cols past">
+        <section>
           <h3>Wcześniejsze zgłoszenia</h3>
           <ul>
             {earlier.map((a, i) => (
@@ -95,21 +146,16 @@ function ProgrammeFacts({ row, today }: { row: ItemRow; today: string }) {
   );
 }
 
-const Bullets = ({ lines, none }: { lines: string[]; none: string }) => (
-  <ul>{(lines.length ? lines : [none]).map((line) => <li key={line}>{line}</li>)}</ul>
-);
-
-function Work({ row, today }: { row: ItemRow; today: string }) {
-  if (row.effort_days === null) return 'nie podano';
-  const days = `${workdays(row.effort_days)} (szacunek)`;
-  const start = row.start_by && !(row.deadline_on && row.deadline_on < today) ? startText(row, today) : '';
-  if (!start) return days;
-  return <>{days}, <span className={`nw ${toneOf(row, today)}`}>{start === 'za mało czasu' ? 'za mało czasu dla jednej osoby' : start}</span></>;
-}
-
-function ApplicationFacts({ row }: { row: ItemRow }) {
-  const facts: [string, ReactNode][] = [];
-  if (row.submitted_on) facts.push(['Złożone', formatDayYear(row.submitted_on)]);
-  if (row.next_step) facts.push(['Następny krok', row.next_step]);
-  return facts.length > 0 && <Facts facts={facts} />;
+function Application({ row }: { row: ItemRow }) {
+  return (
+    <>
+      {row.application_note && <p className="verdict why">{row.application_note}</p>}
+      {(row.submitted_on || row.next_step) && (
+        <dl className="facts">
+          {row.submitted_on && <Fact name="Złożone">{formatDayYear(row.submitted_on)}</Fact>}
+          {row.next_step && <Fact name="Następny krok">{row.next_step}</Fact>}
+        </dl>
+      )}
+    </>
+  );
 }

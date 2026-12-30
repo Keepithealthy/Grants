@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { card, field, listed, queueRows, rowOf, signIn, tab, title } from './helpers';
+import { card, field, listed, press, queueRows, rowOf, signIn, tab, title } from './helpers';
 
 test.describe('queue', () => {
   test('goes from what has to start first to what has no date', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje');
     await expect(page.getByRole('region', { name: 'Kolejka' }).getByRole('heading', { level: 2 })).toHaveText([
-      'Zacząć w ciągu tygodnia', 'Zacząć w ciągu miesiąca', 'Później', 'Nabór ciągły', 'Termin nieznany']);
+      'Zacząć w ciągu tygodnia', 'Zacząć w ciągu miesiąca', 'Później', 'Nabór ciągły, od najwyżej ocenionych',
+      'Termin nieznany, od najwyżej ocenionych'].map((name) => new RegExp(`^${name} \\d+$`)));
     await expect(queueRows(page).first()).toContainText('Szybka Ścieżka: Żywienie');
     await expect(queueRows(page).first()).toContainText('za mało czasu');
   });
@@ -39,6 +40,24 @@ test.describe('queue', () => {
   });
 });
 
+test('the last one decided: the queue says that it is done, and how much was done today', async ({ page }) => {
+  let decided = false;
+  await page.route('**/rest/v1/rpc/items*', async (route) => {
+    const response = await route.fetch();
+    const rows = await response.json() as { key: string; state: string | null; decided_at: string | null }[];
+    const left = rows.filter((row) => row.key === 'OPP-8022-K');
+    if (decided) for (const row of left) Object.assign(row, { state: 'obserwujemy', decided_at: new Date().toISOString() });
+    await route.fulfill({ response, json: left });
+  });
+  await page.route('**/rest/v1/rpc/decide*', (route) => { decided = true; return route.fulfill({ json: 1 }); });
+  await signIn(page, 'member', '#/kih/decyzje');
+  await expect(title(page)).toHaveText('Granty na Dane Medyczne');
+  await press(page, 'Tak');
+  await press(page, 'Obserwujemy');
+  await expect(page.getByRole('heading', { name: 'Wszystko ocenione' })).toBeFocused();
+  await expect(page.getByText('Dziś ocenione: 1')).toBeVisible();
+});
+
 test.describe('card', () => {
   test('shows everything needed to decide', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8001-K');
@@ -51,11 +70,27 @@ test.describe('card', () => {
     await expect(field(page, 'Wkład własny')).toHaveText('min. 20%');
     await expect(field(page, 'Kto może')).toHaveText('Mikro i małe firmy z gotowym prototypem');
     await expect(field(page, 'Rodzaj pomocy')).toHaveText('pomoc de minimis');
-    await expect(field(page, 'Ocena Claude')).toHaveText('dopasowanie 5, wartość 4, szansa 3 z 5');
+    await expect(field(page, 'Ocena Claude')).toHaveText('tak');
+    for (const [name, points] of [['Dopasowanie', 5], ['Wartość', 4], ['Szansa', 3]]) await expect(field(page, String(name))).toHaveText(`${points} z 5`);
     await expect(field(page, 'Sprawdzone')).toHaveText(/^u operatora, /);
     await expect(listed(page, 'Co blokuje')).toHaveText(['Trzeba opisać wyniki pilotażu z co najmniej jedną placówką']);
     await expect(listed(page, 'Czego nie wiemy')).toHaveText(['Czy limit de minimis wystarczy na całą kwotę']);
     await expect(listed(page, 'Wcześniejsze zgłoszenia')).toHaveText([/^poprzednia edycja, .+: odrzucone$/]);
+  });
+
+  test('says when a call opens, what we would take on and what comes first, for a programme where it is known', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8005-K');
+    await expect(field(page, 'Termin')).toContainText(/Nabór rusza \d{1,2} \p{L}{3} \d{4}/u);
+    await expect(field(page, 'Konsorcjum')).toHaveText('wymagany partner z innego kraju');
+    await expect(field(page, 'TRL')).toHaveText('TRL 4–7');
+    await expect(listed(page, 'Zobowiązania i wykluczenia')).toHaveText(['Trwałość projektu przez 3 lata',
+      'Bez pomocy dla firm w trudnej sytuacji finansowej']);
+    await expect(card(page).locator('section', { has: page.getByRole('heading', { name: 'Następny krok' }) }))
+      .toContainText('Napisać do trzech klinik w Czechach');
+    await rowOf(page, 'MedStart Północ').click();
+    await expect(title(page)).toHaveText('MedStart Północ');
+    for (const name of ['Zobowiązania i wykluczenia', 'Następny krok']) await expect(card(page).getByRole('heading', { name })).toHaveCount(0);
+    await expect(field(page, 'Konsorcjum')).toHaveCount(0);
   });
 
   test('leads to the operator in a new tab, and to the rules when there are any', async ({ page }) => {
@@ -77,17 +112,22 @@ test.describe('card', () => {
     await expect(listed(page, 'Czego nie wiemy')).toHaveText(['Termin', 'Kwota', 'Nakład pracy', 'Wkład własny', 'Kto może', 'Rodzaj pomocy']);
     await expect(card(page).getByRole('link')).toHaveCount(0);
     await expect(card(page)).not.toContainText('null');
-    await expect(field(page, 'Ocena Claude')).toHaveCount(0);
+    await expect(field(page, 'Ocena Claude')).toHaveText('do sprawdzenia');
+    await expect(field(page, 'Dopasowanie')).toHaveCount(0);
   });
 
   test('a deadline known only in words is shown in words', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8055-K');
-    await expect(field(page, 'Termin')).toHaveText('Nabór ma ruszyć wiosną, dzień poda operator.');
+    await expect(field(page, 'Termin')).toContainText('Nabór jeszcze nie ruszył');
+    await expect(field(page, 'Termin')).toContainText('Nabór ma ruszyć wiosną, dzień poda operator.');
+    await expect(field(page, 'Termin')).not.toContainText('nie podano');
     await expect(listed(page, 'Czego nie wiemy')).toHaveText(['Termin', 'Kwota', 'Nakład pracy', 'Wkład własny', 'Kto może', 'Rodzaj pomocy', 'Prawa IP', 'TRL']);
     await rowOf(page, 'Fundusz Wdrożeń w Przychodniach').click();
     await expect(field(page, 'Termin')).toContainText('Wnioski do godz. 12.00.');
     await expect(listed(page, 'Co blokuje')).toHaveCount(2);
-    await expect(field(page, 'Ocena Claude')).toHaveText('dopasowanie 4, szansa 3 z 5');
+    await expect(field(page, 'Dopasowanie')).toHaveText('4 z 5');
+    await expect(field(page, 'Szansa')).toHaveText('3 z 5');
+    await expect(field(page, 'Wartość')).toHaveCount(0);
     await expect(listed(page, 'Wcześniejsze zgłoszenia')).toHaveText(['Złożone w 2025 r. w pierwszym naborze, bez odpowiedzi.']);
   });
 });

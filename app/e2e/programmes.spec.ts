@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { bar, line, message, panel, press, signIn } from './helpers';
+import { bar, line, message, panel, press, signIn, state } from './helpers';
 
-const names = (page: Page) => page.locator('tbody .n');
+const names = (page: Page) => page.locator('tbody .name');
 const tick = (page: Page, name: string) => page.getByLabel(`Zaznacz: ${name}`);
 const search = (page: Page, text: string) => page.getByLabel('Szukaj').fill(text);
 
@@ -21,13 +21,34 @@ test.describe('searching', () => {
 
   test('filters by each of the ten states and by kind', async ({ page }) => {
     await signIn(page, 'member', '#/kih/programy');
-    await expect(page.getByLabel('Stan').locator('option')).toHaveText(['Każdy stan', 'Do oceny', 'Czeka na zgodę', 'Pytanie do Claude',
-      'Bierzemy', 'Zakończone', 'Obserwujemy', 'Odpuszczone', 'Nie dla nas', 'Odrzucone przez Claude', 'Minął']);
-    await page.getByLabel('Stan').selectOption({ label: 'Obserwujemy' });
+    await expect(page.getByRole('group', { name: 'Stan' }).getByRole('button')).toHaveText(['Wszystkie', 'Do oceny', 'Czeka na zgodę',
+      'Pytanie do Claude', 'W toku', 'Zakończone', 'Obserwujemy', 'Odpuszczone', 'Nie dla nas', 'Minął', 'Odrzucone przez Claude']
+      .map((name) => new RegExp(`^${name} \\d+$`)));
+    await state(page, 'Obserwujemy').click();
     await expect(line(page, 'Horyzont Prewencji')).toContainText('Obserwujemy, wstępnie Claude');
-    await page.getByRole('button', { name: 'Pokaż wszystkie' }).click();
+    await state(page, 'Wszystkie').click();
     await page.getByLabel('Rodzaj').selectOption({ label: 'Pożyczka' });
     await expect(names(page)).toHaveText(['Pożyczka Rozwój Cyfrowy']);
+  });
+
+  test('counts what is found in every state', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/programy');
+    await search(page, 'podgorze');
+    await expect(state(page, 'Wszystkie')).toHaveText('Wszystkie 0');
+    await expect(state(page, 'Odrzucone przez Claude')).toHaveText('Odrzucone przez Claude 1');
+    await search(page, 'pilotaz zielonogorz');
+    await expect(state(page, 'Wszystkie')).toHaveText('Wszystkie 1');
+  });
+
+  test('the whole line opens the programme, its box only ticks it', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/programy');
+    await tick(page, 'Naukowiec w Firmie').click();
+    await expect(panel(page)).toHaveCount(0);
+    await line(page, 'Naukowiec w Firmie').getByRole('cell').nth(3).click();
+    await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Naukowiec w Firmie');
+    await page.mouse.click(300, 400); // beside the card
+    await expect(panel(page)).toHaveCount(0);
+    await expect(tick(page, 'Naukowiec w Firmie')).toBeChecked();
   });
 
   test('puts what can still be filed first and what has passed last', async ({ page }) => {
@@ -37,12 +58,64 @@ test.describe('searching', () => {
     await expect(line(page, 'Mikrogranty dla Dietetyki')).toContainText(/minął \d/);
   });
 
-  test('says when nothing fits, but not when Claude has turned it down', async ({ page }) => {
+  test('says when nothing fits, and where it is when it is somewhere else', async ({ page }) => {
     await signIn(page, 'member', '#/kih/programy');
-    await search(page, 'podgorze');
+    await search(page, 'nie ma takiego');
     await expect(page.getByRole('heading', { name: 'Nic nie znaleźliśmy' })).toBeVisible();
+    await search(page, 'podgorze');
+    await expect(page.getByRole('heading', { name: 'Tu nic nie pasuje' })).toBeVisible();
     await page.getByRole('button', { name: 'Odrzucone przez Claude: 1' }).click();
     await expect(names(page)).toHaveText(['Inkubator Podgórze Start']);
+    await search(page, 'fundusz');
+    await state(page, 'Wszystkie').click();
+    await expect(page.getByText(/^Pasuje też do odrzuconych przez Claude: \d+\. Pokaż$/)).toBeVisible();
+    await page.getByRole('button', { name: 'Pokaż' }).click();
+    await expect(names(page).first()).toBeVisible();
+    await expect(state(page, 'Odrzucone przez Claude')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('is still there after a look at another screen, and each project has its own', async ({ page }) => {
+    await signIn(page, 'owner', '#/kih/programy');
+    await search(page, 'zdrow');
+    await state(page, 'Do oceny').click();
+    const found = await names(page).allInnerTexts();
+    await page.getByRole('link', { name: 'Terminy' }).click();
+    await page.getByRole('link', { name: 'Programy' }).click();
+    await expect(page.getByLabel('Szukaj')).toHaveValue('zdrow');
+    await expect(state(page, 'Do oceny')).toHaveAttribute('aria-pressed', 'true');
+    await expect(names(page)).toHaveText(found);
+    await page.getByLabel('Projekt').selectOption('senior');
+    await expect(page.getByLabel('Szukaj')).toHaveValue('');
+  });
+
+  test('one card after another, in the order of the list, also when a decided one has left it', async ({ page }) => {
+    await page.route('**/rest/v1/rpc/decide*', (route) => route.fulfill({ json: 1 }));
+    await signIn(page, 'member', '#/kih/programy');
+    await state(page, 'Do oceny').click();
+    const [one, two, three] = await names(page).allInnerTexts() as [string, string, string];
+    const opened = panel(page).getByRole('heading', { level: 2 });
+    await names(page).first().click();
+    await expect(panel(page).getByRole('button', { name: 'Poprzedni program' })).toBeDisabled();
+    await expect(panel(page).getByText(/^1 z \d+$/)).toBeVisible();
+    await page.keyboard.press('j');
+    await expect(opened).toHaveText(two);
+    await expect(opened).toBeFocused();
+
+    await page.route('**/rest/v1/rpc/items*', async (route) => { // as if the second one had been decided
+      const response = await route.fetch(), rows = await response.json() as { title: string; state: string }[];
+      for (const row of rows) if (row.title === two) row.state = 'obserwujemy';
+      await route.fulfill({ response, json: rows });
+    });
+    await press(page, 'Tak');
+    await press(page, 'Obserwujemy');
+    await expect(bar(page)).toContainText('Obserwujemy');
+    await expect(opened).toHaveText(two);
+    await page.keyboard.press('j');
+    await expect(opened).toHaveText(three);
+    await page.keyboard.press('k');
+    await expect(opened).toHaveText(one);
+    await page.keyboard.press('Escape');
+    await expect(names(page).first()).toBeFocused();
   });
 });
 
@@ -52,24 +125,26 @@ test.describe('deciding many at once', () => {
     const three = ['Bon na bezpieczeństwo danych', 'Nagroda Cyfrowy Pacjent', 'Dostępne Aplikacje'];
     for (const name of three) await tick(page, name).check();
     await expect(page.getByText('Zaznaczone: 3')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nie dla nas', exact: true })).toBeDisabled(); // not before a reason is chosen
     await page.getByLabel('Powód').selectOption('Inny region');
     await page.getByRole('button', { name: 'Nie dla nas', exact: true }).click();
-    await expect(message(page)).toContainText('Zapisano, zaznaczonych: 3');
+    await expect(message(page)).toContainText('3 programy: nie dla nas, inny region');
     for (const name of three) await expect(line(page, name)).toContainText('Nie dla nas');
     await expect(page.getByText('Zaznaczone:')).toHaveCount(0);
     await message(page).getByRole('button', { name: 'Cofnij' }).click();
+    await expect(message(page)).toContainText('3 programy: cofnięto');
     for (const name of three) await expect(line(page, name)).toContainText('Do oceny');
     await expect(page.getByText('Zaznaczone:')).toHaveCount(0);
   });
 
   test('what Claude turned down can be brought back together, or confirmed', async ({ page }) => {
     await signIn(page, 'member', '#/kih/programy');
-    await page.getByRole('button', { name: /^Odrzucone przez Claude: \d+$/ }).click();
+    await state(page, 'Odrzucone przez Claude').click();
     await tick(page, 'Zielona Energia dla Wsi').check();
     await tick(page, 'Inkubator Podgórze Start').check();
     await expect(page.getByLabel('Powód')).toHaveCount(0);
     await page.getByRole('button', { name: 'Przywróć do oceny' }).click();
-    await expect(message(page)).toContainText('Zapisano, zaznaczonych: 2, wraca do oceny: 2');
+    await expect(message(page)).toContainText('2 programy: z powrotem do oceny');
     await expect(tick(page, 'Zielona Energia dla Wsi')).toHaveCount(0);
     await tick(page, 'Dopłaty do szkoleń produkcyjnych').check();
     await page.getByRole('button', { name: 'Potwierdź' }).click();
@@ -78,16 +153,60 @@ test.describe('deciding many at once', () => {
     await expect(page.locator('.row', { hasText: 'Zielona Energia dla Wsi' })).toBeVisible();
   });
 
-  test('what we take and what is finished cannot be ticked, and a new search clears the ticks', async ({ page }) => {
+  test('what we take and what is finished cannot be ticked; a search keeps the ticks, another state clears them', async ({ page }) => {
     await signIn(page, 'member', '#/kih/programy');
     await expect(tick(page, 'Akcelerator Klinika Jutra')).toBeDisabled();
     await expect(tick(page, 'Mikrogranty dla Dietetyki')).toBeDisabled();
     await page.getByLabel('Zaznacz wszystkie').check();
     await expect(tick(page, 'Akcelerator Klinika Jutra')).not.toBeChecked();
     await expect(tick(page, 'Naukowiec w Firmie')).toBeChecked();
-    await search(page, 'naukowiec');
-    await expect(tick(page, 'Naukowiec w Firmie')).not.toBeChecked();
+    await page.getByRole('button', { name: 'Odznacz' }).click();
+    await tick(page, 'Naukowiec w Firmie').check();
+    await search(page, 'dostepne');
+    await tick(page, 'Dostępne Aplikacje').check();
+    await expect(page.getByText('Zaznaczone: 2, poza listą: 1')).toBeVisible();
+    await search(page, '');
+    await expect(tick(page, 'Naukowiec w Firmie')).toBeChecked();
+    await expect(page.getByText('Zaznaczone: 2')).toBeVisible();
+    await state(page, 'Do oceny').click();
     await expect(page.getByText('Zaznaczone:')).toHaveCount(0);
+  });
+
+  test('with Shift everything between two of them is ticked, and unticked', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/programy');
+    await state(page, 'Do oceny').click();
+    const boxes = page.locator('tbody').getByRole('checkbox');
+    await boxes.nth(1).click();
+    await boxes.nth(5).click({ modifiers: ['Shift'] });
+    await expect(page.getByText('Zaznaczone: 5')).toBeVisible();
+    await boxes.nth(3).click({ modifiers: ['Shift'] });
+    await expect(page.getByText('Zaznaczone: 2')).toBeVisible();
+  });
+
+  test('more than twenty at once have to be pressed twice', async ({ page }) => {
+    const sent: { p_keys: string[]; p_to: string; p_reason: string }[] = [];
+    await page.route('**/rest/v1/rpc/decide*', (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: 1 }); });
+    await signIn(page, 'member', '#/kih/programy');
+    await state(page, 'Do oceny').click();
+    await page.getByLabel('Zaznacz wszystkie').check();
+    const many = await names(page).count();
+    expect(many).toBeGreaterThan(20);
+    const bulk = page.getByRole('region', { name: 'Zaznaczone programy' });
+    await bulk.getByLabel('Powód').selectOption('Inny region');
+    const no = bulk.getByRole('button', { name: 'Nie dla nas' });
+    await no.click();
+    await expect(bulk).toContainText(new RegExp(`^${many} program(y|ów): nie dla nas, inny region\\?`));
+    await expect(bulk.getByRole('button', { name: 'Tak, zapisz' })).toBeFocused();
+    await bulk.getByRole('button', { name: 'Anuluj' }).click();
+    await expect(bulk).toContainText(`Zaznaczone: ${many}`);
+    await no.dblclick({ delay: 30 }); // the second half of a double click is not an answer
+    await expect(bulk.getByRole('button', { name: 'Tak, zapisz' })).toBeVisible();
+    expect(sent).toEqual([]);
+    await bulk.getByRole('button', { name: 'Tak, zapisz' }).click();
+    await expect(message(page)).toContainText(new RegExp(`^${many} program(y|ów): nie dla nas, inny region`));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ p_to: 'nie', p_reason: 'Inny region' });
+    expect(sent[0]?.p_keys).toHaveLength(many);
   });
 
   test('somebody else was faster: nothing is saved, the changed one is named, the rest stays ticked', async ({ page, browser }) => {

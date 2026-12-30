@@ -1,23 +1,30 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ChangeEvent, FormEvent } from 'react';
+import type { FormEvent, InputHTMLAttributes } from 'react';
 import { useAddProgramme, useCurrentItems } from '../../data/grants';
 import { ApiError } from '../../lib/api';
+import { PROJECTS } from '../../lib/contract';
 import type { ItemRow, ProjectCode } from '../../lib/contract';
 import { useDraft } from '../../lib/drafts';
 import { afterRender, focusCard } from '../../lib/focus';
+import { webAddress } from '../../lib/link';
 import { inline, stateText } from '../../lib/queue';
 import type { Go } from '../../lib/route';
+import { AlertIcon } from '../shell/icons';
 import { useToast } from '../shell/Toast';
 
 interface AddProgrammeProps { project: ProjectCode; today: string; go: Go; onClose: () => void }
+const FIELDS = ['title', 'url', 'deadline'] as const;
+type Wrong = Partial<Record<(typeof FIELDS)[number], string>>;
 
 /** A call somebody heard about. A name is enough; Claude finds the rest. */
 export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const heading = useId();
   const [title, setTitle, forgetTitle] = useDraft('dodaj nazwa');
   const [url, setUrl, forgetUrl] = useDraft('dodaj link');
   const [deadline, setDeadline, forgetDeadline] = useDraft('dodaj termin');
+  const [wrong, setWrong] = useState<Wrong>({});
   const [problem, setProblem] = useState<{ text: string; known?: ItemRow } | null>(null);
   const add = useAddProgramme(project);
   const current = useCurrentItems(project);
@@ -30,14 +37,30 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
     afterRender(focusCard);
   }
 
+  const field = (name: (typeof FIELDS)[number]) => form.current?.elements.namedItem(name) as HTMLInputElement;
+
+  /** What is wrong with each field, in our words: a browser says it in its own language, and only about the first one. */
+  function check(address: string | null): Wrong {
+    const says: Wrong = {};
+    if (!title.trim()) says.title = 'Wpisz nazwę programu.';
+    if (address === null) says.url = 'To nie jest adres strony. Najlepiej skopiować go z przeglądarki.';
+    if (field('deadline').validity.badInput) says.deadline = 'Dokończ datę albo ją usuń.';
+    else if (deadline && deadline < today) says.deadline = 'Ten dzień już minął.';
+    return says;
+  }
+
   async function save(anyway: boolean) {
     if (add.isPending) return;
+    const address = url.trim() && webAddress(url.trim()), says = check(address);
+    setWrong(says);
     setProblem(null);
+    const first = FIELDS.find((name) => says[name]);
+    if (first || address === null) { field(first ?? 'url').focus(); return; }
     const say = toast.begin();
     try {
-      const key = await add.mutateAsync({ title: title.trim(), url: url.trim(), deadline, anyway });
+      const key = await add.mutateAsync({ title: title.trim(), url: address, deadline, anyway });
       if (dialog.current?.open) show(key, 'decyzje'); // whoever has closed it is busy with something else
-      say.show(`${title.trim()}: dodano do oceny`);
+      say.show('dodano do oceny', { title: title.trim() });
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       const known = error.code === 'already_exists' ? current().find((r) => r.key === error.keys[0]) : undefined;
@@ -48,35 +71,48 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
   // Closing gives the text up; an expired session takes the window away without closing it.
   const closed = () => { forgetTitle(); forgetUrl(); forgetDeadline(); onClose(); };
   /** What was said about the old text does not hold for the new one. */
-  const change = (set: (text: string) => void) => (event: ChangeEvent<HTMLInputElement>) => { set(event.target.value); setProblem(null); };
+  const change = (name: (typeof FIELDS)[number], set: (text: string) => void) => (text: string) => {
+    set(text);
+    setWrong(({ [name]: _, ...others }) => others);
+    setProblem(null);
+  };
   const { known } = problem ?? {};
   const waits = known?.state === 'ocena' || known?.state === 'zgoda' || known?.state === 'pytanie';
   return (
-    <dialog ref={dialog} className="adder" aria-labelledby={heading} onClose={closed}>
-      <h2 id={heading}>Dodaj program</h2>
-      <p className="meta">Resztę danych uzupełni Claude.</p>
-      <form onSubmit={(e: FormEvent) => { e.preventDefault(); void save(false); }}>
-        <label>Nazwa
-          <input required maxLength={120} autoComplete="off" pattern=".*\S.*" title="Wpisz nazwę programu"
-                 value={title} onChange={change(setTitle)} />
-        </label>
-        <label>Link do naboru
-          <input type="url" placeholder="https://" autoComplete="off" pattern="[hH][tT][tT][pP][sS]?://.+" title="Adres zaczyna się od https://"
-                 value={url} onChange={change(setUrl)} />
-        </label>
-        <label>Termin, jeśli znany
-          <input type="date" min={today} value={deadline} onChange={change(setDeadline)} />
-        </label>
-        {problem && <p className="bad" role="alert">{problem.text}</p>}
-        <div className="bt">
-          {known ? <>
-            <button type="button" className="b" onClick={() => show(known.key, waits ? 'decyzje' : 'programy')}>Otwórz</button>
-            <button type="button" className="b" aria-disabled={add.isPending || undefined} onClick={() => void save(true)}>Dodaj mimo to</button>
-          </> : null}
-          <button type="button" className="b" onClick={() => dialog.current?.close()}>Anuluj</button>
-          <button className="b pri" aria-disabled={add.isPending || undefined}>Dodaj</button>
-        </div>
-      </form>
+    <dialog ref={dialog} className="window" aria-labelledby={heading} onClose={closed}>
+      <div>
+        <h2 id={heading}>Dodaj program</h2>
+        <p className="meta">Do projektu: {PROJECTS.find((p) => p.code === project)?.name}. Resztę danych uzupełni Claude.</p>
+        <form ref={form} noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); void save(false); }}>
+          <Field label="Nazwa" name="title" maxLength={120} value={title} onText={change('title', setTitle)} wrong={wrong.title} />
+          <Field label="Link do naboru" name="url" type="url" inputMode="url" value={url} onText={change('url', setUrl)} wrong={wrong.url} />
+          <Field label="Termin, jeśli znany" name="deadline" type="date" min={today} value={deadline}
+                 onText={change('deadline', setDeadline)} wrong={wrong.deadline} />
+          {problem && <p className="notice" role="alert"><AlertIcon />{problem.text}</p>}
+          <footer>
+            {known ? <>
+              <button type="button" className="button" onClick={() => show(known.key, waits ? 'decyzje' : 'programy')}>Otwórz</button>
+              <button type="button" className="button" aria-disabled={add.isPending || undefined} onClick={() => void save(true)}>Dodaj mimo to</button>
+            </> : null}
+            <button type="button" className="button" onClick={() => dialog.current?.close()}>Anuluj</button>
+            <button className="button primary" aria-disabled={add.isPending || undefined}>{add.isPending ? 'Dodaję…' : 'Dodaj'}</button>
+          </footer>
+        </form>
+      </div>
     </dialog>
+  );
+}
+
+type FieldProps = { label: string; wrong?: string; onText: (text: string) => void } & InputHTMLAttributes<HTMLInputElement>;
+
+function Field({ label, wrong, onText, ...input }: FieldProps) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} autoComplete="off" aria-invalid={wrong ? true : undefined} aria-describedby={wrong && `${id}-wrong`}
+             onChange={(e) => onText(e.target.value)} {...input} />
+      {wrong && <span id={`${id}-wrong`} className="danger">{wrong}</span>}
+    </div>
   );
 }

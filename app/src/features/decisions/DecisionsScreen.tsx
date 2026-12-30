@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDeciding } from '../../data/deciding';
-import type { DecideTo, ItemRow } from '../../lib/contract';
+import type { DecideTo } from '../../lib/contract';
 import { focusCard, focusRow } from '../../lib/focus';
-import { GROUP_PL, amount, capital, deadlineShort, queue, startText, toneOf } from '../../lib/queue';
+import { GROUP_PL, queue, warsawDay } from '../../lib/queue';
 import { closeCard } from '../../lib/route';
+import { useSlide } from '../../lib/slide';
 import { useWide } from '../../lib/useWide';
 import { CardPanel } from '../card/CardPanel';
 import { OpenCard } from '../card/OpenCard';
+import { Steps } from '../card/Steps';
+import { ProgrammeTile } from '../programmes/ProgrammeTile';
+import { ToastSlot } from '../shell/Toast';
+import { CheckIcon } from '../shell/icons';
 import type { ScreenProps } from '../shell/screen';
 
 const TABS = ['ocena', 'zgoda', 'pytanie'] as const;
@@ -20,7 +25,6 @@ const EMPTY: Record<Tab, [string, string]> = {
 };
 
 const EMPTY_TITLE = 'queue-empty';
-const focusEmpty = () => document.getElementById(EMPTY_TITLE)?.focus({ preventScroll: true });
 
 /**
  * The queue beside the open card. The card always shows the programme from the address, whatever happens to it: only a
@@ -30,8 +34,9 @@ export function DecisionsScreen(props: ScreenProps) {
   const { rows, today, route, go, isOwner } = props;
   const wide = useWide();
   const [tab, setTab] = useState<Tab>('ocena');
-  const { returned } = useDeciding();
+  const { returned, saving } = useDeciding();
   const [aligned, setAligned] = useState('');
+  const list = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
 
   // A programme opened from a link, or brought back, is shown in the tab it waits in.
@@ -42,90 +47,97 @@ export function DecisionsScreen(props: ScreenProps) {
     if (isTab(state) && state !== tab) setTab(state);
   }
 
+  // What has just been decided stays in its place until it is saved, but nothing leads to it any more.
   const groups = queue(rows, tab, today);
-  const first = groups[0]?.rows[0]?.key ?? null;
+  const order = groups.flatMap((g) => g.rows.map((r) => r.key));
+  const at = order.indexOf(route.key ?? '');
+  const free = (key: string) => !saving(key);
+  const first = order.find(free) ?? null;
+  const next = order.slice(at + 1).find(free);
+  const previous = order.slice(0, Math.max(at, 0)).findLast(free);
   const count = (state: Tab) => rows.filter((r) => r.item_type === 'program' && r.state === state).length;
 
+  useSlide(list, order.join());
   useEffect(() => { if (wide && !route.key && first) go({ key: first }, true); }, [wide, route.key, first, go]);
+  useEffect(() => { list.current?.querySelector('.row[aria-current]')?.scrollIntoView({ block: 'nearest' }); }, [route.key, tab]);
   useEffect(() => {
-    if (moved.current) (route.key ? focusCard : focusEmpty)();
+    if (!moved.current || (!route.key && order.length > 0)) return; // the last one is still being saved
+    if (route.key) focusCard();
+    else document.getElementById(EMPTY_TITLE)?.focus({ preventScroll: true });
     moved.current = false;
-  }, [route.key]);
-  const shown = useRef<string | null>(null);
-  useEffect(() => {
-    shown.current = route.key;
-    return () => { shown.current = null; };
-  }, [route.key]);
+  }, [route.key, order.length]);
 
   function open(key: string) {
-    if (key === route.key) focusCard();
-    else {
-      moved.current = true;
-      go({ key }, wide); // beside the queue looking around is not a step to take back
-    }
-  }
-
-  function choose(next: Tab) {
-    setTab(next);
-    go({ key: wide ? queue(rows, next, today)[0]?.rows[0]?.key ?? null : null }, true);
-  }
-
-  // Taken from the order on screen when the button was pressed. Somebody who has moved on by themselves stays there.
-  function onDecided(to: DecideTo): boolean {
-    const order = groups.flatMap((g) => g.rows.map((r) => r.key));
-    const at = order.indexOf(route.key ?? '');
-    if (to === 'decyzja' || at < 0) return false;
-    if (shown.current !== route.key) return true;
-    const next = order[at + 1] ?? order[at - 1] ?? null;
+    if (key === route.key) { focusCard(); return; }
     moved.current = true;
-    if (next || wide) go({ key: next }, true);
+    go({ key }, wide || route.key !== null); // looking around is not a step to take back, opening the card on a phone is
+  }
+
+  function choose(tab: Tab) {
+    setTab(tab);
+    go({ key: wide ? queue(rows, tab, today)[0]?.rows[0]?.key ?? null : null }, true);
+  }
+
+  function onDecide(to: DecideTo): boolean {
+    if (to === 'decyzja' || at < 0) return false;
+    const after = next ?? previous ?? null;
+    moved.current = true;
+    if (after || wide) go({ key: after }, true);
     else closeCard(go);
     return true;
   }
 
-  const card = route.key && <OpenCard {...props} onDecided={onDecided} />;
-  const [nothing, why] = EMPTY[tab];
+  const steps = at >= 0 && <Steps at={at} of={order.length} previous={previous} next={next} onStep={open} />;
+  const [title, why] = EMPTY[tab];
+  const done = tab === 'ocena' ? rows.filter((r) => r.decided_at && warsawDay(r.decided_at) === today).length : 0;
+  const nothing = order.length === 0 && !route.key && (
+    <div className="empty">
+      <CheckIcon />
+      <h2 id={EMPTY_TITLE} tabIndex={-1}>{title}</h2>
+      {done > 0 && <p>Dziś ocenione: {done}</p>}
+      <p>{why}</p>
+    </div>
+  );
   return (
     <>
       <h1 className="vh" tabIndex={-1}>Decyzje</h1>
       <div className="two">
-        <section className="col" aria-label="Kolejka">
+        <section className="queue" aria-label="Kolejka">
           <div className="tabs" role="group" aria-label="Kolejka">
             {TABS.map((t) => (
-              <button key={t} type="button" aria-pressed={t === tab} onClick={() => choose(t)}>
+              <button key={t} type="button" className={isOwner && t === 'zgoda' && count(t) > 0 ? 'mine' : undefined} aria-pressed={t === tab}
+                      onClick={() => choose(t)}>
                 {t === 'ocena' ? 'Do oceny' : t === 'pytanie' ? 'Pytania' : isOwner ? 'Twoja zgoda' : 'Czeka na zgodę'} <b>{count(t)}</b>
               </button>
             ))}
           </div>
-          <div className="list">
+          <div className="list" ref={list}>
             {groups.map(({ group, rows: programmes }) => (
               <section key={group} aria-label={GROUP_PL[group]}>
-                <h2 className="gr">{GROUP_PL[group]}</h2>
+                <h2 className="group">
+                  <span>{GROUP_PL[group]}{(group === 'ciagly' || group === 'nieznany') && <span className="meta">, od najwyżej ocenionych</span>}</span>
+                  {' '}<span className="meta" aria-hidden="true">{programmes.length}</span>
+                </h2>
                 {programmes.map((row) => (
-                  <QueueRow key={row.key} row={row} today={today} current={wide && row.key === route.key} onOpen={() => open(row.key)} />
+                  <ProgrammeTile key={row.key} row={row} today={today} current={wide && row.key === route.key} saving={saving(row.key)}
+                                 onOpen={() => open(row.key)} />
                 ))}
               </section>
             ))}
-            {groups.length === 0 && <div className="empty"><h3 id={EMPTY_TITLE} tabIndex={-1}>{nothing}</h3><p>{why}</p></div>}
+            {!wide && nothing}
           </div>
+          {wide && <ToastSlot docked />}
         </section>
-        {wide && card && (
+        {wide && (route.key ? (
           <article key={route.key} className="card" aria-label="Karta programu"
                    onKeyDown={(e) => { if (e.key === 'Escape') focusRow(route.key); }}>
-            {card}
+            <OpenCard {...props} steps={steps} onDecide={onDecide} />
           </article>
-        )}
+        ) : nothing)}
       </div>
-      {!wide && route.key && <CardPanel programme={route.key} go={go}>{card}</CardPanel>}
+      {!wide && route.key && (
+        <CardPanel programme={route.key} go={go} steps={steps} queue><OpenCard {...props} onDecide={onDecide} /></CardPanel>
+      )}
     </>
-  );
-}
-
-function QueueRow({ row, today, current, onOpen }: { row: ItemRow; today: string; current: boolean; onOpen: () => void }) {
-  return (
-    <button type="button" className="row" data-key={row.key} aria-current={current || undefined} onClick={onOpen}>
-      <span><strong>{row.title}</strong><span>{deadlineShort(row, today)}</span></span>
-      <small><span>{[row.kind && capital(row.kind), amount(row)].filter(Boolean).join(', ')}</span><span className={toneOf(row, today)}>{startText(row, today)}</span></small>
-    </button>
   );
 }

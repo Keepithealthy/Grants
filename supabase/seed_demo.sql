@@ -221,12 +221,16 @@ from grants.item i where i.legacy_key = 'OPP-8001-K';
 
 -- What the import gives besides programmes: a lead known only by name, a programme
 -- somebody typed in before it had a number, a note about an earlier application, a deadline
--- in words, two applications without a programme and a task, which no screen shows.
+-- in words, a call that has not opened yet with everything known about it, two applications without a programme and a
+-- task, which no screen shows.
 update grants.item set seed_owner = 'Osoba z arkusza' where legacy_key = 'OPP-8057-K';
 update grants.item set former_key = 'OWN-0900' where legacy_key = 'OPP-8010-K';
 update grants.item set application_note = 'Złożone w 2025 r. w pierwszym naborze, bez odpowiedzi.' where legacy_key = 'OPP-8056-K';
 update grants.opportunity set scope = 'krajowy', deadline_note = 'Nabór ma ruszyć wiosną, dzień poda operator.' where opp_no = 'OPP-8055';
 update grants.opportunity set deadline_note = 'Wnioski do godz. 12.00.' where opp_no = 'OPP-8056';
+update grants.opportunity set opens_on = private.today() + 9, consortium_text = 'Wymagany partner z innego kraju', trl_text = 'TRL 4–7',
+  obligations_text = 'Trwałość projektu przez 3 lata. Bez pomocy dla firm w trudnej sytuacji finansowej.' where opp_no = 'OPP-8005';
+update grants.item set seed_next_step = 'Napisać do trzech klinik w Czechach' where legacy_key = 'OPP-8005-K';
 
 insert into grants.item (project_id, item_type, legacy_key, title, edition, kind, seed_status, seed_submitted_on, seed_next_step)
 select p.id, v.item_type, v.key, v.title, v.edition, v.kind, v.status, private.today() - v.submitted_ago, v.next_step
