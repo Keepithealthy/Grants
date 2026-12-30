@@ -22,6 +22,17 @@ stack_up() {
   $SUPA start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,studio,mailpit,postgres-meta,supavisor
 }
 
+# The app needs the local stack's address and publishable key. They come from the CLI, so a fresh clone works
+# without app/.env.local. Neither value is printed.
+app_env() {
+  local out
+  out="$($SUPA status -o env 2>/dev/null)" || return 1
+  : "${VITE_SUPABASE_URL:=$(sed -n 's/^API_URL="\(.*\)"$/\1/p' <<<"$out")}"
+  : "${VITE_SUPABASE_PUBLISHABLE_KEY:=$(sed -n 's/^PUBLISHABLE_KEY="\(.*\)"$/\1/p' <<<"$out")}"
+  export VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY
+  [[ -n "$VITE_SUPABASE_URL" && -n "$VITE_SUPABASE_PUBLISHABLE_KEY" ]]
+}
+
 in_app() { (cd "$ROOT/app" && "$@"); }
 
 # Some machines already ship a Chromium; point Playwright at it rather than downloading a second one.
@@ -40,6 +51,7 @@ else
 fi
 
 if [[ -d app ]]; then
+  step "app: address and key of the local stack" app_env
   [[ -d app/node_modules ]] || step "app: npm ci" in_app npm ci
   step "app: typecheck" in_app npm run typecheck
   step "app: lint" in_app npm run lint

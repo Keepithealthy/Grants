@@ -26,8 +26,8 @@ export const ERR = {
 export type ErrorCode = (typeof ERR)[keyof typeof ERR];
 
 export const ERROR_TEXT_PL: Record<ErrorCode, string> = {
-  not_a_member: 'To konto nie ma dostępu. Poproś właścicielkę o dopisanie Twojego adresu.',
-  not_an_owner: 'Tę operację może wykonać tylko właścicielka.',
+  not_a_member: 'To konto nie ma dostępu. Poproś Jana o dopisanie Twojego adresu.',
+  not_an_owner: 'To może zrobić tylko Jan.',
   unknown_project: 'Nie znaleziono tej przestrzeni pracy.',
   unknown_item: 'Nie znaleziono tej pozycji — mogła zostać usunięta. Odśwież widok.',
   unknown_field: 'Tego pola nie da się zapisać z poziomu aplikacji.',

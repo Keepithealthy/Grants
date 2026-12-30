@@ -36,7 +36,7 @@ export function LoginScreen({ refusal }: { refusal?: string | null }) {
         <button className="btn btn-primary" type="submit" disabled={busy}>
           {busy ? 'Loguję…' : 'Zaloguj'}
         </button>
-        <p className="login-foot">Konta zakłada właścicielka. Rejestracji nie ma.</p>
+        <p className="login-foot">Konta zakłada Jan. Rejestracji nie ma.</p>
       </form>
     </main>
   );
