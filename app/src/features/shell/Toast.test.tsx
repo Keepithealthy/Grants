@@ -4,7 +4,10 @@ import { ToastProvider, ToastSlot, useToast } from './Toast';
 
 function Buttons({ undo }: { undo?: () => void }) {
   const toast = useToast();
-  return <button onClick={() => toast.show('Zapisano', undo)}>zapisz</button>;
+  return <>
+    <button onClick={() => toast.show('Zapisano', undo)}>zapisz</button>
+    <button onClick={() => toast.fail('Brak połączenia. Nic nie zostało zapisane.')}>zepsuj</button>
+  </>;
 }
 
 describe('the message after an action', () => {
@@ -42,6 +45,19 @@ describe('the message after an action', () => {
     fireEvent.blur(screen.getByText('Cofnij'));
     act(() => vi.advanceTimersByTime(7100));
     expect(screen.queryByText('Cofnij')).toBeNull();
+  });
+
+  it('stays when something was not saved, until somebody closes it or does something else', () => {
+    render(<ToastProvider><Buttons /><ToastSlot /></ToastProvider>);
+    fireEvent.click(screen.getByText('zepsuj'));
+    fireEvent.mouseLeave(screen.getByText(/Brak połączenia/));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByText('Brak połączenia. Nic nie zostało zapisane.')).toBeTruthy();
+    fireEvent.click(screen.getByText('Zamknij'));
+    expect(screen.getByRole('status').textContent).toBe('');
+    fireEvent.click(screen.getByText('zepsuj'));
+    save();
+    expect(screen.getByRole('status').textContent).toBe('Zapisano');
   });
 
   it('shows in the open card, where the page behind cannot be reached', () => {

@@ -4,6 +4,7 @@ import { formatRoute, useRoute } from './lib/route';
 import type { View } from './lib/route';
 import { supabaseConfigured } from './lib/supabase';
 import { warsawToday } from './lib/queue';
+import { DecidingProvider, useDecidingValue } from './data/deciding';
 import { useItems } from './data/grants';
 import { useAuth } from './features/auth/AuthProvider';
 import { LoginScreen } from './features/auth/LoginScreen';
@@ -53,6 +54,7 @@ const clock = new Intl.DateTimeFormat('pl-PL', { hour: 'numeric', minute: '2-dig
 function Workspace({ member, onSignOut }: { member: MemberRow; onSignOut: () => void }) {
   const [route, go] = useRoute(member.projects);
   const items = useItems(route.project);
+  const deciding = useDecidingValue(route, go);
   const isOwner = member.role === 'owner';
 
   // An address of a project this person cannot see, or a mistyped one, does not stay in the bar.
@@ -85,7 +87,7 @@ function Workspace({ member, onSignOut }: { member: MemberRow; onSignOut: () => 
       {items.isRefetchError && (
         <p className="stale" role="status">Nie udało się odświeżyć. Dane z godz. {clock.format(items.dataUpdatedAt)}.</p>
       )}
-      {screen}
+      <DecidingProvider value={deciding}>{screen}</DecidingProvider>
     </Shell>
   );
 }

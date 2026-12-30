@@ -6,7 +6,7 @@ import { ago, decisionText, warsawDay } from '../../lib/queue';
 
 const text = (h: HistoryRow): string => {
   if (h.kind === 'opinia' || h.kind === 'odpowiedz') return h.body ?? '';
-  return h.kind === 'cofniecie' ? 'Cofa decyzję' : decisionText(h.to_status, h.body);
+  return h.kind === 'cofniecie' ? 'Cofa decyzję' : decisionText(h.to_status, h.body, h.from_status);
 };
 
 export function History({ project, row, today }: { project: ProjectCode; row: ItemRow; today: string }) {

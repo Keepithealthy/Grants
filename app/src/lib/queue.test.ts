@@ -238,5 +238,6 @@ describe('what somebody decided', () => {
     expect(decisionText('odpuszczone', null)).toBe('Odpuszczamy');
     expect(decisionText('decyzja', null)).toBe('Wraca do oceny');
     expect(decisionText('zlozone', null)).toBe('Etap: złożone');
+    expect(decisionText('przygotowanie', 'Jan', 'zlozone')).toBe('Etap: w przygotowaniu');
   });
 });

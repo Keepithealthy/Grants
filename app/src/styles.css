@@ -44,7 +44,7 @@ textarea{height:auto;padding:6px 8px;resize:vertical;min-height:48px;display:blo
 input[type=checkbox]{width:14px;height:14px;padding:0;margin:0;accent-color:var(--p7)}
 
 
-.app{flex:1;min-height:0;display:grid;grid-template-columns:184px minmax(0,1fr)}
+.app{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr)/184px minmax(0,1fr)}
 aside{background:var(--side);color:#a8b5ae;padding:14px 8px 10px;display:flex;flex-direction:column;gap:12px}
 .brand{font:700 17px/1 var(--serif);color:#fff;padding:0 8px}
 aside select{background:#1f2c26;border-color:#3a4841;color:#fff}
@@ -219,10 +219,11 @@ td select{height:34px;font-size:14px}
 .me button:hover{text-decoration:underline;text-underline-offset:2px}
 .stale{padding:5px var(--x);border-bottom:1px solid var(--line);background:#fdf3dc;color:var(--warn);font-size:var(--fs-s)}
 .b[aria-disabled=true]{cursor:default}
+.says{flex-wrap:wrap}.says b,.full b{font-weight:600}.says select{width:auto}
 .note{display:block}
 dl.one{grid-template-columns:auto 1fr}
 .talk b{font-weight:600}
 .cols.past{display:block}
 h1[tabindex],h3[tabindex],.empty[tabindex]{outline:0}
 @media(max-width:1023px){.me{order:4;padding:0}.me span{display:none}}
-@media(max-width:699px){.top h1:not(.keep){display:block;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.me button{min-height:34px}}
+@media(max-width:699px){.says b{flex-basis:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.top h1:not(.keep){display:block;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.me button{min-height:34px}}

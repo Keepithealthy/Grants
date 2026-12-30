@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ItemRow } from '../../lib/contract';
+import { useDeciding } from '../../data/deciding';
+import type { DecideTo, ItemRow } from '../../lib/contract';
 import { focusCard, focusRow } from '../../lib/focus';
 import { GROUP_PL, amount, capital, deadlineShort, queue, startText, toneOf } from '../../lib/queue';
+import { closeCard } from '../../lib/route';
 import { useWide } from '../../lib/useWide';
 import { CardPanel } from '../card/CardPanel';
 import { OpenCard } from '../card/OpenCard';
@@ -17,6 +19,9 @@ const EMPTY: Record<Tab, [string, string]> = {
   pytanie: ['Brak otwartych pytań', 'Programy trafiają tu z oceny.'],
 };
 
+const EMPTY_TITLE = 'queue-empty';
+const focusEmpty = () => document.getElementById(EMPTY_TITLE)?.focus({ preventScroll: true });
+
 /**
  * The queue beside the open card. The card always shows the programme from the address, whatever happens to it: only a
  * choice, the person's own decision or another screen changes it, never a refresh.
@@ -25,12 +30,14 @@ export function DecisionsScreen(props: ScreenProps) {
   const { rows, today, route, go, isOwner } = props;
   const wide = useWide();
   const [tab, setTab] = useState<Tab>('ocena');
-  const [aligned, setAligned] = useState<string | null>(null);
+  const { returned } = useDeciding();
+  const [aligned, setAligned] = useState('');
   const moved = useRef(false);
 
   // A programme opened from a link, or brought back, is shown in the tab it waits in.
-  if (route.key !== aligned) {
-    setAligned(route.key);
+  const opened = `${route.key} ${returned}`;
+  if (opened !== aligned) {
+    setAligned(opened);
     const state = rows.find((r) => r.key === route.key)?.state;
     if (isTab(state) && state !== tab) setTab(state);
   }
@@ -41,9 +48,14 @@ export function DecisionsScreen(props: ScreenProps) {
 
   useEffect(() => { if (wide && !route.key && first) go({ key: first }, true); }, [wide, route.key, first, go]);
   useEffect(() => {
-    if (moved.current && wide) focusCard();
+    if (moved.current) (route.key ? focusCard : focusEmpty)();
     moved.current = false;
-  }, [route.key, wide]);
+  }, [route.key]);
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    shown.current = route.key;
+    return () => { shown.current = null; };
+  }, [route.key]);
 
   function open(key: string) {
     if (key === route.key) focusCard();
@@ -58,7 +70,20 @@ export function DecisionsScreen(props: ScreenProps) {
     go({ key: wide ? queue(rows, next, today)[0]?.rows[0]?.key ?? null : null }, true);
   }
 
-  const card = route.key && <OpenCard {...props} />;
+  // Taken from the order on screen when the button was pressed. Somebody who has moved on by themselves stays there.
+  function onDecided(to: DecideTo): boolean {
+    const order = groups.flatMap((g) => g.rows.map((r) => r.key));
+    const at = order.indexOf(route.key ?? '');
+    if (to === 'decyzja' || at < 0) return false;
+    if (shown.current !== route.key) return true;
+    const next = order[at + 1] ?? order[at - 1] ?? null;
+    moved.current = true;
+    if (next || wide) go({ key: next }, true);
+    else closeCard(go);
+    return true;
+  }
+
+  const card = route.key && <OpenCard {...props} onDecided={onDecided} />;
   const [nothing, why] = EMPTY[tab];
   return (
     <>
@@ -81,7 +106,7 @@ export function DecisionsScreen(props: ScreenProps) {
                 ))}
               </section>
             ))}
-            {groups.length === 0 && <div className="empty"><h3 id="queue-empty" tabIndex={-1}>{nothing}</h3><p>{why}</p></div>}
+            {groups.length === 0 && <div className="empty"><h3 id={EMPTY_TITLE} tabIndex={-1}>{nothing}</h3><p>{why}</p></div>}
           </div>
         </section>
         {wide && card && (

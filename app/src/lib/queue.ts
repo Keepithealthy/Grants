@@ -217,7 +217,8 @@ export function resultText(status: Status | null): string {
 }
 
 /** A decision in words, for the history and for the message after it; `detail` is what the history keeps with it. */
-export function decisionText(to: Status | null, detail: string | null): string {
+export function decisionText(to: Status | null, detail: string | null, from: Status | null = null): string {
+  if (to === 'przygotowanie' && (from === 'zlozone' || from === 'przyznane' || from === 'odrzucone')) return 'Etap: w przygotowaniu';
   switch (to) {
     case 'nie': return `Nie dla nas${detail ? `, ${inline(detail)}` : ''}`;
     case 'wyjasnic': return `Pytanie do Claude${detail ? `: ${detail}` : ''}`;

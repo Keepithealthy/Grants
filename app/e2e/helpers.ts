@@ -34,3 +34,8 @@ export const field = (page: Page, name: string): Locator =>
 export const listed = (page: Page, heading: string): Locator =>
   card(page).locator('section', { has: page.getByRole('heading', { name: heading }) }).getByRole('listitem');
 export const title = (page: Page): Locator => card(page).getByRole('heading', { level: 2 });
+export const bar = (page: Page): Locator => card(page).getByRole('region', { name: 'Decyzja' });
+export const press = (page: Page, name: string) => bar(page).getByRole('button', { name, exact: true }).click();
+/** The message after an action. */
+export const message = (page: Page): Locator => page.getByRole('status').locator('.toast');
+export const countOf = async (page: Page, name: string): Promise<number> => Number(await tab(page, name).locator('b').innerText());

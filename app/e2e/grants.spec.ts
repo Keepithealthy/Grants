@@ -57,6 +57,13 @@ test.describe('navigation', () => {
   });
 });
 
+test('a short card reaches the bottom of the window', async ({ page }) => {
+  await signIn(page, 'owner', '#/kih/decyzje/OPP-8010-K');
+  await expect(page.getByRole('article')).toBeVisible();
+  const bottom = await page.locator('main').evaluate((main) => main.getBoundingClientRect().bottom - window.innerHeight);
+  expect(Math.round(bottom)).toBe(0);
+});
+
 test.describe('when something breaks', () => {
   test('an expired session leads to sign-in, says so, and comes back to the same place', async ({ page }) => {
     await signIn(page, 'member', '#/kih/terminy');

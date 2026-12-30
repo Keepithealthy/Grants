@@ -1,0 +1,89 @@
+/**
+ * What happens around a decision on every screen: the message, the way back and the reason when nothing was saved. Lives
+ * in the workspace, not on a screen, because "Cofnij" stays in reach after the screen that offered it is gone.
+ */
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useToast } from '../features/shell/Toast';
+import { ApiError } from '../lib/api';
+import type { DecideTo, ItemRow, PersonRow } from '../lib/contract';
+import { CARD_TITLE, afterRender, focusCard, focusHeading } from '../lib/focus';
+import { decisionText, inline, resultText } from '../lib/queue';
+import type { Go, Route } from '../lib/route';
+import { useCurrentItems, useDecide } from './grants';
+import type { Seen } from './grants';
+
+export interface Extra { reason?: string; question?: string; person?: PersonRow }
+
+export interface Deciding {
+  /** Resolves after the list has been read again, to whether the decision was saved. */
+  decide(rows: (Seen & Pick<ItemRow, 'title' | 'status'>)[], to: DecideTo, extra?: Extra): Promise<boolean>;
+  pending: boolean;
+  /** Grows when this person brings a programme back, so the queue can show the tab it waits in now. */
+  returned: number;
+}
+
+const Context = createContext<Deciding | null>(null);
+export const DecidingProvider = Context.Provider;
+
+export function useDeciding(): Deciding {
+  const value = useContext(Context);
+  if (!value) throw new Error('useDeciding poza DecidingProvider');
+  return value;
+}
+
+/** What to say about programmes sent back to the queue: one whose deadline has passed does not go there. */
+function backText(rows: ItemRow[]): string {
+  const passed = rows.filter((r) => r.state === 'minal'), waiting = rows.length - passed.length;
+  const why = passed.every((r) => r.deadline_on) ? 'termin minął' : 'nabór zamknięty';
+  if (rows.length === 1) return passed.length ? `${why}, zostaje w Programach` : 'wraca do oceny';
+  return [waiting && `wraca do oceny: ${waiting}`, passed.length && `${why}, zostaje w Programach: ${passed.length}`].filter(Boolean).join(', ');
+}
+
+export function useDecidingValue(route: Route, go: Go): Deciding {
+  const { decide, undo, pending } = useDecide(route.project);
+  const current = useCurrentItems(route.project);
+  const toast = useToast();
+  const [returned, setReturned] = useState(0);
+  const now = useRef(route);
+  useEffect(() => { now.current = route; }, [route]);
+
+  return useMemo(() => {
+    const { project } = route;
+
+    const tell = (error: unknown) => {
+      if (!(error instanceof ApiError)) throw error;
+      toast.fail(error.message);
+    };
+
+    async function takeBack(keys: string[]) {
+      try {
+        if (await undo(keys) === null) return;
+      } catch (error) { tell(error); return; }
+      setReturned((n) => n + 1);
+      const [key] = keys, here = now.current;
+      if (keys.length === 1 && key && here.view === 'decyzje' && here.project === project) go({ key }, here.key !== null);
+      afterRender(() => (document.getElementById(CARD_TITLE) ? focusCard() : focusHeading()));
+    }
+
+    return {
+      pending,
+      returned,
+      async decide(rows, to, { reason, question, person } = {}) {
+        const keys = rows.map((r) => r.key);
+        try {
+          if (await decide(rows, to, { reason, question, person: person?.id }) === null) return false;
+        } catch (error) { tell(error); return false; }
+
+        const [only] = rows;
+        const stage = rows.every((r) => r.state === 'w_toku' || r.state === 'zakonczone');
+        const what = to === 'decyzja' ? backText(current().filter((r) => keys.includes(r.key)))
+          : stage ? inline(resultText(to === 'cofnij' ? null : to))
+            : inline(decisionText(to === 'cofnij' ? null : to, to === 'nie' ? reason ?? null : person?.name ?? null));
+        toast.show(rows.length === 1 && only ? `${only.title}: ${what}` : `Zapisano, zaznaczonych: ${rows.length}${to === 'decyzja' ? `, ${what}` : ''}`,
+          () => void takeBack(keys));
+        if (to === 'decyzja') setReturned((n) => n + 1);
+        return true;
+      },
+    };
+  }, [route, go, decide, undo, pending, current, toast, returned]);
+}

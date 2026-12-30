@@ -11,3 +11,6 @@ export function focusRow(key: string | null) {
   if (row) row.focus();
   else focusHeading();
 }
+
+/** After the screen has been drawn with whatever has just been saved. */
+export const afterRender = (move: () => void) => { setTimeout(move); };
