@@ -107,6 +107,12 @@ test.describe('shared link', () => {
     await expect(rowOf(page, 'Stypendium Założyciele Jutra')).toHaveAttribute('aria-current', 'true');
   });
 
+  test('a link sent before the programme got its number still opens it', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/programy/OWN-0900');
+    await expect(title(page)).toHaveText('Stypendium Założyciele Jutra');
+    await expect(page).toHaveURL(/#\/kih\/programy\/OPP-8010-K$/);
+  });
+
   test('an unknown programme and one in a project the reader cannot see look the same', async ({ page }) => {
     await signIn(page, 'member', '#/kih/programy/OPP-9999-K');
     await expect(page.getByRole('dialog')).toContainText('Nie ma takiego programu w tym projekcie.');

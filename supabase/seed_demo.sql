@@ -219,9 +219,11 @@ insert into grants.item (project_id, item_type, legacy_key, title, edition, seed
 select i.project_id, 'zgloszenie', 'APP-8001', i.title, 'poprzednia edycja', 'odrzucone', private.today() - 340, i.id
 from grants.item i where i.legacy_key = 'OPP-8001-K';
 
--- What the import gives besides programmes: a lead known only by name, a note about an earlier application, a deadline
+-- What the import gives besides programmes: a lead known only by name, a programme
+-- somebody typed in before it had a number, a note about an earlier application, a deadline
 -- in words, two applications without a programme and a task, which no screen shows.
 update grants.item set seed_owner = 'Osoba z arkusza' where legacy_key = 'OPP-8057-K';
+update grants.item set former_key = 'OWN-0900' where legacy_key = 'OPP-8010-K';
 update grants.item set application_note = 'Złożone w 2025 r. w pierwszym naborze, bez odpowiedzi.' where legacy_key = 'OPP-8056-K';
 update grants.opportunity set scope = 'krajowy', deadline_note = 'Nabór ma ruszyć wiosną, dzień poda operator.' where opp_no = 'OPP-8055';
 update grants.opportunity set deadline_note = 'Wnioski do godz. 12.00.' where opp_no = 'OPP-8056';

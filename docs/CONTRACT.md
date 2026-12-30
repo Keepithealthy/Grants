@@ -12,7 +12,7 @@ raises `unknown_project`, the same as one that does not exist.
 
 | directory | owned by | rule |
 |---|---|---|
-| `supabase/migrations/` | database work | append-only; never edit a migration that has been pushed |
+| `supabase/migrations/` | database work | append-only; never edit a migration the cloud database has run |
 | `supabase/tests/` | database work | one pgTAP file per section of this contract |
 | `scripts/import/` | the import | writes import-owned columns only |
 | `docs/` | specification | this file and the app's typed contract change in the same commit |
@@ -48,10 +48,13 @@ missing_info, url, doc_url, verification, checked_on, applies_to, sort_score, fi
 why, blocker, application_note, status, priority, working_deadline, next_step, next_step_due, owner,
 owner_before, note, folder_url, reason, submitted_on, pinned, reviewed_at, handed_over_at, handover_text,
 added_by_hand, changed_at, related_key, steps (jsonb), links (jsonb), state, start_by, effort_days, value_score,
-previous_deadline_on, new_edition, question, owner_id, decided_at, decided_by_name, past_applications (jsonb)`
+previous_deadline_on, new_edition, question, owner_id, decided_at, decided_by_name, past_applications (jsonb),
+former_key`
 
 - `state`: what the screen shows, see `docs/DATA_MODEL.md` section 3. Null only for a task.
-- `start_by`: the last day work can start; null without a deadline or an effort.
+- `start_by`: the last day work can start; null without a deadline or an effort. It counts back from the deadline, or
+  from `opens_on` while that is still ahead and `deadline_note` starts with *Decyduje kolejność zgłoszeń*.
+- `former_key`: the `OWN-` key a programme had before the import took it over. A link with it still opens the programme.
 - `owner`: the name of the person who leads (`owner_id`), or the name from the import while nobody does.
 - `new_edition`: a finished programme whose call has reopened since.
 - `past_applications`: applications filed in this programme, newest first:
@@ -152,6 +155,7 @@ with `zapowiedziany` or `cykliczny`, never with `zakończony`. On top of the das
 | key | on | goes to |
 |---|---|---|
 | `naklad_dni` | programme | `opportunity.effort_days`, working days |
+| `termin_opis` starting with *Decyduje kolejność zgłoszeń* | programme | `opportunity.deadline_note`; `start_by` then counts from `otwarcie` |
 | `wartosc_pkt` | programme | `item.value_score`, 0–5 |
 | `zlozono0` | application | `item.seed_submitted_on` |
 | `powiazany` | task, application | `item.related_item_id`: the programme it belongs to or was filed in |
@@ -175,3 +179,10 @@ the errors below. The first two arrive together, joined with `; `, so consent co
 | `unknown_project: x`, `unknown_item: KEY` | a project or a programme we do not have | no |
 | `bad_value: KEY` | a row that cannot be read: a name, a date or a number is wrong, a row is keyed `OWN-…`, or a `ref` is used for two answers | no |
 | `bad_value: opportunity_call_state_check` | a word outside its vocabulary; the name says which | no |
+
+## 6. The backup
+
+`private.backup() → jsonb` returns what people did: members and their access, decisions, opinions, notes, programmes
+typed in, and the moments that wake an observed programme. Facts the import brings back are left out, and so are accounts.
+`private.restore(jsonb)` puts such a copy into a database with the migrations and nothing else (`not_empty` otherwise).
+Then load the newest export: the list looks exactly as it did. Only the database owner may run either.

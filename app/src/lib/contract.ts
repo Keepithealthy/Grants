@@ -130,6 +130,8 @@ export interface ItemRow {
   decided_at: string | null;
   decided_by_name: string | null;
   past_applications: PastApplication[];
+  /** The key from before the import recognised a programme somebody typed in; links with it still open the programme. */
+  former_key: string | null;
 }
 
 export interface PastApplication {

@@ -223,7 +223,8 @@ begin
        where o.id = v_opportunity and own.id = r.own_opportunity;
     end if;
     update grants.item i
-       set legacy_key = r.legacy_key, added_by_hand = false, opportunity_id = coalesce(v_opportunity, i.opportunity_id)
+       set legacy_key = r.legacy_key, former_key = i.legacy_key, added_by_hand = false,
+           opportunity_id = coalesce(v_opportunity, i.opportunity_id)
      where i.id = r.own_id;
     if v_opportunity is not null then
       delete from grants.opportunity o where o.id = r.own_opportunity and o.opp_no is null;

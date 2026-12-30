@@ -78,6 +78,18 @@ karcie programu. Przy programach w toku i zakończonych ten przycisk masz tylko 
 - **Projekt Supabase na darmowym planie zasypia** po tygodniu bez ruchu. Przed wdrożeniem trzeba to rozwiązać
   (RPWZL-CRM robi to zaplanowanym zapytaniem co kilka dni).
 
+## Nowa osoba
+
+1. W Supabase wejdź w *Authentication → Users → Add user*, wpisz adres i hasło (co najmniej 12 znaków) i zaznacz
+   *Auto confirm user*. Hasło przekaż tej osobie osobiście.
+2. Napisz do Claude'a, kto to jest i które projekty ma widzieć: Keep It Healthy, Senior czy oba. Claude wpisze to na listę
+   osób. Bez tego wpisu samo konto nic nie pokazuje.
+
+Gdy ktoś odchodzi, usuń jego konto w tym samym miejscu i napisz do Claude'a, żeby zabrał dostęp. Decyzje i opinie zostają.
+
 ## Kopia zapasowa
 
-Do opisania przed uruchomieniem. Dziś wszystkie dane są odtwarzalne z importu.
+Darmowy Supabase nie robi kopii. Kopia aplikacji obejmuje to, co wpisali ludzie: decyzje, opinie, notatki, programy
+dodane ręcznie i listę osób z dostępem. Same fakty o programach odtwarza ostatnia baza badawcza. Kopię i odtworzenie
+robi Claude na Twoją prośbę; codzienne kopie dojdą razem z automatyzacją. Odtworzenie sprawdziliśmy na prawdziwych
+danych: lista, historia i opinie wróciły bez różnic.

@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build:cloud": "VITE_SUPABASE_URL=https://uxoxscvlqvhwnnclonph.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_LCuat4pD_s3X1Xck-lc98Q_qq2ST47_ npm run build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",

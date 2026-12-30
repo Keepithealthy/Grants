@@ -36,6 +36,8 @@ alter table grants.item
   -- written by the import only
   add column value_score       smallint check (value_score between 0 and 5),
   add column seed_submitted_on date,
+  -- the key a programme had while a person's row stood for it; links sent then still open it
+  add column former_key        text,
   -- written by a person only
   add column question          text check (length(question) <= 1000),
   add column owner_id          uuid references grants.member(id),

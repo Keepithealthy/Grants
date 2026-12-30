@@ -65,9 +65,11 @@ function Workspace({ member, onSignOut }: { member: MemberRow; onSignOut: (why?:
   const isOwner = member.role === 'owner';
   const today = warsawToday();
 
-  // An address of a project this person cannot see, or a mistyped one, does not stay in the bar. The address as it is
-  // now, not `route`: the screen may have written the first programme into it a moment ago.
-  useEffect(() => { go({}, true); }, [route, go]);
+  const renamed = items.data?.find((i) => route.key && i.former_key === route.key)?.key;
+
+  // An address of a project this person cannot see, a mistyped one, or one with a programme's old key does not stay in
+  // the bar. The address as it is now, not `route`: the screen may have written the first programme into it a moment ago.
+  useEffect(() => { go(renamed ? { key: renamed } : {}, true); }, [route, go, renamed]);
 
   /** What has just been decided is saved first, under the name of the person who decided it. */
   async function leave() {

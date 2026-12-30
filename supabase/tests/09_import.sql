@@ -1,7 +1,7 @@
 -- Loading facts: a repeated load changes nothing, a new fact never touches a person's work, and a suspicious
 -- load is refused as a whole.
 begin;
-select plan(101);
+select plan(105);
 
 insert into grants.member (id, email, name, role, auth_id) values
   ('11111111-1111-1111-1111-111111111111', 'jan@example.test',  'Jan Testowy', 'owner',
@@ -70,6 +70,15 @@ select is((select links from api.items('alfa') where key = 'OPP-9101-K'),
   '[{"key":"OPP-9102-K","type":"synergia","note":"razem"}]'::jsonb, 'links between programmes are loaded');
 select results_eq($$ select name, purpose, usefulness, opportunity_keys from api.resources('alfa') $$,
   $$ values ('Hub', 'kontakt', 2::smallint, array['OPP-9101-K']) $$, 'and resources');
+
+-- ---- first come, first served: the work has to be done by the day the call opens
+select pg_temp.edit('OPP-9104-K', jsonb_build_object('otwarcie', private.today() + 20, 'termin_opis', 'Decyduje kolejność zgłoszeń: wniosek gotowy na otwarcie.'));
+select pg_temp.edit('OPP-9106-K', jsonb_build_object('otwarcie', private.today() + 20));
+select pg_temp.edit('OPP-9107-K', jsonb_build_object('otwarcie', private.today() - 1, 'termin_opis', 'Decyduje kolejność zgłoszeń.'));
+select pg_temp.load();
+select is((select start_by from api.items('alfa') where key = 'OPP-9104-K'), private.today() + 20 - 11, 'the opening counts when the order of applications decides');
+select is((select start_by from api.items('alfa') where key = 'OPP-9106-K'), private.today() + 30 - 11, 'in any other call the deadline counts');
+select is((select start_by from api.items('alfa') where key = 'OPP-9107-K'), private.today() + 30 - 11, 'and so it does once the call is open');
 
 -- ---- people's work stays
 select pg_temp.yesterday();
@@ -244,6 +253,7 @@ select results_eq($$ select key, title, state, added_by_hand, fit from api.items
   $$ values ('OPP-9120-K', 'Pełna nazwa', 'obserwujemy', false, 5::smallint) $$, 'with its number, its facts and the decision made before');
 select is((select count(*)::int from api.history('alfa', 'OPP-9120-K')), 2, 'and its opinion and history');
 select is(pg_temp.load(), (select r from zero), 'taking over happens once');
+select is((select former_key from api.items('alfa') where key = 'OPP-9120-K'), (select a from own), 'a link sent under the old key still finds it');
 
 insert into grants.opportunity (opp_no, name) values ('OPP-9121', 'Z drugiego projektu');
 insert into grants.item (project_id, item_type, legacy_key, title, opportunity_id)

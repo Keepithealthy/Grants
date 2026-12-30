@@ -146,7 +146,7 @@ returns table (
   related_key text, steps jsonb, links jsonb,
   state text, start_by date, effort_days numeric, value_score smallint,
   previous_deadline_on date, new_edition boolean, question text, owner_id uuid,
-  decided_at timestamptz, decided_by_name text, past_applications jsonb
+  decided_at timestamptz, decided_by_name text, past_applications jsonb, former_key text
 )
 language plpgsql
 security definer
@@ -194,7 +194,9 @@ begin
       where l.from_item_id = i.id
     ), '[]'::jsonb),
     w.state,
-    private.start_by(w.deadline_on, o.effort_days),
+    -- first come, first served: the work has to be ready when the call opens
+    private.start_by(case when o.deadline_note like 'Decyduje kolejność zgłoszeń%' and o.opens_on >= v_today
+                          then o.opens_on else w.deadline_on end, o.effort_days),
     o.effort_days, i.value_score, o.previous_deadline_on,
     coalesce(w.state = 'zakonczone'
              and private.reopened(o, private.decided_since(i), v_today), false),
@@ -217,7 +219,8 @@ begin
         where i.item_type = 'program' and c.kind = 'decyzja' and c.from_status in ('przyznane', 'odrzucone')
           and c.to_status in ('decyzja', 'przygotowanie') and c.next_kind is distinct from 'cofniecie'
       ) a
-    ), '[]'::jsonb)
+    ), '[]'::jsonb),
+    i.former_key
   from grants.item i
   left join grants.opportunity o on o.id = i.opportunity_id
   left join grants.item r on r.id = i.related_item_id
