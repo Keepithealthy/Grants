@@ -229,4 +229,13 @@ dl.one{grid-template-columns:auto 1fr}
 h1[tabindex],h3[tabindex],.empty[tabindex]{outline:0}
 @media(min-width:700px){.pk{table-layout:fixed}.pk th:nth-child(3){width:20%}.pk th:nth-child(4){width:24%}.pk th:nth-child(5){width:138px}.pk th:nth-child(6){width:206px}.pk td:nth-child(n+3){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @media(max-width:1023px){.me{order:4;padding:0}.me span{display:none}}
-@media(max-width:699px){.says b{flex-basis:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.top h1:not(.keep){display:block;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.me button{min-height:34px}}
+@media(max-width:699px){
+.says b{flex-basis:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.top h1:not(.keep){display:block;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+/* a thumb needs 38 px, also where the mock-up had less */
+aside{padding-block:5px}aside select,aside .add,.tabs button,td select{height:var(--ctl)}
+.me button,.a,.toast button{min-height:var(--ctl)}.a{padding-block:0}
+.ck,td .n{min-height:var(--ctl)}tr{padding-block:1px 7px}
+.wt tr{grid-template-columns:minmax(0,1fr) auto}.wt td:nth-child(3){order:2}.wt td:nth-child(4){grid-column:1/-1}
+.wt td.none{display:none}
+}

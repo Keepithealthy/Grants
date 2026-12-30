@@ -22,8 +22,8 @@ export function ProgressScreen({ rows, today, route, go, isOwner }: ScreenProps)
                 <td><button type="button" className="n" data-key={row.key} onClick={() => go({ key: row.key })}>{row.title}</button></td>
                 <td><LeadSelect project={route.project} row={row} isOwner={isOwner} /></td>
                 <td><StageSelect row={row} isOwner={isOwner} label={`Etap: ${row.title}`} /></td>
-                <td className={`nw ${toneOf(row, today)}`}>{row.item_type === 'program' ? deadlineCell(row, today) : '–'}</td>
-                <td>{row.next_step ?? '–'}</td>
+                {row.item_type === 'program' ? <td className={`nw ${toneOf(row, today)}`}>{deadlineCell(row, today)}</td> : <td className="none">–</td>}
+                {row.next_step ? <td>{row.next_step}</td> : <td className="none">–</td>}
               </tr>
             ))}
           </tbody>

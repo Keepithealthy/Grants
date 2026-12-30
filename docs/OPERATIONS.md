@@ -1,7 +1,7 @@
 # Instrukcja dla właściciela — Grants
 
 **Stan: w budowie, aplikacja nie jest jeszcze opublikowana.** Projekt w chmurze (Supabase) istnieje i jest połączony
-z repozytorium. Gotowa jest nowa baza; ekrany z zaakceptowanej makiety powstają w następnym etapie.
+z repozytorium. Gotowa jest nowa baza i ekrany z zaakceptowanej makiety, na razie na wymyślonych danych.
 
 ## Czym to jest
 
@@ -22,6 +22,29 @@ projektu: odrzucić, zadać pytanie, zaproponować, odłożyć na później, dop
 
 Żeby dodać osobę albo zmienić jej dostęp, poproś o to Claude'a: podaj adres e-mail, imię i projekty.
 
+## Ekrany
+
+**Decyzje.** Po lewej kolejka: najpierw to, co trzeba zacząć najwcześniej. Po prawej karta programu, a na telefonie karta
+otwiera się na całym ekranie. Odpowiadasz na dwa pytania: „Dla nas?" i „Warto?". Po decyzji od razu otwiera się następny
+program. Czerwony napis oznacza za mało czasu na przygotowanie, żółty, że zacząć trzeba w ciągu tygodnia. „Nie wiem"
+przekazuje pytanie Claude'owi. Opinie widzi każdy, kto ma dostęp do projektu.
+
+**Terminy.** Najbliższe 90 dni. Pasek to czas na przygotowanie, kreska to termin naboru. Na dole nabory ciągłe i takie,
+których terminu jeszcze nie znamy.
+
+**W toku.** To, co bierzemy: kto prowadzi, na jakim etapie i jaki jest następny krok. Prowadzącego zmieniasz Ty, etap może
+zmienić każdy. Program z wynikiem znika stąd i jest w Programach, pod stanem „Zakończone".
+
+**Programy.** Wszystkie programy z wyszukiwarką, także bez polskich liter. Można zaznaczyć kilka i odrzucić je jednym
+powodem. „Odrzucone przez Claude" pokazuje to, co Claude odrzucił wstępnie: przywróć, co odrzucił za szybko, resztę
+potwierdź.
+
+**Dodaj program.** Wystarczy nazwa. Jeśli taki program już jest na liście, aplikacja pokaże który i w jakim jest stanie.
+
+Adres w przeglądarce prowadzi zawsze do otwartego programu, więc link do karty można wysłać drugiej osobie. Gdy ktoś
+zmieni program w chwili, gdy go oceniasz, aplikacja niczego nie nadpisze i pokaże aktualny stan. Każdy błąd zapisu
+zostaje na ekranie, dopóki go nie zamkniesz.
+
 ## Co znaczą stany
 
 | na ekranie | co oznacza |
@@ -37,7 +60,8 @@ projektu: odrzucić, zadać pytanie, zaproponować, odłożyć na później, dop
 | Odrzucone przez Claude | wstępnie odrzucone przy wczytywaniu; można przywrócić |
 | Minął | nikt nie zdecydował przed terminem |
 
-Własną decyzję można cofnąć przez 15 minut.
+Własną decyzję cofa przycisk „Cofnij" w komunikacie, który widać przez 7 sekund. Później służy do tego „Zmień decyzję" na
+karcie programu.
 
 ## Zasady, o których warto wiedzieć
 

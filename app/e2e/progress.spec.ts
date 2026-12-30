@@ -4,8 +4,10 @@ import { ACCOUNTS, line, message, signIn } from './helpers';
 test.describe('in progress', () => {
   test('lists what we take, preparation first, with who leads and the next step', async ({ page }) => {
     await signIn(page, 'member', '#/kih/w-toku');
-    await expect(page.locator('tbody .n')).toHaveText([
-      'Prototyp MedTech', 'Akcelerator Klinika Jutra', 'Laboratorium Zdrowych Miast', 'Wizytówka Innowacji', 'Sieć Aniołów Zdrowia']);
+    // Other tests take programmes too, so only these five are compared.
+    const five = ['Prototyp MedTech', 'Akcelerator Klinika Jutra', 'Laboratorium Zdrowych Miast', 'Wizytówka Innowacji', 'Sieć Aniołów Zdrowia'];
+    await expect(line(page, 'Prototyp MedTech')).toBeVisible();
+    expect((await page.locator('tbody .n').allInnerTexts()).filter((name) => five.includes(name))).toEqual(five);
     await expect(line(page, 'Prototyp MedTech')).toContainText(ACCOUNTS.owner.name);
     await expect(line(page, 'Prototyp MedTech')).toContainText('Wysłać kosztorys do księgowości');
     await expect(line(page, 'Laboratorium Zdrowych Miast')).toContainText('Osoba z arkusza');

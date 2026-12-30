@@ -14,7 +14,7 @@ size budget), `docs/CONTRACT.md` (RPCs, directory ownership), `docs/superpowers/
 The database schema is migrated from the owner's "Programy finansowania 2027" dashboard and is described in
 `docs/DATA_MODEL.md`; the RPCs the app may call are in `docs/CONTRACT.md`. `docs/SPEC.md` and the accepted mock-up in
 `docs/mockup/` define the screens: do not invent screens or product behaviour beyond them — agree them with the owner
-first. The screens now in `app/` still mirror the dashboard; they are not published and are being replaced.
+first. The screens in `app/` follow them and are not published yet.
 
 ## Layout
 

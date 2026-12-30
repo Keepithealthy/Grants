@@ -3,9 +3,8 @@
 Grant pipeline tracker for Keep It Healthy: funding opportunities (calls), the applications we file against them,
 deadlines, required documents and who owns what. Polish UI, Supabase backend.
 
-**Status: in progress, not published.** The database described in `docs/SPEC.md` (approved on 2026-12-30) is built:
-decisions, access per project, opinions, adding a programme and the import. The app signs people in and counts the
-programmes in each state; its screens are the next stage of `docs/superpowers/plans/`.
+**Status: in progress, not published.** The database and the four screens described in `docs/SPEC.md` (approved on
+2026-12-30) are built and run on invented data; the next stages are in `docs/superpowers/plans/`.
 
 | path | content |
 |---|---|

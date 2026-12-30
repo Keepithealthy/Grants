@@ -4,9 +4,6 @@ Approved by the owner on 2026-12-30. This is the agreed product; anything not wr
 accepted look is the clickable mock-up in `docs/mockup/` (invented data). Work is split into stages in
 `docs/superpowers/plans/`.
 
-Today's code still has the screens of the dashboard this replaces. They are not published and are replaced by the
-screens in section 4.
-
 ## 1. Purpose
 
 The owner and the team decide, for hundreds of funding programmes, whether each one is for us and whether it is
