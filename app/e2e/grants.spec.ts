@@ -1,52 +1,58 @@
 import { expect, test } from '@playwright/test';
+import { ACCOUNTS, fillSignIn, menu, signIn } from './helpers';
 
-const OWNER = { email: 'wlascicielka@local.test', password: 'grants-local-dev' };
-const MEMBER = { email: 'czlonkini@local.test', password: 'grants-local-dev' };
+test.describe('sign-in', () => {
+  test('an unknown account cannot sign in at all', async ({ page }) => {
+    await page.goto('/');
+    await fillSignIn(page, 'nikt@local.test');
+    await expect(page.getByText('Nie pasuje adres albo hasło.')).toBeVisible();
+    await expect(menu(page)).toBeHidden();
+  });
 
-async function signIn(page: import('@playwright/test').Page, who = OWNER) {
-  await page.goto('/');
-  await page.getByLabel('Adres e-mail').fill(who.email);
-  await page.getByLabel('Hasło').fill(who.password);
-  await page.getByRole('button', { name: 'Zaloguj' }).click();
-  await expect(page.getByRole('button', { name: 'Wyloguj' })).toBeVisible();
-}
+  test('an account that is not on the list is told so and shown nothing', async ({ page }) => {
+    await page.goto('/');
+    await fillSignIn(page, ACCOUNTS.stranger.email);
+    await expect(page.getByText('To konto nie ma dostępu. Poproś Jana o dopisanie Twojego adresu.')).toBeVisible();
+    await expect(menu(page)).toBeHidden();
+  });
 
-test('an unknown account cannot sign in at all', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Adres e-mail').fill('nikt@local.test');
-  await page.getByLabel('Hasło').fill('grants-local-dev');
-  await page.getByRole('button', { name: 'Zaloguj' }).click();
-  await expect(page.getByText('Nie pasuje adres albo hasło.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Wyloguj' })).toBeHidden();
+  test('signing out leads back to the sign-in screen', async ({ page }) => {
+    await signIn(page, 'member');
+    await expect(page.getByText(ACCOUNTS.member.name)).toBeVisible();
+    await page.getByRole('button', { name: 'Wyloguj' }).click();
+    await expect(page.getByLabel('Hasło')).toBeVisible();
+    await expect(page.getByText('Sesja wygasła')).toHaveCount(0);
+  });
 });
 
-test('an account that signs in but is not on the allowlist is shown nothing', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Adres e-mail').fill('obcy@local.test');
-  await page.getByLabel('Hasło').fill('grants-local-dev');
-  await page.getByRole('button', { name: 'Zaloguj' }).click();
-  await expect(page.getByText('To konto nie ma dostępu. Poproś Jana o dopisanie Twojego adresu.')).toBeVisible();
-  await expect(page.getByLabel('Projekt')).toHaveCount(0);
-});
+test.describe('navigation', () => {
+  test('each menu entry has its own address and heading, and both survive a reload and the back button', async ({ page }) => {
+    await signIn(page, 'owner');
+    for (const [name, address] of [['Terminy', 'terminy'], ['W toku', 'w-toku'], ['Programy', 'programy'], ['Decyzje', 'decyzje']]) {
+      await menu(page).getByRole('link', { name }).click();
+      await expect(page).toHaveURL(new RegExp(`#/kih/${address}`));
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(name as string);
+      await expect(menu(page).getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+    }
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Programy');
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Programy');
+  });
 
-/** The number next to a state on the list. */
-function count(page: import('@playwright/test').Page, state: string) {
-  return page.getByRole('term').filter({ hasText: state }).locator('xpath=following-sibling::dd');
-}
+  test('the owner changes the project and sees how many programmes wait in it', async ({ page }) => {
+    await signIn(page, 'owner');
+    const project = page.getByLabel('Projekt');
+    await expect(project.locator('option')).toHaveText(['KIH i Dr Kiwi', 'Projekt senioralny']);
+    await expect(menu(page).getByRole('link', { name: 'Decyzje' })).toHaveAccessibleName(/^Decyzje \d+ do decyzji$/);
+    await menu(page).getByRole('link', { name: 'Programy' }).click();
+    await project.selectOption({ label: 'Projekt senioralny' });
+    await expect(page).toHaveURL(/#\/senior\/programy$/);
+  });
 
-test('the owner sees both projects and what waits in each', async ({ page }) => {
-  await signIn(page);
-  const project = page.getByLabel('Projekt');
-  await expect(project.locator('option')).toHaveText(['Keep It Healthy', 'Senior']);
-  await expect(page.getByRole('term')).toHaveText(['Do oceny', 'Twoja zgoda', 'Pytania', 'W toku', 'Zakończone',
-    'Obserwujemy', 'Odpuszczone', 'Nie dla nas', 'Odrzucone przez Claude', 'Minął']);
-  await expect(count(page, 'Do oceny')).toHaveText('28');
-  await project.selectOption({ label: 'Senior' });
-  await expect(count(page, 'Do oceny')).toHaveText('6');
-});
-
-test('a member sees only the project they were given', async ({ page }) => {
-  await signIn(page, MEMBER);
-  await expect(page.getByLabel('Projekt').locator('option')).toHaveText(['Keep It Healthy']);
-  await expect(count(page, 'Do oceny')).not.toHaveText('0');
+  test('somebody with one project gets no choice, and the address of another leads to their own', async ({ page }) => {
+    await signIn(page, 'member', '#/senior/programy/OPP-8047-L');
+    await expect(page).toHaveURL(/#\/kih\/decyzje/);
+    await expect(page.getByLabel('Projekt')).toHaveCount(0);
+  });
 });

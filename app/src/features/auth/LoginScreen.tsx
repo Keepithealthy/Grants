@@ -17,26 +17,23 @@ export function LoginScreen({ refusal }: { refusal?: string | null }) {
   }
 
   return (
-    <main className="login">
-      <form className="login-card" onSubmit={signIn}>
-        <h1 className="login-title">Granty</h1>
-        <p className="login-sub">Nabory, wnioski i terminy Keep It Healthy.</p>
-        {refusal && <p className="notice notice-stop">{refusal}</p>}
-        <label className="field">
-          <span>Adres e-mail</span>
+    <main className="full-page">
+      <form className="sign-in" onSubmit={signIn}>
+        <h1>Granty</h1>
+        {refusal && <p className="bad" role="alert">{refusal}</p>}
+        <label>
+          Adres e-mail
           <input type="email" value={email} autoComplete="username" required
                  onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <label className="field">
-          <span>Hasło</span>
+        <label>
+          Hasło
           <input type="password" value={password} autoComplete="current-password" required
                  onChange={(e) => setPassword(e.target.value)} />
         </label>
-        {problem && <p className="notice notice-stop">{problem}</p>}
-        <button className="btn btn-primary" type="submit" disabled={busy}>
-          {busy ? 'Loguję…' : 'Zaloguj'}
-        </button>
-        <p className="login-foot">Konta zakłada Jan. Rejestracji nie ma.</p>
+        {problem && <p className="bad" role="alert">{problem}</p>}
+        <button className="b pri" type="submit" disabled={busy}>{busy ? 'Loguję…' : 'Zaloguj'}</button>
+        <p className="meta">Konta zakłada Jan. Rejestracji nie ma.</p>
       </form>
     </main>
   );

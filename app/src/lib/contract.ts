@@ -51,8 +51,8 @@ export function errorTextPl(error: { message?: string } | null | undefined): str
 
 /* Workspaces. The two the dashboard was built around; `code` is what every RPC takes as p_project. */
 export const PROJECTS = [
-  { code: 'kih', name: 'Keep It Healthy' },
-  { code: 'senior', name: 'Senior' },
+  { code: 'kih', name: 'KIH i Dr Kiwi' },
+  { code: 'senior', name: 'Projekt senioralny' },
 ] as const;
 export type ProjectCode = (typeof PROJECTS)[number]['code'];
 
