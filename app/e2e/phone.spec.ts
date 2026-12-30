@@ -1,6 +1,6 @@
 import { devices, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { bar, line, menu, message, panel, press, queueRows, rowOf, signIn, tab, title } from './helpers';
+import { answer, bar, line, menu, message, panel, press, queueRows, rowOf, signIn, tab, title } from './helpers';
 
 const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['iPhone 14'];
 test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
@@ -46,20 +46,18 @@ test('the buttons stay in reach while a long card scrolls', async ({ page }) => 
 });
 
 test('a double tap opens the reasons and does not choose one', async ({ page }) => {
-  for (const [who, answer] of [['owner', 'Nie'], ['member', 'Tak']] as const) {
+  for (const [who, choice] of [['owner', 'Nie'], ['member', 'Tak']] as const) {
     let sent = 0;
     await page.route('**/rest/v1/rpc/decide*', (route) => { sent += 1; return route.fulfill({ json: 1 }); });
     await signIn(page, who, '#/kih/decyzje/OPP-8040-K');
-    const button = bar(page).getByRole('button', { name: answer, exact: true });
-    await expect(button).not.toHaveAttribute('aria-disabled', 'true');
-    const spot = await button.boundingBox();
+    const spot = await (await answer(page, choice)).boundingBox();
     if (!spot) throw new Error('no button');
     const tap = () => page.touchscreen.tap(spot.x + spot.width / 2, spot.y + spot.height / 2);
     await tap();
     await page.waitForTimeout(250);
     await tap();
     await page.waitForTimeout(600);
-    expect(sent, answer).toBe(0);
+    expect(sent, choice).toBe(0);
     await expect(title(page)).toHaveText('Zdrowe Miasta 2027');
     await page.unroute('**/rest/v1/rpc/decide*');
     await page.getByRole('button', { name: 'Wróć' }).tap();

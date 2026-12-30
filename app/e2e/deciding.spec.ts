@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ACCOUNTS, bar, card, countOf, field, menu, message, press, queueRows, rowOf, signIn, tab, title } from './helpers';
+import { ACCOUNTS, answer, bar, card, countOf, field, menu, message, press, queueRows, rowOf, signIn, tab, title } from './helpers';
 
 test.describe('deciding', () => {
   test('Nie asks why, takes the programme out of the queue and opens the next one', async ({ page }) => {
@@ -114,7 +114,7 @@ test.describe('deciding', () => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8028-K');
     const before = await countOf(page, 'Do oceny');
     await press(page, 'Tak');
-    await bar(page).getByRole('button', { name: 'Obserwujemy' }).dblclick({ delay: 30 });
+    await (await answer(page, 'Obserwujemy')).dblclick({ delay: 30 });
     await expect(message(page)).toContainText('Mentoring Kobiety w MedTech: obserwujemy');
     await expect(tab(page, 'Do oceny').locator('b')).toHaveText(String(before - 1));
     await expect(bar(page).getByRole('button', { name: 'Obserwujemy' })).toBeDisabled(); // Tak was not pressed on this one

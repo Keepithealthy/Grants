@@ -104,6 +104,29 @@ describe('deciding', () => {
     expect(card.current.pending).toBe(false);
   });
 
+  it('does not send what still waits once the person has left', async () => {
+    const usual = answer;
+    answer = async (name, args) => { if (name === 'decide') await new Promise((done) => setTimeout(done, 20)); return usual(name, args); };
+    const { result, unmount } = renderHook(() => useDecide('kih'), { wrapper });
+    const both = [result.current.decide([item('A')], 'zlozone'), result.current.decide([item('B')], 'zlozone')];
+    await act(async () => { await Promise.resolve(); });
+    unmount();
+    expect(await Promise.all(both)).toEqual([1, null]);
+    expect(sent('decide')).toHaveLength(1);
+  });
+
+  it('can say when nothing waits any more', async () => {
+    const card = await openCard();
+    const { decide, idle } = card.current;
+    let saved = [false, false];
+    await act(async () => { void decide([item('A')], 'zlozone'); void decide([item('B')], 'zlozone'); saved = [await idle(), await idle()]; });
+    expect(sent('decide')).toHaveLength(2);
+    expect(saved).toEqual([true, true]);
+    answer = async (name) => (name === 'decide' ? refused('changed_meanwhile: A') : ok([]));
+    await act(async () => { decide([item('A')], 'zlozone').catch(() => {}); saved = [await idle(), await idle()]; });
+    expect(saved).toEqual([false, true]);
+  });
+
   it('goes on to the next one when the first could not be saved', async () => {
     const card = await openCard();
     const { decide } = card.current;

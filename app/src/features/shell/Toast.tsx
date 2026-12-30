@@ -1,20 +1,29 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
-interface Message { text: string; undo?: () => void; stays?: boolean }
-interface ToastApi {
+interface Message { id: number; text: string; undo?: () => void; undone?: boolean; stays?: boolean }
+export interface Say {
   show(text: string, undo?: () => void): void;
-  /** Something was not saved. Stays until it is closed or something else happens: seven seconds is too short for that. */
+  /** Something was not saved. Stays until it is closed or something else is done: seven seconds is too short for that. */
   fail(text: string): void;
 }
+interface ToastApi {
+  /**
+   * Called when an action starts. What it says in the end takes the place of what was on the screen by then, and stands
+   * beside a failure that came up while it was still being saved: nobody has had the time to read that one.
+   */
+  begin(): Say;
+}
 interface Screen {
-  message: Message | null;
+  messages: Message[];
   /** An open dialog makes the page behind it unreachable, so the message belongs to the last slot that opened. */
   slot: string | undefined;
   enter(id: string): () => void;
   hold(): void;
   release(): void;
-  close(): void;
+  close(message: Message): void;
+  /** A message stays where it is after its Cofnij, so that the second half of a double click does not reach the page. */
+  undo(message: Message): void;
 }
 
 const VISIBLE_MS = 7000;
@@ -22,28 +31,43 @@ const Api = createContext<ToastApi | null>(null);
 const Shown = createContext<Screen | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [message, setMessage] = useState<Message | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const last = useRef(0);
   const [slots, setSlots] = useState<string[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const hold = useCallback(() => clearTimeout(timer.current), []);
   const release = useCallback(() => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMessage(null), VISIBLE_MS);
+    timer.current = setTimeout(() => setMessages([]), VISIBLE_MS);
   }, []);
-  const close = useCallback(() => { hold(); setMessage(null); }, [hold]);
+  const close = useCallback(({ id }: Message) => setMessages((all) => all.filter((m) => m.id !== id)), []);
+  const undo = useCallback((message: Message) => {
+    setMessages((all) => all.map((m) => (m.id === message.id ? { ...m, undone: true } : m)));
+    message.undo?.();
+  }, []);
   const enter = useCallback((id: string) => {
     setSlots((all) => [...all, id]);
     return () => setSlots((all) => all.filter((x) => x !== id));
   }, []);
-  useEffect(() => hold, [hold]);
+  const lasting = messages.some((m) => m.stays);
+  useEffect(() => {
+    if (messages.length > 0 && !lasting) release();
+    return hold;
+  }, [messages, lasting, hold, release]);
 
   const api = useMemo<ToastApi>(() => ({
-    show(text, undo) { setMessage({ text, undo }); release(); },
-    fail(text) { hold(); setMessage({ text, stays: true }); },
-  }), [hold, release]);
+    begin() {
+      const before = last.current;
+      const add = (message: Omit<Message, 'id'>) => {
+        const id = last.current += 1;
+        setMessages((all) => [...all.filter((m) => m.id > before && (m.stays || message.stays)), { ...message, id }]);
+      };
+      return { show: (text, undo) => add({ text, undo }), fail: (text) => add({ text, stays: true }) };
+    },
+  }), []);
   const slot = slots.at(-1);
-  const shown = useMemo(() => ({ message, slot, enter, hold, release, close }), [message, slot, enter, hold, release, close]);
+  const shown = useMemo(() => ({ messages, slot, enter, hold, release, close, undo }), [messages, slot, enter, hold, release, close, undo]);
   return <Api.Provider value={api}><Shown.Provider value={shown}>{children}</Shown.Provider></Api.Provider>;
 }
 
@@ -57,18 +81,22 @@ export function useToast(): ToastApi {
 export function ToastSlot() {
   const shown = useContext(Shown);
   if (!shown) throw new Error('ToastSlot poza ToastProvider');
-  const { message, slot, enter, hold, release, close } = shown;
+  const { messages, slot, enter, hold, release, close, undo } = shown;
   const id = useId();
   useEffect(() => enter(id), [enter, id]);
-  const leave = message?.stays ? undefined : release;
+  const leave = messages.some((m) => m.stays) ? undefined : release;
 
   return (
     <div role="status">
-      {message && slot === id && (
+      {messages.length > 0 && slot === id && (
         <div className="toast" onFocus={hold} onBlur={leave} onMouseEnter={hold} onMouseLeave={leave}>
-          <span>{message.text}</span>
-          {message.undo && <button type="button" onClick={() => { close(); message.undo?.(); }}>Cofnij</button>}
-          {message.stays && <button type="button" onClick={close}>Zamknij</button>}
+          {messages.map((m) => (
+            <p key={m.id}>
+              <span>{m.text}</span>
+              {m.undo && <button type="button" aria-disabled={m.undone} onClick={() => { if (!m.undone) undo(m); }}>Cofnij</button>}
+              {m.stays && <button type="button" onClick={() => close(m)}>Zamknij</button>}
+            </p>
+          ))}
         </div>
       )}
     </div>

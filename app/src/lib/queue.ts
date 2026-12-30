@@ -58,7 +58,7 @@ export const STATE_PL: Record<State, string> = {
   minal: 'Minął',
 };
 
-const GROUPS = ['tydzien', 'miesiac', 'pozniej', 'ciagly', 'nieznany'] as const;
+const GROUPS = ['tydzien', 'miesiac', 'pozniej', 'ciagly', 'nieznany', 'zamkniete'] as const;
 export type Group = (typeof GROUPS)[number];
 export const GROUP_PL: Record<Group, string> = {
   tydzien: 'Zacząć w ciągu tygodnia',
@@ -66,6 +66,7 @@ export const GROUP_PL: Record<Group, string> = {
   pozniej: 'Później',
   ciagly: 'Nabór ciągły',
   nieznany: 'Termin nieznany',
+  zamkniete: 'Już zamknięte',
 };
 
 const continuous = (row: ItemRow) => !row.deadline_on && row.call_state === 'stały';
@@ -74,6 +75,7 @@ const daysLeft = (row: ItemRow, today: string) => daysBetween(today, row.deadlin
 const slack = (row: ItemRow, today: string) => daysBetween(today, row.start_by ?? row.deadline_on ?? '');
 
 export function groupOf(row: ItemRow, today: string): Group {
+  if (closed(row, today) || (daysLeft(row, today) ?? 0) < 0) return 'zamkniete';
   const days = slack(row, today);
   if (days === null) return continuous(row) ? 'ciagly' : 'nieznany';
   return days <= 7 ? 'tydzien' : days <= 30 ? 'miesiac' : 'pozniej';
@@ -83,7 +85,7 @@ export function groupOf(row: ItemRow, today: string): Group {
  * Closed by the operator although its day has not come, or there never was one. The database has a state for it only
  * while nobody has decided; a filed or finished application no longer cares.
  */
-function closed(row: ItemRow, today: string): boolean {
+export function closed(row: ItemRow, today: string): boolean {
   const filed = row.status === 'zlozone' || row.state === 'zakonczone';
   return (row.state === 'minal' || (row.call_state === 'zakończony' && !filed)) && (daysLeft(row, today) ?? 0) >= 0;
 }
@@ -212,7 +214,7 @@ export const amount = (row: ItemRow): string => (row.value_text && !notGiven(row
 export function scores(row: ItemRow): string {
   const given = ([['dopasowanie', row.fit], ['wartość', row.value_score], ['szansa', row.chance]] as const)
     .filter(([, points]) => points !== null).map(([name, points]) => `${name} ${points}`);
-  return given.length ? `${given.join(', ')} z 5` : '';
+  return given.length ? `${given.join(', ')}\u00a0z\u00a05` : '';
 }
 
 /** A day in the past: with its year when it could be taken for a later one. */

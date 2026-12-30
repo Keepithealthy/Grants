@@ -3,7 +3,8 @@ import { bar, months } from './axis';
 import type { ItemRow } from './contract';
 
 const today = '2027-01-10';
-const row = (deadline_on: string | null, start_by: string | null, status = 'decyzja') => ({ deadline_on, start_by, status }) as ItemRow;
+const row = (deadline_on: string | null, start_by: string | null, status = 'decyzja', call_state = 'aktywny') =>
+  ({ deadline_on, start_by, status, call_state }) as ItemRow;
 
 describe('the next ninety days', () => {
   it('runs from the day work must start to the deadline', () => {
@@ -18,6 +19,10 @@ describe('the next ninety days', () => {
 
   it('has nothing left to prepare once it has been filed', () => {
     expect(bar(row('2027-02-24', '2027-02-10', 'zlozone'), today)).toEqual({ from: 50, to: 50 });
+  });
+
+  it('has nothing left to prepare once the operator has closed the call', () => {
+    expect(bar(row('2027-02-24', '2027-02-10', 'przygotowanie', 'zakończony'), today)).toEqual({ from: 50, to: 50 });
   });
 
   it('leaves out what has passed, what is further away and what has no date', () => {

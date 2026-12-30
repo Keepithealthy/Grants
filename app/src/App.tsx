@@ -48,22 +48,35 @@ export function App() {
       </main>
     );
   }
-  return <ToastProvider><Workspace member={member} onSignOut={() => void signOut()} /></ToastProvider>;
+  return <ToastProvider><Workspace member={member} onSignOut={signOut} /></ToastProvider>;
 }
 
 const clock = new Intl.DateTimeFormat('pl-PL', { hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Warsaw' });
 
-function Workspace({ member, onSignOut }: { member: MemberRow; onSignOut: () => void }) {
+/** Whoever signs out on a shared computer cannot be kept there by a connection that never answers. */
+const LEAVE_MS = 10_000;
+
+function Workspace({ member, onSignOut }: { member: MemberRow; onSignOut: (why?: string) => Promise<void> }) {
   const [route, go] = useRoute(member.projects);
   const items = useItems(route.project);
   const deciding = useDecidingValue(route, go);
   const [adding, setAdding] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const isOwner = member.role === 'owner';
   const today = warsawToday();
 
   // An address of a project this person cannot see, or a mistyped one, does not stay in the bar. The address as it is
   // now, not `route`: the screen may have written the first programme into it a moment ago.
   useEffect(() => { go({}, true); }, [route, go]);
+
+  /** What has just been decided is saved first, under the name of the person who decided it. */
+  async function leave() {
+    if (leaving) return;
+    setLeaving(true);
+    const saved = await Promise.race([deciding.idle(), new Promise<false>((late) => setTimeout(late, LEAVE_MS, false))]);
+    await onSignOut(saved ? undefined : 'Ostatnia zmiana mogła się nie zapisać. Sprawdź ją po zalogowaniu.');
+    setLeaving(false);
+  }
 
   const waiting = (items.data ?? []).filter((i) => i.item_type === 'program'
     && (i.state === 'ocena' || (isOwner && i.state === 'zgoda'))).length;
@@ -89,7 +102,8 @@ function Workspace({ member, onSignOut }: { member: MemberRow; onSignOut: () => 
   }
 
   return (
-    <Shell member={member} route={route} go={go} waiting={waiting} onAdd={() => setAdding(true)} onSignOut={onSignOut}>
+    <Shell member={member} route={route} go={go} waiting={waiting} onAdd={() => setAdding(true)}
+           leaving={leaving} onSignOut={() => void leave()}>
       {items.isRefetchError && (
         <p className="stale" role="status">Nie udało się odświeżyć. Dane z godz. {clock.format(items.dataUpdatedAt)}.</p>
       )}

@@ -62,11 +62,11 @@ describe('what a row says', () => {
     ['today, effort unknown', { deadline_on: '2027-01-10' }, 'tydzien', '', 'dziś', 'nakład nieznany'],
     ['passed', { deadline_on: '2027-01-09', state: 'minal' }, null, '', 'minął', '9 sty'],
     ['closed by the operator before its day', { deadline_on: '2027-02-09', state: 'minal', call_state: 'zakończony' }, null, '', 'zamknięty', ''],
-    ['closed by the operator while it waits for consent', { deadline_on: '2027-02-09', state: 'zgoda', call_state: 'zakończony', effort_days: 10, start_by: '2027-01-12' }, null, '', 'zamknięty', ''],
-    ['closed while we prepare, without a day', { state: 'w_toku', status: 'przygotowanie', call_state: 'zakończony' }, null, '', 'zamknięty', ''],
+    ['closed by the operator while it waits for consent', { deadline_on: '2027-02-09', state: 'zgoda', call_state: 'zakończony', effort_days: 10, start_by: '2027-01-12' }, 'zamkniete', '', 'zamknięty', ''],
+    ['closed while we prepare, without a day', { state: 'w_toku', status: 'przygotowanie', call_state: 'zakończony' }, 'zamkniete', '', 'zamknięty', ''],
     ['filed, and closed since', { deadline_on: '2027-01-20', state: 'w_toku', status: 'zlozone', call_state: 'zakończony' }, null, '', '10 dni', 'złożone'],
     ['submitted before its day', { deadline_on: '2027-01-20', effort_days: 10, start_by: '2027-01-06', state: 'w_toku', status: 'zlozone' }, null, '', '10 dni', 'złożone'],
-    ['asked about, and passed meanwhile', { deadline_on: '2027-01-09', effort_days: 3, start_by: '2027-01-04', state: 'pytanie' }, null, '', 'minął', '9 sty'],
+    ['asked about, and passed meanwhile', { deadline_on: '2027-01-09', effort_days: 3, start_by: '2027-01-04', state: 'pytanie' }, 'zamkniete', '', 'minął', '9 sty'],
     ['continuous call', { call_state: 'stały', effort_days: 2 }, 'ciagly', '', 'ciągły', '2 dni pracy'],
     ['no date', {}, 'nieznany', '', 'nieznany', 'nakład nieznany'],
   ];
@@ -163,8 +163,8 @@ describe('what the card lists', () => {
   });
 
   it('names only the scores Claude gave', () => {
-    expect(scores(row({ fit: 4, value_score: 5, chance: 3 }))).toBe('dopasowanie 4, wartość 5, szansa 3 z 5');
-    expect(scores(row({ fit: 4, chance: 3 }))).toBe('dopasowanie 4, szansa 3 z 5');
+    expect(scores(row({ fit: 4, value_score: 5, chance: 3 }))).toBe('dopasowanie 4, wartość 5, szansa 3\u00a0z\u00a05');
+    expect(scores(row({ fit: 4, chance: 3 }))).toBe('dopasowanie 4, szansa 3\u00a0z\u00a05');
     expect(scores(row())).toBe('');
   });
 
@@ -195,6 +195,7 @@ describe('the queue', () => {
       row({ key: 'high', deadline_on: '2027-01-30', effort_days: 1, start_by: '2027-01-12', sort_score: 20 }),
       row({ key: 'first', deadline_on: '2027-01-11' }),
       row({ key: 'constant', call_state: 'stały' }),
+      row({ key: 'closed', deadline_on: '2027-01-12', call_state: 'zakończony' }),
       row({ key: 'decided', state: 'nie_dla_nas', deadline_on: '2027-01-11' }),
       row({ key: 'application', item_type: 'zgloszenie', state: 'ocena' }),
     ];
@@ -203,6 +204,7 @@ describe('the queue', () => {
       ['Później', ['later']],
       ['Nabór ciągły', ['constant']],
       ['Termin nieznany', ['unknown']],
+      ['Już zamknięte', ['closed']],
     ]);
   });
 

@@ -1,6 +1,6 @@
 import type { ItemRow, State } from '../../lib/contract';
 import { bar, months } from '../../lib/axis';
-import { byStart, deadlineLong, formatDay, groupOf, startText, toneOf } from '../../lib/queue';
+import { GROUP_PL, byStart, deadlineLong, formatDay, groupOf, startText, toneOf } from '../../lib/queue';
 import type { ScreenProps } from '../shell/screen';
 
 const WAITING: State[] = ['ocena', 'zgoda', 'pytanie'];
@@ -17,10 +17,8 @@ export function DeadlinesScreen({ rows, today, go }: ScreenProps) {
     && ((r.state && WAITING.includes(r.state)) || r.status === 'przygotowanie')).sort(byStart(today));
 
   const parts: [string, ItemRow[]][] = [['W toku', dated(['w_toku'])], ['Czekają na decyzję', dated(WAITING)]];
-  const lists: [string, ItemRow[]][] = [
-    ['Nabór ciągły', undated.filter((r) => groupOf(r, today) === 'ciagly')],
-    ['Termin nieznany', undated.filter((r) => groupOf(r, today) === 'nieznany')],
-  ];
+  const lists = (['ciagly', 'nieznany', 'zamkniete'] as const)
+    .map((group): [string, ItemRow[]] => [GROUP_PL[group], undated.filter((r) => groupOf(r, today) === group)]);
   const nothing = parts.every(([, programmes]) => programmes.length === 0);
 
   return (
@@ -34,7 +32,11 @@ export function DeadlinesScreen({ rows, today, go }: ScreenProps) {
           <div className="tl axis" aria-hidden="true">
             <span /><span /><span />
             <div className="ax">
-              {lines.map((m) => <span key={m.label} style={m.before ? { right: `${100 - m.at}%` } : { left: `${m.at}%` }}>{m.label}</span>)}
+              {lines.map((m) => (
+                <span key={m.label} style={m.before ? { right: `${100 - m.at}%` } : { left: `${m.at}%` }}>
+                  {m.label.slice(0, 3)}<span className={m.before ? 'rest' : undefined}>{m.label.slice(3)}</span>
+                </span>
+              ))}
             </div>
           </div>
         )}

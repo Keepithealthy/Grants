@@ -35,7 +35,14 @@ export const listed = (page: Page, heading: string): Locator =>
   card(page).locator('section', { has: page.getByRole('heading', { name: heading }) }).getByRole('listitem');
 export const title = (page: Page): Locator => card(page).getByRole('heading', { level: 2 });
 export const bar = (page: Page): Locator => card(page).getByRole('region', { name: 'Decyzja' });
-export const press = (page: Page, name: string) => bar(page).getByRole('button', { name, exact: true }).click();
+/** Buttons that have just appeared ignore a press for a moment; a person never notices, a test would. */
+export async function ready(button: Locator): Promise<Locator> {
+  await expect(button).not.toHaveAttribute('data-wait');
+  await expect(button).not.toHaveAttribute('aria-disabled', 'true');
+  return button;
+}
+export const answer = (page: Page, name: string) => ready(bar(page).getByRole('button', { name, exact: true }));
+export const press = async (page: Page, name: string) => (await answer(page, name)).click();
 /** The message after an action. */
 export const message = (page: Page): Locator => page.getByRole('status').locator('.toast');
 export const countOf = async (page: Page, name: string): Promise<number> => Number(await tab(page, name).locator('b').innerText());

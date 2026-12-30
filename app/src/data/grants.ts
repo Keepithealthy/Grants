@@ -1,5 +1,5 @@
 /** Reading and writing for every screen. A row moves only when the database has said yes; nothing is guessed ahead. */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { focusManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DefaultOptions, QueryClient, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import { ApiError, api } from '../lib/api';
@@ -68,21 +68,29 @@ export type Seen = Pick<ItemRow, 'key' | 'state' | 'decided_at' | 'deadline_on'>
 /**
  * One decision at a time; the next one waits for its turn. Both functions resolve after the list has been read again, so
  * a later decision about the same programme starts from what is true now. A second call about a programme that is
- * already being decided does nothing and resolves to null.
+ * already being decided does nothing and resolves to null, and so does one that still waits when the person signs out:
+ * it must not be saved under the name of whoever signs in next.
  */
 export function useDecide(project: ProjectCode) {
   const client = useQueryClient();
   const underWay = useRef(new Set<string>());
   const last = useRef<Promise<unknown>>(Promise.resolve());
   const [pending, setPending] = useState(false);
+  /** A decision could not be saved since somebody last asked. */
+  const lost = useRef(false);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; };
+  }, []);
 
   const run = useCallback(async (keys: string[], args: DecideArgs): Promise<number | null> => {
     const ours = keys.map((key) => `${project} ${key}`);
     if (ours.some((key) => underWay.current.has(key))) return null;
     ours.forEach((key) => underWay.current.add(key));
     setPending(true);
-    const mine = last.current.then(() => api.decide(project, keys, args)).finally(() => readAgain(client, project));
-    last.current = mine.catch(() => {});
+    const mine = last.current.then(() => (here.current ? api.decide(project, keys, args) : null)).finally(() => readAgain(client, project));
+    last.current = mine.catch(() => { lost.current = true; });
     try {
       return await mine;
     } finally {
@@ -97,7 +105,13 @@ export function useDecide(project: ProjectCode) {
   ), [run]);
   const undo = useCallback((keys: string[]) => run(keys, { to: 'cofnij', seen: {} }), [run]);
 
-  return { decide, undo, pending };
+  const idle = useCallback(async () => {
+    lost.current = false;
+    while (underWay.current.size > 0) await last.current;
+    return !lost.current;
+  }, []);
+
+  return { decide, undo, pending, idle };
 }
 
 export function useSave(project: ProjectCode): UseMutationResult<number, ApiError, { keys: string[]; patch: SavePatch }> {

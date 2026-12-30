@@ -29,8 +29,8 @@ otwiera się na całym ekranie. Odpowiadasz na dwa pytania: „Dla nas?" i „Wa
 program. Czerwony napis oznacza za mało czasu na przygotowanie, żółty, że zacząć trzeba w ciągu tygodnia. „Nie wiem"
 przekazuje pytanie Claude'owi. Opinie widzi każdy, kto ma dostęp do projektu.
 
-**Terminy.** Najbliższe 90 dni. Pasek to czas na przygotowanie, kreska to termin naboru, a jego data stoi obok nazwy. Na dole nabory ciągłe i takie,
-których terminu jeszcze nie znamy.
+**Terminy.** Najbliższe 90 dni. Pasek to czas na przygotowanie, kreska to termin naboru, a jego data stoi obok nazwy. Na dole nabory ciągłe,
+takie, których terminu jeszcze nie znamy, i te, które operator już zamknął.
 
 **W toku.** To, co bierzemy: kto prowadzi, na jakim etapie i jaki jest następny krok. Prowadzącego zmieniasz Ty, etap może
 zmienić każdy. Program z wynikiem znika stąd i jest w Programach, pod stanem „Zakończone".

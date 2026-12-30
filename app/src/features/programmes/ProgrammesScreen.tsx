@@ -91,9 +91,9 @@ function Line({ row, today, ticked, onTick, onOpen }: LineProps) {
       </td>
       <td><button type="button" className="n" data-key={row.key} onClick={onOpen}>{row.title}</button></td>
       <td className="o meta" title={row.operator ?? undefined}>{row.operator}</td>
-      <td className="meta" title={what}>{what}</td>
+      <td className="meta" title={what}><span className="cut">{what}</span></td>
       <td className={`nw ${toneOf(row, today)}`}>{row.item_type === 'program' ? deadlineCell(row, today) : '–'}</td>
-      <td className="nw" title={state}><span className={`dot ${(row.state && DOTS[row.state]) ?? ''}`}>{state}</span></td>
+      <td title={state}><span className={`dot ${(row.state && DOTS[row.state]) ?? ''}`}>{state}</span></td>
     </tr>
   );
 }

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { ACCOUNTS, bar, card, fillSignIn, line, menu, message, press, queueRows, rowOf, signIn, tab, title } from './helpers';
+import { ACCOUNTS, answer, bar, card, fillSignIn, line, menu, message, press, queueRows, rowOf, signIn, tab, title } from './helpers';
 
 /**
  * Decisions that take `ms` to save. Nothing reaches the database, so these tests take no programme away from the others;
@@ -17,26 +17,46 @@ async function slowly(page: Page, ms: { now: number }) {
   return sent;
 }
 
+const LOST = 'Ostatnia zmiana mogła się nie zapisać. Sprawdź ją po zalogowaniu.';
+
 test.describe('on a slow connection', () => {
-  test('pressing again and again decides one proposal, not the next one too', async ({ page }) => {
+  for (const [save, every, presses] of [[1200, 700, 4], [4000, 2500, 3], [2000, 2600, 2]] as const) test(`pressing every ${every} ms decides one proposal, not the next one too`, async ({ page }) => {
     await signIn(page, 'owner', '#/kih/decyzje/OPP-8009-K');
     await expect(rowOf(page, 'Stypendium Założyciele Jutra')).toBeVisible();
     const names = await queueRows(page).locator('strong').allInnerTexts(); // other tests propose programmes too
     const next = names[names.indexOf('Most Zdrowia Berlin') + 1] as string;
-    const sent = await slowly(page, { now: 1200 });
-    const watch = bar(page).getByRole('button', { name: 'Obserwujemy' });
-    await expect(watch).not.toHaveAttribute('aria-disabled', 'true');
+    const sent = await slowly(page, { now: save });
+    const watch = await answer(page, 'Obserwujemy');
     const spot = await watch.boundingBox();
     if (!spot) throw new Error('no button');
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < presses; i += 1) {
+      if (i) await page.waitForTimeout(every);
       await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
-      await page.waitForTimeout(700);
     }
     await expect(title(page)).toHaveText(next);
+    await expect(watch).toHaveCSS('opacity', '0.5'); // and it can be seen why nothing happens
     expect(sent).toEqual([['OPP-8009-K', 'obserwuje']]);
-    // Whoever has looked at it can decide about this one as well.
+    // Whoever has had time to look at it can decide about this one as well, whatever they pressed before.
+    await page.waitForTimeout(1500);
+    await expect(watch).toHaveCSS('opacity', '1');
     await watch.click();
     await expect.poll(() => sent.length).toBe(2);
+  });
+
+  test('pressing the next proposal too early does not put it off', async ({ page }) => {
+    await signIn(page, 'owner', '#/kih/decyzje/OPP-8009-K');
+    await slowly(page, { now: 0 });
+    const watch = await answer(page, 'Obserwujemy');
+    const spot = await watch.boundingBox();
+    if (!spot) throw new Error('no button');
+    await watch.click();
+    await expect(title(page)).not.toHaveText('Most Zdrowia Berlin');
+    const shown = Date.now();
+    await expect(watch).toHaveCSS('opacity', '0.5');
+    await page.waitForTimeout(1000);
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await answer(page, 'Obserwujemy');
+    expect(Date.now() - shown).toBeLessThan(2100);
   });
 
   test('the buttons show that a decision is being saved', async ({ page }) => {
@@ -79,6 +99,79 @@ test.describe('on a slow connection', () => {
     await expect(message(page)).toContainText('Laboratorium Zdrowych Miast: przyznane');
     await expect(message(page)).toContainText('Prototyp MedTech: przyznane');
     expect(sent).toEqual([['OPP-8057-K', 'przyznane'], ['OPP-8013-K', 'przyznane']]);
+  });
+
+  test('a failure stays when something else has been saved after it', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/w-toku');
+    await page.route('**/rest/v1/rpc/decide*', async (route) => {
+      await new Promise((done) => setTimeout(done, 700));
+      if ((route.request().postDataJSON() as { p_keys: string[] }).p_keys[0] === 'OPP-8057-K') return route.fulfill({ status: 400, json: { code: 'P0001', message: 'changed_meanwhile: OPP-8057-K' } });
+      return route.fulfill({ json: 1 });
+    });
+    await page.getByLabel('Etap: Laboratorium Zdrowych Miast').selectOption({ label: 'Przyznane' });
+    await page.getByLabel('Etap: Prototyp MedTech').selectOption({ label: 'Przyznane' });
+    await expect(message(page)).toContainText('Prototyp MedTech: przyznane');
+    await expect(message(page)).toContainText('Laboratorium Zdrowych Miast: ktoś właśnie to zmienił. Pokazuję aktualny stan.');
+    const cut = (element: Element) => element.scrollWidth - element.clientWidth;
+    expect(await message(page).getByRole('button', { name: 'Zamknij' }).evaluate(cut), 'the name of the button fits in it').toBeLessThanOrEqual(0);
+    await message(page).getByRole('button', { name: 'Zamknij' }).click();
+    await expect(message(page)).not.toContainText('Laboratorium');
+  });
+
+  test('signing out waits for what is still being saved', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/w-toku');
+    const sent = await slowly(page, { now: 1000 });
+    const people = new Set<string | undefined>();
+    page.on('request', (request) => { if (request.url().includes('/rpc/decide')) people.add(request.headers().authorization); });
+    await page.getByLabel('Etap: Laboratorium Zdrowych Miast').selectOption({ label: 'Przyznane' });
+    await page.getByLabel('Etap: Prototyp MedTech').selectOption({ label: 'Przyznane' });
+    await page.getByRole('button', { name: 'Wyloguj' }).click();
+    await expect(page.getByLabel('Hasło')).toBeVisible();
+    expect(sent).toHaveLength(2);
+    expect(people.size).toBe(1);
+    await page.waitForTimeout(1500);
+    await expect(page.getByText('Sesja wygasła')).toHaveCount(0);
+  });
+
+  test('signing out does not wait for ever, and says what may be lost', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/w-toku');
+    await slowly(page, { now: 60_000 });
+    await page.getByLabel('Etap: Prototyp MedTech').selectOption({ label: 'Przyznane' });
+    const out = page.getByRole('button', { name: 'Wyloguj' });
+    await out.click();
+    await expect(out).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByLabel('Hasło')).toBeVisible({ timeout: 13_000 });
+    await expect(page.getByText(LOST)).toBeVisible();
+  });
+
+  test('signing out says when the last change could not be saved', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/w-toku');
+    await page.route('**/rest/v1/rpc/decide*', async (route) => {
+      await new Promise((done) => setTimeout(done, 800));
+      await route.fulfill({ status: 400, json: { code: 'P0001', message: 'changed_meanwhile: OPP-8013-K' } });
+    });
+    await page.getByLabel('Etap: Prototyp MedTech').selectOption({ label: 'Przyznane' });
+    await page.getByRole('button', { name: 'Wyloguj' }).click();
+    await expect(page.getByLabel('Hasło')).toBeVisible();
+    await expect(page.getByText(LOST)).toBeVisible();
+  });
+
+  test('a double click on Cofnij brings back the programme, not the row behind the message', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8022-K');
+    for (const ms of [0, 250]) {
+      const time = { now: 0 };
+      const sent = await slowly(page, time);
+      await press(page, 'Nie');
+      await press(page, 'Inny region');
+      await expect(message(page)).toContainText('Granty na Dane Medyczne: nie dla nas');
+      time.now = ms;
+      await message(page).getByRole('button', { name: 'Cofnij' }).dblclick({ delay: 60 });
+      await expect(message(page)).toContainText('cofnięto');
+      await expect(title(page)).toHaveText('Granty na Dane Medyczne');
+      expect(sent.filter(([, to]) => to === 'cofnij')).toHaveLength(1);
+      await page.unroute('**/rest/v1/rpc/decide*');
+    }
   });
 
   test('a failure names the programme it is about, also over another card', async ({ page }) => {
@@ -242,12 +335,16 @@ test.describe('moving around', () => {
     await expect.poll(() => sent).toEqual([['OPP-8044-K', 'decyzja']]);
   });
 
-  test('the state of a programme only Claude has parked is readable in full', async ({ page }) => {
+  test('the state and the amount are readable in full', async ({ page }) => {
     await signIn(page, 'member', '#/kih/programy');
-    for (const width of [1024, 1440]) {
+    for (const width of [700, 1024, 1200, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      const cell = line(page, 'Horyzont Prewencji').getByRole('cell').last();
-      expect(await cell.evaluate((td) => td.scrollWidth - td.clientWidth), `at ${width} px`).toBeLessThanOrEqual(0);
+      const state = line(page, 'Horyzont Prewencji').getByRole('cell').last();
+      const amount = line(page, 'Szybka Ścieżka: Żywienie').getByRole('cell').nth(width < 1200 ? 2 : 3);
+      await expect(amount).toHaveText('Grant B+R, 500 tys.–3 mln zł');
+      for (const cell of [state, amount]) {
+        expect(await cell.evaluate((td) => td.scrollWidth - td.clientWidth), `${await cell.innerText()} at ${width} px`).toBeLessThanOrEqual(0);
+      }
     }
   });
 

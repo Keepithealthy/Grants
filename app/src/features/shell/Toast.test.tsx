@@ -5,8 +5,8 @@ import { ToastProvider, ToastSlot, useToast } from './Toast';
 function Buttons({ undo }: { undo?: () => void }) {
   const toast = useToast();
   return <>
-    <button onClick={() => toast.show('Zapisano', undo)}>zapisz</button>
-    <button onClick={() => toast.fail('Brak połączenia. Nic nie zostało zapisane.')}>zepsuj</button>
+    <button onClick={() => toast.begin().show('Zapisano', undo)}>zapisz</button>
+    <button onClick={() => toast.begin().fail('Brak połączenia. Nic nie zostało zapisane.')}>zepsuj</button>
   </>;
 }
 
@@ -27,12 +27,14 @@ describe('the message after an action', () => {
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
-  it('offers Cofnij once and disappears when it is used', () => {
+  it('offers Cofnij once, and stays under the second half of a double click', () => {
     const undo = vi.fn();
     render(<ToastProvider><Buttons undo={undo} /><ToastSlot /></ToastProvider>);
     save();
     fireEvent.click(screen.getByText('Cofnij'));
+    fireEvent.click(screen.getByText('Cofnij'));
     expect(undo).toHaveBeenCalledOnce();
+    act(() => vi.advanceTimersByTime(7100));
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
@@ -56,6 +58,25 @@ describe('the message after an action', () => {
     fireEvent.click(screen.getByText('Zamknij'));
     expect(screen.getByRole('status').textContent).toBe('');
     fireEvent.click(screen.getByText('zepsuj'));
+    save();
+    expect(screen.getByRole('status').textContent).toBe('Zapisano');
+  });
+
+  it('is not talked over by something that began before it', () => {
+    const say: Record<string, ReturnType<ReturnType<typeof useToast>['begin']>> = {};
+    const Two = () => { const toast = useToast(); return <button onClick={() => { say.a = toast.begin(); say.b = toast.begin(); say.c = toast.begin(); }}>dwa naraz</button>; };
+    render(<ToastProvider><Two /><Buttons /><ToastSlot /></ToastProvider>);
+    fireEvent.click(screen.getByText('dwa naraz'));
+    act(() => { vi.advanceTimersByTime(50); say.a?.fail('A: ktoś to zmienił'); });
+    act(() => { vi.advanceTimersByTime(50); say.b?.show('B: złożone', () => {}); });
+    act(() => { vi.advanceTimersByTime(50); say.c?.fail('C: brak połączenia'); });
+    act(() => vi.advanceTimersByTime(60_000));
+    for (const text of ['A: ktoś to zmienił', 'B: złożone', 'C: brak połączenia']) expect(screen.getByText(text)).toBeTruthy();
+    fireEvent.click(screen.getAllByText('Zamknij')[0] as HTMLElement);
+    expect(screen.queryByText('A: ktoś to zmienił')).toBeNull();
+    expect(screen.getByText('C: brak połączenia')).toBeTruthy();
+    // What starts now comes after all of them has been seen.
+    act(() => { vi.advanceTimersByTime(50); });
     save();
     expect(screen.getByRole('status').textContent).toBe('Zapisano');
   });

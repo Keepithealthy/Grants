@@ -5,7 +5,7 @@ import type { Extra } from '../../data/deciding';
 import { usePeople } from '../../data/grants';
 import type { DecideTo, ItemRow, ProjectCode } from '../../lib/contract';
 import { useDraft } from '../../lib/drafts';
-import { afterRender, focusCard, goneOn } from '../../lib/focus';
+import { DOUBLE_CLICK_MS, afterRender, focusCard, goneOn } from '../../lib/focus';
 import { STATE_PL, blockers, deadlineLong, gaps, inline, resultText } from '../../lib/queue';
 import { StageSelect } from '../progress/StageSelect';
 
@@ -22,12 +22,10 @@ interface BarProps {
   onDecided?: (to: DecideTo) => boolean;
 }
 
-/** Long enough for the second half of a double click, too short to notice. */
-const SETTLE_MS = 400;
 /** Nobody reads a proposal faster than this. Whoever presses sooner still presses for the programme before it. */
 const LOOK_MS = 1500;
-/** When a button of a decision was last pressed, on whatever card: after a decision the card is another one. */
-let pressedAt = -Infinity;
+/** Until when a card that comes up comes up by itself, because the one before it has just been decided. */
+let following = -Infinity;
 
 export function DecisionBar(props: BarProps) {
   const { row, onDecided } = props;
@@ -36,7 +34,9 @@ export function DecisionBar(props: BarProps) {
 
   async function decide(to: DecideTo, extra?: Extra) {
     const elsewhere = goneOn();
-    if (!await deciding.decide([row], to, extra)) return false;
+    following = Infinity;
+    const saved = await deciding.decide([row], to, extra).finally(() => { following = performance.now() + 500; });
+    if (!saved) return false;
     if (!onDecided?.(to)) {
       afterRender(() => {
         if (!bar.current || elsewhere()) return;
@@ -50,8 +50,7 @@ export function DecisionBar(props: BarProps) {
 
   // A new state is a new set of questions; whatever was half answered belonged to the old one.
   return (
-    <section ref={bar} className="dec" aria-label="Decyzja" aria-busy={deciding.pending || undefined}
-             onClickCapture={() => { pressedAt = performance.now(); }}>
+    <section ref={bar} className="dec" aria-label="Decyzja" aria-busy={deciding.pending || undefined}>
       <Answers key={`${row.key} ${row.state} ${row.decided_at}`} {...props} decide={decide} pending={deciding.pending} />
     </section>
   );
@@ -60,6 +59,27 @@ export function DecisionBar(props: BarProps) {
 type Decide = (to: DecideTo, extra?: Extra) => Promise<boolean>;
 type AnswersProps = BarProps & { decide: Decide; pending: boolean };
 type Open = 'nie' | 'nie wiem' | 'bierzemy';
+/** Whether presses are ignored just now. The moment of a double click is over before anybody could be told about it. */
+interface Lock { on: boolean; shown: { 'aria-disabled'?: true; 'data-wait'?: true } }
+
+/**
+ * Every answer puts new buttons on the screen, on a phone right under the finger: they wait until a double tap is over.
+ * A proposal, which one press can decide, waits until the person has had time to see that it is another one.
+ */
+function useLock(step: string, isProposal: boolean, pending: boolean): Lock {
+  const [settled, setSettled] = useState<string | null>(null);
+  const [unseen, setUnseen] = useState(() => isProposal && performance.now() < following);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(step), DOUBLE_CLICK_MS);
+    return () => clearTimeout(timer);
+  }, [step]);
+  useEffect(() => {
+    const timer = setTimeout(() => setUnseen(false), LOOK_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const waits = settled !== step;
+  return { on: pending || unseen || waits, shown: { 'aria-disabled': pending || unseen || undefined, 'data-wait': waits || undefined } };
+}
 
 function Answers({ project, row, today, isOwner, decide, pending }: AnswersProps) {
   const [yes, setYes] = useState(row.state === 'zgoda');
@@ -67,31 +87,14 @@ function Answers({ project, row, today, isOwner, decide, pending }: AnswersProps
   const second = useRef<HTMLDivElement>(null);
   const forUs = useId(), worthIt = useId();
 
-  // Every answer puts new buttons on the screen, on a phone right under the finger. They wait until a double tap is over;
-  // a proposal, which one press can decide, waits until the person has had time to see that it is another one.
-  const step = `${yes} ${open}`;
-  const [settled, setSettled] = useState<string | null>(null);
-  const fresh = useRef(row.state === 'zgoda');
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const settle = () => {
-      const rest = fresh.current ? pressedAt + LOOK_MS - performance.now() : 0;
-      if (rest > 0) { timer = setTimeout(settle, rest); return; }
-      fresh.current = false;
-      setSettled(step);
-    };
-    timer = setTimeout(settle, SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [step]);
-
-  const busy = pending || settled !== step;
+  const lock = useLock(`${yes} ${open}`, row.state === 'zgoda', pending);
   const button = (text: string, onPress: () => void, more: { primary?: boolean; pressed?: boolean; off?: boolean } = {}) => (
     <button type="button" className={more.primary ? 'b pri' : 'b'} aria-pressed={more.pressed} disabled={more.off}
-            aria-disabled={busy || undefined} onClick={() => { if (!busy) onPress(); }}>{text}</button>
+            {...lock.shown} onClick={() => { if (!lock.on) onPress(); }}>{text}</button>
   );
   const to = (status: DecideTo, extra?: Extra) => () => void decide(status, extra);
   const says = (text: string, buttons?: ReactNode) => <div className="q says"><b title={text}>{text}</b>{buttons}</div>;
-  const details = open && <Details open={open} project={project} row={row} decide={decide} busy={busy} />;
+  const details = open && <Details open={open} project={project} row={row} decide={decide} lock={lock} />;
   const unfold = (which: Open) => () => setOpen(which);
 
   if (row.item_type === 'zgloszenie') return says(resultText(row.status), <StageSelect row={row} isOwner={isOwner} />);
@@ -165,7 +168,7 @@ function Answers({ project, row, today, isOwner, decide, pending }: AnswersProps
 }
 
 /** What a decision still needs: why not, what to check, or who leads. */
-function Details({ open, project, row, decide, busy }: { open: Open; project: ProjectCode; row: ItemRow; decide: Decide; busy: boolean }) {
+function Details({ open, project, row, decide, lock }: { open: Open } & DetailProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.querySelector<HTMLElement>('button,textarea,select')?.focus({ preventScroll: true }); }, [open]);
   return (
@@ -173,35 +176,35 @@ function Details({ open, project, row, decide, busy }: { open: Open; project: Pr
       {open === 'nie' ? <>
         <span>Dlaczego?</span>
         {REASONS.map((reason) => (
-          <button key={reason} type="button" className="b" aria-disabled={busy || undefined}
-                  onClick={() => { if (!busy) void decide('nie', { reason }); }}>{reason}</button>
+          <button key={reason} type="button" className="b" {...lock.shown}
+                  onClick={() => { if (!lock.on) void decide('nie', { reason }); }}>{reason}</button>
         ))}
-      </> : open === 'nie wiem' ? <Question project={project} row={row} decide={decide} busy={busy} />
-        : <Lead project={project} row={row} decide={decide} busy={busy} />}
+      </> : open === 'nie wiem' ? <Question project={project} row={row} decide={decide} lock={lock} />
+        : <Lead project={project} row={row} decide={decide} lock={lock} />}
     </div>
   );
 }
 
-type DetailProps = { project: ProjectCode; row: ItemRow; decide: Decide; busy: boolean };
+type DetailProps = { project: ProjectCode; row: ItemRow; decide: Decide; lock: Lock };
 
-function Question({ project, row, decide, busy }: DetailProps) {
+function Question({ project, row, decide, lock }: DetailProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   const [text, setText, forget] = useDraft(`${project} ${row.key} pytanie`, gaps(row).join('. ').slice(0, 1000));
 
   async function ask() {
-    if (busy) return;
+    if (lock.on) return;
     if (!text.trim()) field.current?.focus();
     else if (await decide('wyjasnic', { question: text.trim() })) forget(text.trim());
   }
   return <>
     <label htmlFor={id}>Co Claude ma sprawdzić?</label>
     <textarea id={id} ref={field} rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
-    <button type="button" className="b pri" aria-disabled={busy || undefined} onClick={() => void ask()}>Przekaż Claude</button>
+    <button type="button" className="b pri" {...lock.shown} onClick={() => void ask()}>Przekaż Claude</button>
   </>;
 }
 
-function Lead({ project, row, decide, busy }: DetailProps) {
+function Lead({ project, row, decide, lock }: DetailProps) {
   const id = useId();
   const people = usePeople(project);
   const [chosen, setChosen] = useState(row.owner_id);
@@ -212,13 +215,12 @@ function Lead({ project, row, decide, busy }: DetailProps) {
       <button type="button" className="b" onClick={() => void people.refetch()}>Spróbuj ponownie</button>
     </>;
   }
-  const blocked = busy || !person;
   return <>
     <label htmlFor={id}>Kto prowadzi?</label>
     <select id={id} value={person?.id ?? ''} onChange={(e) => setChosen(e.target.value)}>
       {people.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
     </select>
-    <button type="button" className="b pri" aria-disabled={blocked || undefined}
-            onClick={() => { if (!blocked) void decide('przygotowanie', { person }); }}>Potwierdź</button>
+    <button type="button" className="b pri" {...lock.shown} disabled={!person}
+            onClick={() => { if (person && !lock.on) void decide('przygotowanie', { person }); }}>Potwierdź</button>
   </>;
 }

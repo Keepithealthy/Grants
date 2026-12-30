@@ -33,10 +33,11 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
   async function save(anyway: boolean) {
     if (add.isPending) return;
     setProblem(null);
+    const say = toast.begin();
     try {
       const key = await add.mutateAsync({ title: title.trim(), url: url.trim(), deadline, anyway });
       if (dialog.current?.open) show(key, 'decyzje'); // whoever has closed it is busy with something else
-      toast.show(`${title.trim()}: dodano do oceny`);
+      say.show(`${title.trim()}: dodano do oceny`);
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       const known = error.code === 'already_exists' ? current().find((r) => r.key === error.keys[0]) : undefined;

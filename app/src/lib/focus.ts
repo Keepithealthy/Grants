@@ -12,8 +12,13 @@ export function focusRow(key: string | null) {
   else focusHeading();
 }
 
+/** Long enough for the second half of a double click, too short to notice. */
+export const DOUBLE_CLICK_MS = 400;
+
 let presses = 0;
-for (const press of ['pointerdown', 'keydown']) document.addEventListener(press, () => { presses += 1; }, true);
+// The message about what has been saved is not something else to go on to.
+const count = ({ target }: Event) => { if (!(target instanceof Element && target.closest('.toast'))) presses += 1; };
+for (const press of ['pointerdown', 'keydown']) document.addEventListener(press, count, true);
 /**
  * Asked now, answers later whether the person has pressed anything since: whoever has gone on to something else is not to
  * be moved by what has only now been saved.

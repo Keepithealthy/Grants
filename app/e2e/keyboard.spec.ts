@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { ACCOUNTS, bar, line, message, panel, title } from './helpers';
+import { ACCOUNTS, answer, bar, line, message, panel, title } from './helpers';
 
 /** Tab until something with this name has the focus, the way a person would. */
 async function tabTo(page: Page, name: string | RegExp, role: 'button' | 'link' | 'textbox' | 'combobox' = 'button', key = 'Tab') {
@@ -30,10 +30,10 @@ test('from sign-in to a saved decision without a mouse', async ({ page }) => {
   await expect(title(page)).toBeFocused();
   await tabTo(page, 'Tak');
   await expect(page.locator('*:focus')).toHaveCSS('outline-style', 'solid');
-  await expect(bar(page).getByRole('button', { name: 'Tak', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
+  await answer(page, 'Tak');
   await page.keyboard.press('Enter');
   await expect(bar(page).getByRole('button', { name: 'Zaproponuj' })).toBeFocused();
-  await expect(bar(page).getByRole('button', { name: 'Obserwujemy' })).not.toHaveAttribute('aria-disabled', 'true');
+  await answer(page, 'Obserwujemy');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Space');
   await expect(message(page)).toContainText('MedStart Północ: obserwujemy');
@@ -43,14 +43,28 @@ test('from sign-in to a saved decision without a mouse', async ({ page }) => {
   await expect(page.locator('.row[aria-current]')).toBeFocused();
 });
 
-test('Nie moves to the reasons, Nie wiem to the question', async ({ page }) => {
-  await enter(page, 'member', '#/kih/decyzje/OPP-8022-K');
-  const no = bar(page).getByRole('button', { name: 'Nie', exact: true });
-  await expect(no).not.toHaveAttribute('aria-disabled', 'true');
-  await no.focus();
+test('a button that has just got the focus is not announced as unavailable', async ({ page }) => {
+  await enter(page, 'member', '#/kih/decyzje/OPP-8024-K');
+  await (await answer(page, 'Tak')).focus();
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    document.addEventListener('focusin', (event) => seen.push(`${(event.target as HTMLElement).textContent}: ${(event.target as HTMLElement).getAttribute('aria-disabled')}`));
+  });
+  await page.keyboard.press('Enter');
+  await expect(bar(page).getByRole('button', { name: 'Zaproponuj' })).toBeFocused();
+  await (await answer(page, 'Nie')).focus();
   await page.keyboard.press('Enter');
   await expect(bar(page).getByRole('button', { name: 'Nie nasz temat' })).toBeFocused();
-  await expect(no).not.toHaveAttribute('aria-disabled', 'true');
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['Zaproponuj: null', 'Nie: null', 'Nie nasz temat: null']);
+});
+
+test('Nie moves to the reasons, Nie wiem to the question', async ({ page }) => {
+  await enter(page, 'member', '#/kih/decyzje/OPP-8022-K');
+  await (await answer(page, 'Nie')).focus();
+  await page.keyboard.press('Enter');
+  await expect(bar(page).getByRole('button', { name: 'Nie nasz temat' })).toBeFocused();
+  await answer(page, 'Nie wiem');
   await bar(page).getByRole('button', { name: 'Nie wiem' }).focus();
   await page.keyboard.press('Enter');
   await expect(bar(page).getByLabel('Co Claude ma sprawdzić?')).toBeFocused();

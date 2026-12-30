@@ -1,6 +1,7 @@
 import { usePeople, useSave } from '../../data/grants';
 import { ApiError } from '../../lib/api';
 import type { ItemRow, ProjectCode } from '../../lib/contract';
+import { inline } from '../../lib/queue';
 import { useToast } from '../shell/Toast';
 import { ChoiceSelect } from './ChoiceSelect';
 
@@ -22,9 +23,12 @@ export function LeadSelect({ project, row, isOwner }: { project: ProjectCode; ro
         ...(known ? [] : [{ value, label: row.owner ?? NOBODY, disabled: true }]),
         ...people.map((p) => ({ value: p.id, label: p.name })),
       ]}
-      onChoose={(id) => save.mutateAsync({ keys: [row.key], patch: { owner: id } }).then(
-        () => toast.show(`${row.title}: prowadzi ${people.find((p) => p.id === id)?.name ?? ''}`),
-        (error: unknown) => { if (error instanceof ApiError) toast.fail(error.message); else throw error; },
-      )} />
+      onChoose={(id) => {
+        const say = toast.begin();
+        return save.mutateAsync({ keys: [row.key], patch: { owner: id } }).then(
+          () => say.show(`${row.title}: prowadzi ${people.find((p) => p.id === id)?.name ?? ''}`),
+          (error: unknown) => { if (error instanceof ApiError) say.fail(`${row.title}: ${inline(error.message)}`); else throw error; },
+        );
+      }} />
   );
 }

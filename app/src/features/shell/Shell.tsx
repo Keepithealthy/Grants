@@ -21,11 +21,13 @@ interface ShellProps {
   /** How many programmes wait for this person. */
   waiting: number;
   onAdd: () => void;
+  /** Signing out waits for what is still being saved. */
+  leaving: boolean;
   onSignOut: () => void;
   children: ReactNode;
 }
 
-export function Shell({ member, route, go, waiting, onAdd, onSignOut, children }: ShellProps) {
+export function Shell({ member, route, go, waiting, onAdd, leaving, onSignOut, children }: ShellProps) {
   const projects = PROJECTS.filter((p) => member.projects.includes(p.code));
   // All screens scroll in the same place; a new one starts at its top, where the most urgent things are.
   const main = useRef<HTMLElement>(null);
@@ -55,7 +57,7 @@ export function Shell({ member, route, go, waiting, onAdd, onSignOut, children }
         </button>
         <div className="me">
           <span title={member.name}>{member.name}</span>
-          <button type="button" onClick={onSignOut}>Wyloguj</button>
+          <button type="button" aria-disabled={leaving || undefined} onClick={onSignOut}>Wyloguj</button>
         </div>
       </aside>
       <main ref={main} tabIndex={-1}>{children}</main>

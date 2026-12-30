@@ -18,7 +18,8 @@ interface AuthState {
   failure: string | null;
   retry: () => void;
   loading: boolean;
-  signOut: () => Promise<void>;
+  /** `why` is shown on the sign-in screen. */
+  signOut: (why?: string) => Promise<void>;
 }
 
 const Ctx = createContext<AuthState | null>(null);
@@ -74,10 +75,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refused = me.isError && me.error.code === 'not_a_member';
 
   // Only this device: signing out on the phone must not end the work open on the computer.
-  const signOut = async () => {
+  const signOut = async (why?: string) => {
     leaving.current = true;
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) leaving.current = false;
+    else if (why) setEnded(why);
   };
 
   const value: AuthState = {
