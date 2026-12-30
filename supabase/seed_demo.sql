@@ -119,6 +119,17 @@ insert into demo values
    null, 'Czy osoba prywatna może złożyć', 'sprawdzone u operatora', 3, false, 4, 3, 3),
   ('OPP-8053-L', 'Srebrna Gospodarka UE', 'Komisja Europejska (przykład)', 'Projekt UE', 'Unia Europejska', 'do 2 mln EUR na konsorcjum', '0–30%', 'Finansowanie unijne', 'Konsorcja', 'aktywny', 76, 35, 'Temat zgodny, ale potrzebne konsorcjum.',
    'Partnerzy z trzech krajów', null, 'źródło wtórne', 8, false, 4, 5, 1),
+  -- Rows shaped like the real ones: topic words with commas, blockers in sentences, long amounts, missing parts.
+  ('OPP-8055-K', 'Wiosenny Program Profilaktyki', null, 'konkurs', null, null, null, null, null, 'zapowiedziany', null, null, 'Temat bliski naszemu, ale operator podał tylko porę roku.',
+   null, 'prawa IP, TRL, termin, kwota, nakład', 'źródło wtórne', 20, false, 3, null, 2),
+  ('OPP-8056-K', 'Fundusz Wdrożeń w Przychodniach', 'Agencja Wdrożeń', 'grant', 'Polska', 'do 100 tys. zł na pierwszy etap, potem do 250 tys. zł na wdrożenie w co najmniej trzech przychodniach, wypłacane w transzach po odbiorze każdego etapu, a dla pięciu najlepszych projektów dodatkowo do 50 tys. zł na promocję i udział w targach', null, null, 'Firmy z umową z przychodnią', 'aktywny', 27, 5, 'Pieniądze na wdrożenia, które i tak planujemy.',
+   'Potrzebna umowa z przychodnią podpisana przed złożeniem wniosku. Firma musi działać min. 2 lata, a liczy się dzień rejestracji.', 'prawa IP, zobowiązania, termin, wkład', 'odczytane u operatora', 5, false, 4, null, 3),
+  ('OPP-8057-K', 'Laboratorium Zdrowych Miast', 'Sieć Miast', 'Pilotaż', 'Polska', 'do 55 tys. zł', '0 zł', null, 'Firmy z gotowym produktem', 'aktywny', 45, 6, 'Zaczęte jeszcze w arkuszu.',
+   null, null, 'sprawdzone u operatora', 9, false, 4, 2, 3),
+  ('OPP-8058-K', 'Zimowy Nabór Pomysłów', 'Fundacja Pomysł', 'Konkurs', 'Polska', '15 tys. zł', '0 zł', null, 'Mikrofirmy', 'zakończony', null, 2, 'Operator zamknął nabór przed czasem.',
+   null, null, 'sprawdzone u operatora', 1, false, 3, 1, 3),
+  ('OPP-8059-K', 'Kolej na Zdrowie', 'Fundusz Torowy', 'Grant', 'Polska', 'do 80 tys. zł', '20%', null, 'Przewoźnicy', 'aktywny', -12, 4, 'Dla przewoźników, nie dla nas.',
+   'Trzeba prowadzić przewozy', null, 'sprawdzone u operatora', 15, false, 1, 2, 1),
   ('OPP-8054-L', 'Hackathon Długie Życie', 'Uczelnia Zdrowia', 'Konkurs', 'Polska', '25 tys. zł', '0 zł', 'Nagroda', 'Zespoły 2–5 osób', 'aktywny', 36, 2, 'Weekend pracy i sprawdzenie pomysłu.',
    null, null, 'sprawdzone u operatora', 2, false, 3, 2, 4);
 
@@ -166,7 +177,9 @@ with decided (key, seed, status, ago, who, reason, question, lead, submitted_ago
     ('OPP-8045-K', 'decyzja', 'wyjasnic', 3, 'czlonkini', null, 'Czy szkoły mają już zgody rodziców na przetwarzanie danych?', null, null, null, null, null),
     ('OPP-8046-K', 'obserwuje', null, null, null, null, null, null, null, null, null, null),
     ('OPP-8050-L', 'decyzja', 'zgoda', 1, 'wlascicielka', null, null, null, null, null, null, null),
-    ('OPP-8051-L', 'nie', null, null, null, null, null, null, null, null, null, null)
+    ('OPP-8051-L', 'nie', null, null, null, null, null, null, null, null, null, null),
+    ('OPP-8057-K', 'przygotowanie', null, null, null, null, null, null, null, null, null, null),
+    ('OPP-8059-K', 'nie', null, null, null, null, null, null, null, null, null, null)
 ), item as (
   update grants.item i set
     seed_status = d.seed, status = d.status, assessment = case when d.seed = 'nie' then 'nie' else i.assessment end,
@@ -205,5 +218,21 @@ from grants.item i where i.legacy_key = 'OPP-8045-K';
 insert into grants.item (project_id, item_type, legacy_key, title, edition, seed_status, seed_submitted_on, related_item_id)
 select i.project_id, 'zgloszenie', 'APP-8001', i.title, 'poprzednia edycja', 'odrzucone', private.today() - 340, i.id
 from grants.item i where i.legacy_key = 'OPP-8001-K';
+
+-- What the import gives besides programmes: a lead known only by name, a note about an earlier application, a deadline
+-- in words, two applications without a programme and a task, which no screen shows.
+update grants.item set seed_owner = 'Osoba z arkusza' where legacy_key = 'OPP-8057-K';
+update grants.item set application_note = 'Złożone w 2025 r. w pierwszym naborze, bez odpowiedzi.' where legacy_key = 'OPP-8056-K';
+update grants.opportunity set scope = 'krajowy', deadline_note = 'Nabór ma ruszyć wiosną, dzień poda operator.' where opp_no = 'OPP-8055';
+update grants.opportunity set deadline_note = 'Wnioski do godz. 12.00.' where opp_no = 'OPP-8056';
+
+insert into grants.item (project_id, item_type, legacy_key, title, edition, kind, seed_status, seed_submitted_on, seed_next_step)
+select p.id, v.item_type, v.key, v.title, v.edition, v.kind, v.status, private.today() - v.submitted_ago, v.next_step
+from (values
+  ('zgloszenie', 'APP-8002', 'Sieć Aniołów Zdrowia', 'jesień', 'Inwestycja', 'zlozone', 35, 'Czekamy na zaproszenie do rozmowy'),
+  ('zgloszenie', 'APP-8003', 'Nagroda Dobrej Praktyki', 'poprzednia edycja', 'Konkurs', 'wyjasnic', 400, null),
+  ('zadanie', 'TASK-8001', 'Zebrać referencje od przychodni', null, null, 'otwarte', null, null)
+) as v(item_type, key, title, edition, kind, status, submitted_ago, next_step)
+join grants.project p on p.code = 'kih';
 
 drop table demo;

@@ -10,11 +10,14 @@ function decode(part: string): string | null {
   try { return decodeURIComponent(part) || null; } catch { return null; }
 }
 
-/** Anything unknown falls back to the first allowed project and the decisions, without a word about what was asked for. */
+/**
+ * Anything unknown falls back to the first allowed project and the decisions. The programme stays, so whoever follows a
+ * link into a project they cannot see learns that there is no such programme, the same as if it did not exist.
+ */
 export function parseRoute(hash: string, allowed: ProjectCode[]): Route {
   const [project, view, key] = hash.replace(/^#?\/?/, '').split('/');
-  const known = allowed.find((p) => p === project);
-  if (!known || !VIEWS.includes(view as View)) return { project: known ?? (allowed[0] as ProjectCode), view: 'decyzje', key: null };
+  const known = allowed.find((p) => p === project) ?? (allowed[0] as ProjectCode);
+  if (!VIEWS.includes(view as View)) return { project: known, view: 'decyzje', key: null };
   return { project: known, view: view as View, key: key ? decode(key) : null };
 }
 
@@ -34,8 +37,19 @@ function subscribe(tell: () => void) {
   };
 }
 
+export type Go = (next: Partial<Route>, replace?: boolean) => void;
+
+/** Marks a step made inside the app, so closing a card can take it back. */
+const OPENED_HERE = 'opened-here';
+
+/** Closing a card opened in the app is one step back; one opened from a link closes in place. */
+export function closeCard(go: Go) {
+  if (window.history.state === OPENED_HERE) window.history.back();
+  else go({ key: null }, true);
+}
+
 /** Moving to another screen or project closes the card. `replace` leaves no step for the back button. */
-export function useRoute(allowed: ProjectCode[]): [Route, (next: Partial<Route>, replace?: boolean) => void] {
+export function useRoute(allowed: ProjectCode[]): [Route, Go] {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
   const list = allowed.join();
   const route = useMemo(() => parseRoute(hash, list.split(',') as ProjectCode[]), [hash, list]);
@@ -45,8 +59,8 @@ export function useRoute(allowed: ProjectCode[]): [Route, (next: Partial<Route>,
     const elsewhere = (next.view ?? now.view) !== now.view || (next.project ?? now.project) !== now.project;
     const address = formatRoute({ ...now, ...(elsewhere ? { key: null } : {}), ...next });
     if (address === window.location.hash) return;
-    if (replace) window.history.replaceState(null, '', address);
-    else window.history.pushState(null, '', address);
+    if (replace) window.history.replaceState(window.history.state, '', address);
+    else window.history.pushState(next.key ? OPENED_HERE : null, '', address);
     changed();
   }, [list]);
 

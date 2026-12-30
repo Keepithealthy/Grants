@@ -1,0 +1,237 @@
+/**
+ * How a programme is grouped, ordered, coloured and put into words. Free of React, so it can be tested on its own.
+ * The state and the day work must start come from the database; nothing here works them out again.
+ */
+import type { ItemRow, State, Status } from './contract';
+
+const MONTHS_SHORT_PL = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'] as const;
+
+/** 'YYYY-MM-DD' only. Anything else is treated as no date rather than guessed at. */
+export function parseDate(value: string | null | undefined): { y: number; m: number; d: number } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((value ?? '').trim());
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  return { y, m: mo, d };
+}
+
+export function formatDay(value: string | null | undefined): string {
+  const p = parseDate(value);
+  return p ? `${p.d} ${MONTHS_SHORT_PL[p.m - 1]}` : '';
+}
+
+export function formatDayYear(value: string | null | undefined): string {
+  const p = parseDate(value);
+  return p ? `${p.d} ${MONTHS_SHORT_PL[p.m - 1]} ${p.y}` : '';
+}
+
+export function daysBetween(from: string, to: string): number | null {
+  const a = parseDate(from), b = parseDate(to);
+  if (!a || !b) return null;
+  const ms = Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d);
+  return Math.round(ms / 86_400_000);
+}
+
+/** Diacritics-insensitive, so typing "wniosek" finds "Wniosék" and "zlozone" finds "złożone". */
+export function fold(value: string): string {
+  return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+}
+
+/** Today in Warsaw as 'YYYY-MM-DD', the same day the database uses. */
+export function warsawToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(now);
+}
+
+/** The day of a timestamp, in Warsaw. */
+export const warsawDay = (at: string): string => warsawToday(new Date(at));
+
+export const STATE_PL: Record<State, string> = {
+  ocena: 'Do oceny',
+  zgoda: 'Czeka na zgodę',
+  pytanie: 'Pytanie do Claude',
+  w_toku: 'Bierzemy',
+  zakonczone: 'Zakończone',
+  obserwujemy: 'Obserwujemy',
+  odpuszczone: 'Odpuszczone',
+  nie_dla_nas: 'Nie dla nas',
+  odrzucone_claude: 'Odrzucone przez Claude',
+  minal: 'Minął',
+};
+
+const GROUPS = ['tydzien', 'miesiac', 'pozniej', 'ciagly', 'nieznany'] as const;
+export type Group = (typeof GROUPS)[number];
+export const GROUP_PL: Record<Group, string> = {
+  tydzien: 'Zacząć w ciągu tygodnia',
+  miesiac: 'Zacząć w ciągu miesiąca',
+  pozniej: 'Później',
+  ciagly: 'Nabór ciągły',
+  nieznany: 'Termin nieznany',
+};
+
+const continuous = (row: ItemRow) => !row.deadline_on && row.call_state === 'stały';
+const daysLeft = (row: ItemRow, today: string) => daysBetween(today, row.deadline_on ?? '');
+/** Days until work must start; without an effort the deadline itself counts. */
+const slack = (row: ItemRow, today: string) => daysBetween(today, row.start_by ?? row.deadline_on ?? '');
+
+export function groupOf(row: ItemRow, today: string): Group {
+  const days = slack(row, today);
+  if (days === null) return continuous(row) ? 'ciagly' : 'nieznany';
+  return days <= 7 ? 'tydzien' : days <= 30 ? 'miesiac' : 'pozniej';
+}
+
+/** Red when there is too little time left to prepare, amber when at most a week is left to start. */
+export function toneOf(row: ItemRow, today: string): 'dan' | 'warn' | '' {
+  const days = daysBetween(today, row.start_by ?? '');
+  const passed = (daysLeft(row, today) ?? 0) < 0;
+  if (days === null || passed || row.state === 'minal' || row.state === 'zakonczone' || row.status === 'zlozone') return '';
+  return days < 0 ? 'dan' : days <= 7 ? 'warn' : '';
+}
+
+export function workdays(n: number): string {
+  if (n === 1) return '1 dzień';
+  return `${String(n).replace('.', ',')} ${Number.isInteger(n) ? 'dni' : 'dnia'}`;
+}
+
+/** Closed by the operator although its day has not come, or there never was one. */
+const closed = (row: ItemRow, days: number | null) => row.state === 'minal' && (days === null || days >= 0);
+
+const inDays = (n: number) => (n === 0 ? 'dziś' : `za ${workdays(n)}`);
+
+export function deadlineShort(row: ItemRow, today: string): string {
+  const days = daysLeft(row, today);
+  if (closed(row, days)) return 'zamknięty';
+  if (days !== null && days < 0) return 'minął';
+  if (days === null) return continuous(row) ? 'ciągły' : 'nieznany';
+  return days === 0 ? 'dziś' : workdays(days);
+}
+
+/** For one cell of a table: the day and how far it is. */
+export function deadlineCell(row: ItemRow, today: string): string {
+  const days = daysLeft(row, today);
+  if (days === null || closed(row, days)) return deadlineShort(row, today);
+  const day = formatDay(row.deadline_on);
+  return days < 0 ? `minął ${day}` : `${day}, ${inDays(days)}`;
+}
+
+/** For the card: the whole date and the one before it, when the operator moved it. */
+export function deadlineLong(row: ItemRow, today: string): string {
+  const days = daysLeft(row, today);
+  if (closed(row, days)) return 'nabór zamknięty';
+  if (days === null) return continuous(row) ? 'nabór ciągły' : 'nie podano';
+  const day = formatDayYear(row.deadline_on), before = row.previous_deadline_on;
+  const sameYear = before?.slice(0, 4) === row.deadline_on?.slice(0, 4);
+  const moved = before && before !== row.deadline_on ? ` (wcześniej ${sameYear ? formatDay(before) : formatDayYear(before)})` : '';
+  return (days < 0 ? `minął ${day}` : `${day}, ${inDays(days)}`) + moved;
+}
+
+export function startText(row: ItemRow, today: string): string {
+  const left = daysLeft(row, today), days = daysBetween(today, row.start_by ?? '');
+  if (left !== null && left < 0) return formatDay(row.deadline_on);
+  if (closed(row, left)) return '';
+  if (row.status === 'zlozone') return 'złożone';
+  if (row.effort_days === null) return 'nakład nieznany';
+  if (days === null) return `${workdays(row.effort_days)} pracy`;
+  return days < 0 ? 'za mało czasu' : days === 0 ? 'zacząć dziś' : `zacząć do ${formatDay(row.start_by)}`;
+}
+
+/** The earlier start first, then the higher score; what has no date comes last. */
+export function byStart(today: string): (a: ItemRow, b: ItemRow) => number {
+  return (a, b) => (slack(a, today) ?? Infinity) - (slack(b, today) ?? Infinity)
+    || (b.sort_score ?? -Infinity) - (a.sort_score ?? -Infinity)
+    || a.title.localeCompare(b.title, 'pl');
+}
+
+/** The programmes in one state, in the order to look at them. Empty groups are left out. */
+export function queue(rows: ItemRow[], state: State, today: string): { group: Group; rows: ItemRow[] }[] {
+  const waiting = rows.filter((r) => r.item_type === 'program' && r.state === state).sort(byStart(today));
+  return GROUPS
+    .map((group) => ({ group, rows: waiting.filter((r) => groupOf(r, today) === group) }))
+    .filter((g) => g.rows.length > 0);
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** Lower-cases a first letter for the middle of a sentence, but leaves an abbreviation such as TRL alone. */
+export const inline = (text: string) => (/^\p{Lu}\p{Lu}/u.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
+
+const pieces = (text: string | null, separator: string | RegExp) => (text ?? '').split(separator)
+  .map((part) => capital(part.trim().replace(/\.$/, ''))).filter(Boolean);
+
+/** A semicolon, or the end of a sentence that is not just an abbreviation. */
+const SENTENCES = /;|(?<!\b(?:min|maks|np|ok|art|ust|pkt|tys|tj|tzn|r|nr|ul|dr|prof|sp|o|m\.in))\.\s+(?=\p{Lu})/u;
+
+export function blockers(row: ItemRow): string[] {
+  return [...new Set(pieces(row.blocker, SENTENCES))];
+}
+
+/** What `missing_info` calls the fields of the card: a list of short names with commas between them. */
+const FIELD_NAMES = ['termin', 'kwota', 'nakład', 'wkład', 'kto może', 'rodzaj pomocy'];
+
+/** Nothing, or a text that only says there is nothing. */
+export const notGiven = (value: string | null): boolean => !value || /^nie podano\b/i.test(value.trim());
+
+/** The empty fields of the card, then whatever else Claude did not find. A field that is filled in is not missing. */
+export function gaps(row: ItemRow): string[] {
+  const fields: [string, boolean][] = [
+    ['Termin', !row.deadline_on && !continuous(row)], ['Kwota', notGiven(row.value_text)],
+    ['Nakład pracy', row.effort_days === null], ['Wkład własny', notGiven(row.contribution_text)],
+    ['Kto może', notGiven(row.eligibility)], ['Rodzaj pomocy', notGiven(row.state_aid_text)],
+  ];
+  const empty = fields.filter(([, missing]) => missing).map(([name]) => name);
+  const missing = row.missing_info ?? '';
+  const other = pieces(missing, missing.includes(';') ? ';' : ',')
+    .filter((name) => !FIELD_NAMES.includes(name.toLowerCase()) && !fields.some(([field]) => field === name));
+  return [...new Set([...empty, ...other])];
+}
+
+/** Who runs the call, what kind it is and where; only what is known. */
+export function about(row: ItemRow): string {
+  const place = row.country ?? row.scope;
+  return [row.operator, row.kind && (row.operator ? inline(row.kind) : row.kind), notGiven(place) ? null : place].filter(Boolean).join(', ');
+}
+
+export const amount = (row: ItemRow): string => (row.value_text ? inline(row.value_text) : 'kwota nieznana');
+
+export function scores(row: ItemRow): string {
+  const given = ([['dopasowanie', row.fit], ['wartość', row.value_score], ['szansa', row.chance]] as const)
+    .filter(([, points]) => points !== null).map(([name, points]) => `${name} ${points}`);
+  return given.length ? `${given.join(', ')} z 5` : '';
+}
+
+/** 'dziś', 'wczoraj' or the day. */
+export function ago(day: string, today: string): string {
+  const days = daysBetween(day, today);
+  return days === 0 ? 'dziś' : days === 1 ? 'wczoraj' : day.slice(0, 4) === today.slice(0, 4) || (days ?? 999) < 100 ? formatDay(day) : formatDayYear(day);
+}
+
+/** Where and when the facts were checked; the field's own name already says "sprawdzone". */
+export function checkedText(row: ItemRow, today: string): string {
+  return [row.verification?.replace(/^sprawdzone /, ''), row.checked_on && ago(row.checked_on, today)].filter(Boolean).join(', ');
+}
+
+/** How far an application is, or how it ended. */
+export function resultText(status: Status | null): string {
+  if (status === 'przygotowanie') return 'W przygotowaniu';
+  if (status === 'zlozone') return 'Złożone';
+  if (status === 'przyznane') return 'Przyznane';
+  return status === 'odrzucone' ? 'Odrzucone' : 'Wynik nieznany';
+}
+
+/** The state for the full list: with the result, and with a note when only Claude has looked at the programme. */
+export function stateText(row: ItemRow): string {
+  if (row.item_type === 'zgloszenie' || row.state === 'zakonczone') return resultText(row.status);
+  if (row.state === 'obserwujemy' && !row.decided_at) return 'Obserwujemy, wstępnie Claude';
+  return row.state ? STATE_PL[row.state] : '';
+}
+
+export interface Filter { text: string; state: State | ''; kind: string }
+
+/** Without a state: every programme except those Claude turned down. Applications show only in the states they can have. */
+export function find(rows: ItemRow[], { text, state, kind }: Filter): ItemRow[] {
+  const words = fold(text).split(/\s+/).filter(Boolean);
+  return rows.filter((r) => {
+    if (r.item_type === 'zadanie' || (kind && r.kind !== kind)) return false;
+    if (state ? r.state !== state : r.item_type !== 'program' || r.state === 'odrzucone_claude') return false;
+    const where = fold(`${r.title} ${r.operator ?? ''}`);
+    return words.every((word) => where.includes(word));
+  });
+}

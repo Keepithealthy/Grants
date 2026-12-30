@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { formatRoute, parseRoute, useRoute } from './route';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { closeCard, formatRoute, parseRoute, useRoute } from './route';
 
 describe('addresses', () => {
   it('reads the project, the screen and the open programme', () => {
@@ -10,8 +10,11 @@ describe('addresses', () => {
 
   it('falls back to the first allowed project and the decisions', () => {
     expect(parseRoute('', ['senior'])).toEqual({ project: 'senior', view: 'decyzje', key: null });
-    expect(parseRoute('#/senior/decyzje/OPP-8001-L', ['kih'])).toEqual({ project: 'kih', view: 'decyzje', key: null });
     expect(parseRoute('#/kih/wnioski', ['kih'])).toEqual({ project: 'kih', view: 'decyzje', key: null });
+  });
+
+  it('keeps the programme of a project the reader cannot see, so the screen can say there is no such one', () => {
+    expect(parseRoute('#/senior/programy/OPP-8001-L', ['kih'])).toEqual({ project: 'kih', view: 'programy', key: 'OPP-8001-L' });
   });
 
   it('survives an address somebody cut or mistyped', () => {
@@ -26,7 +29,7 @@ describe('addresses', () => {
 });
 
 describe('moving between addresses', () => {
-  beforeEach(() => { location.hash = '#/kih/programy/OPP-8001-K'; });
+  beforeEach(() => { history.replaceState(null, '', '#/kih/programy/OPP-8001-K'); });
   const allowed: ('kih' | 'senior')[] = ['kih', 'senior'];
   const start = () => renderHook(() => useRoute(allowed));
 
@@ -52,5 +55,19 @@ describe('moving between addresses', () => {
     act(() => result.current[1]({ key: 'OPP-8003-K' }, true));
     expect(result.current[0].key).toBe('OPP-8003-K');
     expect(history.length).toBe(before);
+  });
+
+  it('closes a card opened in the app with the back button, and one opened from a link in place', async () => {
+    const { result } = start();
+    const linked = history.length;
+    act(() => closeCard(result.current[1]));
+    expect(location.hash).toBe('#/kih/programy');
+    expect(history.length).toBe(linked);
+
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    act(() => result.current[1]({ key: 'OPP-8002-K' }));
+    act(() => result.current[1]({ key: 'OPP-8003-K' }, true)); // the next one after a decision
+    act(() => closeCard(result.current[1]));
+    expect(back).toHaveBeenCalledOnce();
   });
 });
