@@ -79,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     leaving.current = true;
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) leaving.current = false;
-    else if (why) setEnded(why);
+    if (why) setEnded(why);
   };
 
   const value: AuthState = {

@@ -21,7 +21,8 @@ interface Screen {
   enter(id: string): () => void;
   hold(): void;
   release(): void;
-  close(message: Message): void;
+  /** Closes them all: were one to stay, its Cofnij could slide under the second half of a double click. */
+  close(): void;
   /** A message stays where it is after its Cofnij, so that the second half of a double click does not reach the page. */
   undo(message: Message): void;
 }
@@ -37,11 +38,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const hold = useCallback(() => clearTimeout(timer.current), []);
+  const close = useCallback(() => setMessages([]), []);
   const release = useCallback(() => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMessages([]), VISIBLE_MS);
-  }, []);
-  const close = useCallback(({ id }: Message) => setMessages((all) => all.filter((m) => m.id !== id)), []);
+    timer.current = setTimeout(close, VISIBLE_MS);
+  }, [close]);
   const undo = useCallback((message: Message) => {
     setMessages((all) => all.map((m) => (m.id === message.id ? { ...m, undone: true } : m)));
     message.undo?.();
@@ -84,7 +85,8 @@ export function ToastSlot() {
   const { messages, slot, enter, hold, release, close, undo } = shown;
   const id = useId();
   useEffect(() => enter(id), [enter, id]);
-  const leave = messages.some((m) => m.stays) ? undefined : release;
+  const lasting = messages.some((m) => m.stays);
+  const leave = lasting ? undefined : release;
 
   return (
     <div role="status">
@@ -94,7 +96,7 @@ export function ToastSlot() {
             <p key={m.id}>
               <span>{m.text}</span>
               {m.undo && <button type="button" aria-disabled={m.undone} onClick={() => { if (!m.undone) undo(m); }}>Cofnij</button>}
-              {m.stays && <button type="button" onClick={() => close(m)}>Zamknij</button>}
+              {lasting && m === messages.at(-1) && <button type="button" onClick={close}>Zamknij</button>}
             </p>
           ))}
         </div>

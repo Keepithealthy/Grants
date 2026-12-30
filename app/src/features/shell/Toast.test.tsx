@@ -72,13 +72,9 @@ describe('the message after an action', () => {
     act(() => { vi.advanceTimersByTime(50); say.c?.fail('C: brak połączenia'); });
     act(() => vi.advanceTimersByTime(60_000));
     for (const text of ['A: ktoś to zmienił', 'B: złożone', 'C: brak połączenia']) expect(screen.getByText(text)).toBeTruthy();
-    fireEvent.click(screen.getAllByText('Zamknij')[0] as HTMLElement);
-    expect(screen.queryByText('A: ktoś to zmienił')).toBeNull();
-    expect(screen.getByText('C: brak połączenia')).toBeTruthy();
-    // What starts now comes after all of them has been seen.
-    act(() => { vi.advanceTimersByTime(50); });
-    save();
-    expect(screen.getByRole('status').textContent).toBe('Zapisano');
+    // One press closes them all, so that nothing moves under the second half of a double click.
+    fireEvent.click(screen.getByText('Zamknij'));
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 
   it('shows in the open card, where the page behind cannot be reached', () => {

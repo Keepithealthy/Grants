@@ -101,21 +101,24 @@ test.describe('on a slow connection', () => {
     expect(sent).toEqual([['OPP-8057-K', 'przyznane'], ['OPP-8013-K', 'przyznane']]);
   });
 
-  test('a failure stays when something else has been saved after it', async ({ page }) => {
+  test('a failure stands beside what was saved, and a double click on Zamknij does not reach Cofnij', async ({ page }) => {
     await signIn(page, 'member', '#/kih/w-toku');
+    const sent: string[] = [];
     await page.route('**/rest/v1/rpc/decide*', async (route) => {
+      const { p_keys: [key], p_to } = route.request().postDataJSON() as { p_keys: string[]; p_to: string };
+      sent.push(p_to);
       await new Promise((done) => setTimeout(done, 700));
-      if ((route.request().postDataJSON() as { p_keys: string[] }).p_keys[0] === 'OPP-8057-K') return route.fulfill({ status: 400, json: { code: 'P0001', message: 'changed_meanwhile: OPP-8057-K' } });
-      return route.fulfill({ json: 1 });
+      return route.fulfill(key === 'OPP-8013-K' ? { status: 400, json: { code: 'P0001', message: `changed_meanwhile: ${key}` } } : { json: 1 });
     });
     await page.getByLabel('Etap: Laboratorium Zdrowych Miast').selectOption({ label: 'Przyznane' });
     await page.getByLabel('Etap: Prototyp MedTech').selectOption({ label: 'Przyznane' });
-    await expect(message(page)).toContainText('Prototyp MedTech: przyznane');
-    await expect(message(page)).toContainText('Laboratorium Zdrowych Miast: ktoś właśnie to zmienił. Pokazuję aktualny stan.');
-    const cut = (element: Element) => element.scrollWidth - element.clientWidth;
-    expect(await message(page).getByRole('button', { name: 'Zamknij' }).evaluate(cut), 'the name of the button fits in it').toBeLessThanOrEqual(0);
-    await message(page).getByRole('button', { name: 'Zamknij' }).click();
-    await expect(message(page)).not.toContainText('Laboratorium');
+    await expect(message(page)).toContainText('Prototyp MedTech: ktoś właśnie to zmienił. Pokazuję aktualny stan.');
+    await expect(message(page)).toContainText('Laboratorium Zdrowych Miast: przyznane');
+    const close = message(page).getByRole('button', { name: 'Zamknij' });
+    expect(await close.evaluate((element) => element.scrollWidth - element.clientWidth), 'the name of the button fits in it').toBeLessThanOrEqual(0);
+    await close.dblclick({ delay: 60 });
+    await expect(message(page)).toHaveCount(0);
+    expect(sent).toEqual(['przyznane', 'przyznane']);
   });
 
   test('signing out waits for what is still being saved', async ({ page }) => {
@@ -150,6 +153,7 @@ test.describe('on a slow connection', () => {
       await new Promise((done) => setTimeout(done, 800));
       await route.fulfill({ status: 400, json: { code: 'P0001', message: 'changed_meanwhile: OPP-8013-K' } });
     });
+    await page.route('**/auth/v1/logout*', (route) => route.abort()); // the connection that lost the change is not there for this either
     await page.getByLabel('Etap: Prototyp MedTech').selectOption({ label: 'Przyznane' });
     await page.getByRole('button', { name: 'Wyloguj' }).click();
     await expect(page.getByLabel('Hasło')).toBeVisible();
