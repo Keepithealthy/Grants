@@ -28,12 +28,14 @@ Jak dodać osobę albo zmienić jej dostęp, opisuje część „Nowa osoba".
 
 ## Ekrany
 
-**Decyzje.** Po lewej kolejka: najpierw to, co trzeba zacząć najwcześniej. Trzy słupki przy nazwie to ocena Claude:
-dopasowanie, wartość i szansa. Po prawej karta programu: ocena i to, co blokuje, na górze, fakty z boku, a na telefonie
-karta otwiera się na całym ekranie. Odpowiadasz na dwa pytania: „Dla nas?" i „Warto?". Po decyzji od razu otwiera się
-następny program, a gdy kolejka się skończy, widać, ile czego dziś wybrano. Czerwony napis oznacza za mało czasu na
-przygotowanie, żółty, że zacząć trzeba w ciągu tygodnia. „Nie wiem" przekazuje pytanie Claude'owi. Opinie widzi każdy, kto
-ma dostęp do projektu.
+**Decyzje.** Po lewej kolejka: najpierw to, co trzeba zacząć najwcześniej. Obok nazwy widać, ile dni zostało do terminu,
+a pod nią, do kiedy zacząć. Czerwony napis oznacza za mało czasu na przygotowanie, żółty, że zacząć trzeba w ciągu
+tygodnia. Po prawej karta programu, na telefonie na całym ekranie. Przyciski decyzji stoją zawsze w tym samym miejscu: na
+komputerze na górze karty, na telefonie na dole. Dalej jest ocena Claude, a pod nią termin, praca, kwota i warunki.
+
+Odpowiadasz na dwa pytania: „Dla nas?" i „Warto?". Odpowiedź, która jeszcze o coś pyta (powód, pytanie, kto prowadzi),
+cofniesz, naciskając ją drugi raz. „Nie wiem" przekazuje pytanie Claude'owi. Po decyzji od razu otwiera się następny
+program, a gdy kolejka się skończy, widać, ile czego dziś wybrano. Opinie widzi każdy, kto ma dostęp do projektu.
 
 **Terminy.** Najbliższe 90 dni. Pasek to czas na przygotowanie, kreska to termin naboru, a jego data stoi obok nazwy. Na górze
 to, co bierzemy, a termin już minął. Na dole terminy dalsze niż 90 dni, nabory ciągłe, takie, których terminu jeszcze nie
@@ -43,18 +45,21 @@ znamy, i te, które operator już zamknął.
 zmienić każdy. Gdy termin minie, a wniosek jest nadal w przygotowaniu, program trafia na górę, a w menu przy „W toku"
 pojawia się czerwona liczba. Program z wynikiem znika stąd i jest w Programach, pod stanem „Zakończone".
 
-**Programy.** Wszystkie programy z wyszukiwarką, także bez polskich liter. Można zaznaczyć kilka i odrzucić je jednym
-powodem; przy więcej niż dwudziestu aplikacja prosi o drugie kliknięcie. „Odrzucone przez Claude" pokazuje to, co Claude
-odrzucił wstępnie: przywróć, co odrzucił za szybko, resztę potwierdź.
+**Programy.** Wszystkie programy i nasze zgłoszenia, z wyszukiwarką, także bez polskich liter. Gdy nic nie pasuje,
+aplikacja podpowiada, w jakim stanie jest to, czego szukasz. Na telefonie stan wybiera się z listy. Można zaznaczyć kilka
+i odrzucić je jednym powodem; przy więcej niż dwudziestu aplikacja prosi o drugie kliknięcie. „Odrzucone przez Claude"
+pokazuje to, co Claude odrzucił wstępnie: przywróć, co odrzucił za szybko, resztę potwierdź.
 
-**Dodaj program.** Wystarczy nazwa. Jeśli taki program już jest na liście, aplikacja pokaże który i w jakim jest stanie.
+**Dodaj program.** Wystarczy nazwa. Podczas pisania widać podobne programy, które już są na liście, a kliknięcie otwiera
+kartę. Drugi raz ten sam program doda się dopiero po naciśnięciu „Dodaj mimo to".
 
-**Klawiatura.** Litera na przycisku robi to samo co kliknięcie: na przykład T, potem B. Całą listę pokazuje znak zapytania
-albo „Skróty klawiszowe" w menu konta; tam też można je wyłączyć.
+**Klawiatura.** Litera na przycisku robi to samo co kliknięcie: na przykład T, potem B. Esc cofa zaczętą odpowiedź, ukośnik
+„/" szuka z każdego ekranu, strzałki chodzą po kolejce. Całą listę pokazuje znak zapytania albo „Skróty klawiszowe"
+w menu konta; tam też można je wyłączyć.
 
 Adres w przeglądarce prowadzi zawsze do otwartego programu, więc link do karty można wysłać drugiej osobie. Gdy ktoś
 zmieni program w chwili, gdy go oceniasz, aplikacja niczego nie nadpisze i pokaże aktualny stan. Każdy błąd zapisu
-zostaje na ekranie, dopóki go nie zamkniesz.
+zostaje na ekranie, dopóki go nie zamkniesz. Gdy zabrakło połączenia, wystarczy „Spróbuj ponownie".
 
 ## Co znaczą stany
 
@@ -71,9 +76,9 @@ zostaje na ekranie, dopóki go nie zamkniesz.
 | Odrzucone przez Claude | wstępnie odrzucone przy wczytywaniu; można przywrócić |
 | Minął | nikt nie zdecydował przed terminem |
 
-Własną decyzję cofa przycisk „Cofnij" w komunikacie. W Decyzjach widać go do następnej decyzji, najwyżej 14 minut, gdzie
-indziej przez 10 sekund. Później służy do tego „Zmień decyzję" na karcie programu. Przy programach w toku i zakończonych
-ten przycisk masz tylko Ty.
+Własną decyzję cofa przycisk „Cofnij" w komunikacie. W Decyzjach widać go pod kolejką do następnej decyzji, najwyżej
+14 minut, na innych ekranach na dole przez 10 sekund. Tak samo cofniesz zmianę osoby, która prowadzi. Później służy do tego
+„Zmień decyzję" na karcie programu. Przy programach w toku i zakończonych ten przycisk masz tylko Ty.
 
 ## Zasady, o których warto wiedzieć
 
