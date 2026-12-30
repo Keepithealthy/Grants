@@ -11,6 +11,7 @@ A push to `main` also publishes the app: Vercel builds it as `vercel.json` says,
 |---|---|
 | `docs/SPEC.md` | product and functional specification (what we are building, for whom) |
 | `docs/mockup/` | the accepted clickable mock-up, invented data; open `index.html` in a browser |
+| `DESIGN.md` | how the app looks and behaves, and why |
 | `docs/superpowers/plans/` | the work plan, stage by stage; start with the roadmap |
 | `docs/DATA_MODEL.md` | tables, indexes, security, size budget |
 | `docs/CONTRACT.md` | RPCs, payloads, directory ownership |

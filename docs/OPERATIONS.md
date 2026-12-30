@@ -11,7 +11,7 @@ etapie, razem ze Slackiem i codzienną kopią.
 
 Miejsce, w którym zespół decyduje, na które programy finansowania startujemy — następca dashboardu „Programy
 finansowania 2027". Kilka osób może pracować naraz, nic się nie nadpisuje, a historia decyzji i opinii zostaje.
-Co dokładnie budujemy, opisuje `docs/SPEC.md`; jak to będzie wyglądać, pokazuje makieta w `docs/mockup/`.
+Co dokładnie budujemy, opisuje `docs/SPEC.md`; zasady wyglądu są w `DESIGN.md`.
 
 Dwa projekty, Keep It Healthy i Senior, dzielą jedną listę naborów. Fakty o naborze (termin, organizator, kwota) są
 wpisane raz; każdy projekt ma własną ocenę i własną decyzję.
@@ -28,22 +28,28 @@ Jak dodać osobę albo zmienić jej dostęp, opisuje część „Nowa osoba".
 
 ## Ekrany
 
-**Decyzje.** Po lewej kolejka: najpierw to, co trzeba zacząć najwcześniej. Po prawej karta programu, a na telefonie karta
-otwiera się na całym ekranie. Odpowiadasz na dwa pytania: „Dla nas?" i „Warto?". Po decyzji od razu otwiera się następny
-program. Czerwony napis oznacza za mało czasu na przygotowanie, żółty, że zacząć trzeba w ciągu tygodnia. „Nie wiem"
-przekazuje pytanie Claude'owi. Opinie widzi każdy, kto ma dostęp do projektu.
+**Decyzje.** Po lewej kolejka: najpierw to, co trzeba zacząć najwcześniej. Trzy słupki przy nazwie to ocena Claude:
+dopasowanie, wartość i szansa. Po prawej karta programu: ocena i to, co blokuje, na górze, fakty z boku, a na telefonie
+karta otwiera się na całym ekranie. Odpowiadasz na dwa pytania: „Dla nas?" i „Warto?". Po decyzji od razu otwiera się
+następny program. Czerwony napis oznacza za mało czasu na przygotowanie, żółty, że zacząć trzeba w ciągu tygodnia.
+„Nie wiem" przekazuje pytanie Claude'owi. Opinie widzi każdy, kto ma dostęp do projektu.
 
-**Terminy.** Najbliższe 90 dni. Pasek to czas na przygotowanie, kreska to termin naboru, a jego data stoi obok nazwy. Na dole nabory ciągłe,
-takie, których terminu jeszcze nie znamy, i te, które operator już zamknął.
+**Terminy.** Najbliższe 90 dni. Pasek to czas na przygotowanie, kreska to termin naboru, a jego data stoi obok nazwy. Na górze
+to, co bierzemy, a termin już minął. Na dole terminy dalsze niż 90 dni, nabory ciągłe, takie, których terminu jeszcze nie
+znamy, i te, które operator już zamknął.
 
 **W toku.** To, co bierzemy: kto prowadzi, na jakim etapie i jaki jest następny krok. Prowadzącego zmieniasz Ty, etap może
-zmienić każdy. Program z wynikiem znika stąd i jest w Programach, pod stanem „Zakończone".
+zmienić każdy. Gdy termin minie, a wniosek jest nadal w przygotowaniu, program trafia na górę, a w menu przy „W toku"
+pojawia się czerwona liczba. Program z wynikiem znika stąd i jest w Programach, pod stanem „Zakończone".
 
 **Programy.** Wszystkie programy z wyszukiwarką, także bez polskich liter. Można zaznaczyć kilka i odrzucić je jednym
-powodem. „Odrzucone przez Claude" pokazuje to, co Claude odrzucił wstępnie: przywróć, co odrzucił za szybko, resztę
-potwierdź.
+powodem; przy więcej niż dwudziestu aplikacja prosi o drugie kliknięcie. „Odrzucone przez Claude" pokazuje to, co Claude
+odrzucił wstępnie: przywróć, co odrzucił za szybko, resztę potwierdź.
 
 **Dodaj program.** Wystarczy nazwa. Jeśli taki program już jest na liście, aplikacja pokaże który i w jakim jest stanie.
+
+**Klawiatura.** Litera na przycisku robi to samo co kliknięcie: na przykład T, potem B. Całą listę pokazuje znak zapytania
+albo „Skróty klawiszowe" w menu konta; tam też można je wyłączyć.
 
 Adres w przeglądarce prowadzi zawsze do otwartego programu, więc link do karty można wysłać drugiej osobie. Gdy ktoś
 zmieni program w chwili, gdy go oceniasz, aplikacja niczego nie nadpisze i pokaże aktualny stan. Każdy błąd zapisu
@@ -64,8 +70,9 @@ zostaje na ekranie, dopóki go nie zamkniesz.
 | Odrzucone przez Claude | wstępnie odrzucone przy wczytywaniu; można przywrócić |
 | Minął | nikt nie zdecydował przed terminem |
 
-Własną decyzję cofa przycisk „Cofnij" w komunikacie, który widać przez 7 sekund. Później służy do tego „Zmień decyzję" na
-karcie programu. Przy programach w toku i zakończonych ten przycisk masz tylko Ty.
+Własną decyzję cofa przycisk „Cofnij" w komunikacie. W Decyzjach widać go do następnej decyzji, najwyżej 14 minut, gdzie
+indziej przez 10 sekund. Później służy do tego „Zmień decyzję" na karcie programu. Przy programach w toku i zakończonych
+ten przycisk masz tylko Ty.
 
 ## Zasady, o których warto wiedzieć
 

@@ -107,9 +107,9 @@ An old refusal does not rule a programme out.
 
 ### Look
 
-The source is the `:root` block of `docs/mockup/index.html`: 13 px text, 28 px controls, 44 px rows; 14, 38 and
-52 px on a phone. Breakpoints 1024 and 700 px. Colours and fonts come from the Dr Kiwi App Design System. Everything
-works from the keyboard.
+`DESIGN.md` describes it and `app/src/styles/tokens.css` holds the values: 13 px text, 28 px controls, 44 px rows; 14,
+38 and 54 px on a phone. Breakpoints 1024 and 700 px. Colours and fonts come from the Dr Kiwi App Design System.
+Everything works from the keyboard.
 
 ## 5. Data
 
