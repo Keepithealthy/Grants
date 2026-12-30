@@ -13,7 +13,7 @@ and starts with `private.require_member()`, so an account that is not on the all
 | `supabase/tests/` | database work | one pgTAP file per section of this contract |
 | `scripts/import/` | the import | writes import-owned columns only |
 | `docs/` | specification | this file and the app's typed contract change in the same commit |
-| `app/` | the SPA (does not exist yet) | — |
+| `app/` | the SPA | talks to the database only through the functions below |
 
 ## 2. Who writes what
 

@@ -4,12 +4,14 @@ Grant pipeline tracker for Keep It Healthy: funding opportunities (calls), the a
 deadlines, required documents and who owns what. Polish UI, Supabase backend.
 
 **Status: works locally, not deployed.** The schema, the import of the dashboard this replaces, the `api` RPCs and
-a Vite + React SPA all run against the local Supabase stack. Nothing is on a hosted project yet. `docs/SPEC.md`
-says what the dashboard settled and what is still open.
+a Vite + React SPA all run against the local Supabase stack. The app is not published: its screens are being replaced
+by the ones in `docs/SPEC.md`, approved on 2026-12-30.
 
 | path | content |
 |---|---|
 | `docs/SPEC.md` | product and functional specification (what we are building, for whom) |
+| `docs/mockup/` | the accepted clickable mock-up, invented data; open `index.html` in a browser |
+| `docs/superpowers/plans/` | the work plan, stage by stage; start with the roadmap |
 | `docs/DATA_MODEL.md` | tables, indexes, security, size budget |
 | `docs/CONTRACT.md` | RPCs, payloads, directory ownership |
 | `docs/OPERATIONS.md` | owner manual (Polish): users, backup, paused project |

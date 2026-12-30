@@ -8,13 +8,13 @@ English.
 
 ## Read first
 
-`docs/SPEC.md` (what we are building — currently a list of open questions, not an agreed spec),
-`docs/DATA_MODEL.md` (tables, security, size budget), `docs/CONTRACT.md` (RPCs, directory ownership).
+`docs/SPEC.md` (what we are building; approved by the owner on 2026-12-30), `docs/DATA_MODEL.md` (tables, security,
+size budget), `docs/CONTRACT.md` (RPCs, directory ownership), `docs/superpowers/plans/` (the work, stage by stage).
 
 The database schema is migrated from the owner's "Programy finansowania 2027" dashboard and is described in
-`docs/DATA_MODEL.md`; the RPCs the app may call are in `docs/CONTRACT.md`. `app/` mirrors what that dashboard
-did and nothing more: do not invent screens or product behaviour beyond it — agree them with the owner first.
-`docs/SPEC.md` separates what the dashboard settled from what is still open.
+`docs/DATA_MODEL.md`; the RPCs the app may call are in `docs/CONTRACT.md`. `docs/SPEC.md` and the accepted mock-up in
+`docs/mockup/` define the screens: do not invent screens or product behaviour beyond them — agree them with the owner
+first. The screens now in `app/` still mirror the dashboard; they are not published and are being replaced.
 
 ## Layout
 
@@ -49,6 +49,9 @@ side. Never use port 5432 (another project's database runs there).
   Vercel MCP tools that change anything (`apply_migration`, `execute_sql`, `deploy`…).
   `mcp__Supabase__search_docs` is fine. Never print, create or move secrets; only the publishable key may ever
   reach the client.
+- **The one standing exception** (owner, 2026-12-30): once the Edge Function `sync` is live, Claude's scheduled runs may
+  load facts about programmes and answers to questions through it without asking each time. Never decisions, opinions,
+  stages or access, never by any other route; schema changes and new app versions still need consent.
 - **Security**: tables live in an unexposed schema (not `public`), every RPC in `api` is `security definer` with
   `set search_path = ''` and starts with a membership check; RLS on, no policies; no grants to `anon`.
 - **One writer per field**: whatever imports data never writes user-edited columns, and user RPCs never write
