@@ -31,15 +31,18 @@ Jak dodać osobę albo zmienić jej dostęp, opisuje część „Nowa osoba".
 **Decyzje.** Po lewej kolejka: najpierw to, co trzeba zacząć najwcześniej. Obok nazwy widać, ile dni zostało do terminu,
 a pod nią, do kiedy zacząć. Czerwony napis oznacza za mało czasu na przygotowanie, żółty, że zacząć trzeba w ciągu
 tygodnia. Po prawej karta programu, na telefonie na całym ekranie. Przyciski decyzji stoją zawsze w tym samym miejscu: na
-komputerze na górze karty, na telefonie na dole. Dalej jest ocena Claude, a pod nią termin, praca, kwota i warunki.
+komputerze na górze karty, na telefonie na dole. Dalej jest ocena Claude, a pod nią termin, praca (to szacunek Claude dla
+jednej osoby), kwota i warunki. Gdy wrócisz tu z innego ekranu, zaczniesz od programu, na którym skończyłeś; drugie
+kliknięcie „Decyzje" prowadzi na początek kolejki.
 
 Odpowiadasz na dwa pytania: „Dla nas?" i „Warto?". Odpowiedź, która jeszcze o coś pyta (powód, pytanie, kto prowadzi),
 cofniesz, naciskając ją drugi raz. „Nie wiem" przekazuje pytanie Claude'owi. Po decyzji od razu otwiera się następny
 program, a gdy kolejka się skończy, widać, ile czego dziś wybrano. Opinie widzi każdy, kto ma dostęp do projektu.
 
 **Terminy.** Najbliższe 90 dni. Pasek to czas na przygotowanie, kreska to termin naboru, a jego data stoi obok nazwy. Na górze
-to, co bierzemy, a termin już minął. Na dole terminy dalsze niż 90 dni, nabory ciągłe, takie, których terminu jeszcze nie
-znamy, i te, które operator już zamknął.
+to, co bierzemy, a termin już minął. Pod „W toku" napis „Bez terminu" liczy zgłoszenia, które przygotowujemy, a nikt nie wpisał
+ich terminu. Na dole terminy dalsze niż 90 dni, nabory ciągłe, takie, których terminu jeszcze nie znamy, i te, które operator
+już zamknął.
 
 **W toku.** To, co bierzemy: kto prowadzi, na jakim etapie i jaki jest następny krok. Prowadzącego zmieniasz Ty, etap może
 zmienić każdy. Gdy termin minie, a wniosek jest nadal w przygotowaniu, program trafia na górę, a w menu przy „W toku"
@@ -51,7 +54,8 @@ i odrzucić je jednym powodem; przy więcej niż dwudziestu aplikacja prosi o dr
 pokazuje to, co Claude odrzucił wstępnie: przywróć, co odrzucił za szybko, resztę potwierdź.
 
 **Dodaj program.** Wystarczy nazwa. Podczas pisania widać podobne programy, które już są na liście, a kliknięcie otwiera
-kartę. Drugi raz ten sam program doda się dopiero po naciśnięciu „Dodaj mimo to".
+kartę. Drugi raz ten sam program doda się dopiero po naciśnięciu „Dodaj mimo to". Zaraz po dodaniu można go wycofać
+przyciskiem „Cofnij".
 
 **Klawiatura.** Litera na przycisku robi to samo co kliknięcie: na przykład T, potem B. Esc cofa zaczętą odpowiedź, ukośnik
 „/" szuka z każdego ekranu, strzałki chodzą po kolejce. Całą listę pokazuje znak zapytania albo „Skróty klawiszowe"
@@ -59,7 +63,8 @@ w menu konta; tam też można je wyłączyć.
 
 Adres w przeglądarce prowadzi zawsze do otwartego programu, więc link do karty można wysłać drugiej osobie. Gdy ktoś
 zmieni program w chwili, gdy go oceniasz, aplikacja niczego nie nadpisze i pokaże aktualny stan. Każdy błąd zapisu
-zostaje na ekranie, dopóki go nie zamkniesz. Gdy zabrakło połączenia, wystarczy „Spróbuj ponownie".
+zostaje na ekranie, dopóki go nie zamkniesz, i mówi wprost, czy coś się zapisało. Gdy zabrakło połączenia, wystarczy
+„Spróbuj ponownie".
 
 ## Co znaczą stany
 
@@ -77,8 +82,9 @@ zostaje na ekranie, dopóki go nie zamkniesz. Gdy zabrakło połączenia, wystar
 | Minął | nikt nie zdecydował przed terminem |
 
 Własną decyzję cofa przycisk „Cofnij" w komunikacie. W Decyzjach widać go pod kolejką do następnej decyzji, najwyżej
-14 minut, na innych ekranach na dole przez 10 sekund. Tak samo cofniesz zmianę osoby, która prowadzi. Później służy do tego
-„Zmień decyzję" na karcie programu. Przy programach w toku i zakończonych ten przycisk masz tylko Ty.
+14 minut, na innych ekranach na dole przez 10 sekund, a nad otwartą kartą w jej górnym pasku. Tak samo cofniesz zmianę osoby,
+która prowadzi, i dodanie programu. Później służy do tego „Zmień decyzję" na karcie programu. Przy programach w toku
+i zakończonych ten przycisk masz tylko Ty.
 
 ## Zasady, o których warto wiedzieć
 
@@ -89,7 +95,7 @@ Własną decyzję cofa przycisk „Cofnij" w komunikacie. W Decyzjach widać go 
   Jedyny stały wyjątek zacznie działać razem z automatyzacją: Claude sam wczyta fakty o programach i odpowiedzi na pytania.
 - **Usunąć można tylko to, co ktoś dopisał ręcznie.** Naboru z importu nie da się skasować — następny import i
   tak by go przywrócił. Zamiast tego wybierz „Nie dla nas" albo „Odpuszczamy". Program, o którym ktoś już zdecydował,
-  możesz usunąć tylko Ty. Na ekranach nie ma przycisku do usuwania: poproś o to Claude'a.
+  możesz usunąć tylko Ty. Na ekranach wycofasz program tylko zaraz po dodaniu; później poproś o to Claude'a.
 - **Wczytanie nowych danych nigdy nie zmienia decyzji ani opinii.** Jeśli miałoby usunąć program albo zmienić termin
   lub ocenę ponad 20% programów, zatrzymuje się i nic nie zapisuje, dopóki się nie zgodzisz.
 - **Projekt Supabase na darmowym planie zasypia** po tygodniu bez ruchu i wtedy nie da się zalogować. Dane zostają.

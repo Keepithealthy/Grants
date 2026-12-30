@@ -13,9 +13,10 @@ the keyboard: the data is the only thing that stands out.
 2. **Say why.** Every order, colour and default explains itself on the screen (a heading, a word beside the colour).
 3. **Undo, not "are you sure?".** The only second press is for deciding on more than twenty programmes at once. An answer
    only begun is taken back by *Escape* or by pressing it again, and nothing has been saved by then.
-4. **Nothing is lost quietly.** A failed save stays on the screen, says so in words and offers the way on; a changed answer
-   is saved only when it differs.
-5. **What we know is shown, what we do not know is named.** An empty fact reads *nie podano*, never a blank.
+4. **Nothing is lost quietly.** A failed save stays on the screen, says in words that nothing was saved and offers the way
+   on. When only the answer got lost, the list is read again first, and it tells which of the two happened.
+5. **What we know is shown, what we do not know is named.** An empty fact reads *nie podano*, in the same words everywhere.
+   Only the deadline of what is already filed or finished stays empty: it does not matter any more.
 
 ## Colour
 
@@ -37,13 +38,14 @@ Colour is never the only sign: a word stands beside it, and the state marks diff
 Montserrat for everything, Playfair Display 700 only for a programme's name on its card and the few full-page headings. Four
 sizes: 12, 13, 15 and 21 px (12.5, 14, 15 and 21 on a phone). Weight, not size, makes the hierarchy: 400 to read, 500 to name,
 600 for headings and the figures that decide. Digits are of one width only where they stand under one another or change while
-somebody looks: lists, counts, dates in a column. Running text stays under 72 characters a line.
+somebody looks: lists, counts, dates in a column. Words side by side stand on one baseline, whatever their size. Running text
+stays under 72 characters a line.
 
 ## Size and space
 
 Controls 28 px, bars 44, rows 44 (30 on Terminy and 36 in W toku, where one line is enough). On a phone 38, 48 and 54; on a
-tablet or a touch laptop 36, 50 and 50. Radius 6 px for what is pressed, 10 for what floats. A line separates, a shadow only lifts what lies over something
-else (panel, window, message).
+tablet or a touch laptop 36, 50 and 50. Radius 6 px for what is pressed, 10 for what floats. A line separates, a shadow only
+lifts what lies over something else (panel, window, message).
 
 | width | layout |
 |---|---|
@@ -51,19 +53,22 @@ else (panel, window, message).
 | 700–1023 | the menu becomes a bar on top; below 900 the tables become small cards |
 | under 700 | menu at the bottom, one column, a card takes the whole screen, the states of *Programy* are one choice |
 
-The card reacts to its own width, not the window's (container queries): from 620 px it has two columns and both questions stand
-in one line, below that the second question comes with the answer to the first. Under 745 px the letters on the buttons go.
+The card reacts to its own width, not the window's (container queries): from 650 px it has two columns and both questions stand
+in one line, below that the second question comes with the answer to the first. Under 820 px the buttons stand closer, under 740
+their letters go; what a question asks is written at every width. Filters that do not fit in one line take two, so that none
+of them waits out of sight. Where scrollbars take up room, that room is always kept: nothing gets narrower by getting longer.
 
 ## The card, from the top
 
 1. **The decision**, in line with the tabs of the queue. What an answer still needs (a reason, a question, who leads) opens
-   under it, and so does what went wrong. On a phone the bar is at the bottom, under the thumb, and opens upwards.
+   under it. On a phone the bar is at the bottom, under the thumb, and opens upwards, so that *Tak* stays where it is.
 2. **The name** with the operator and the links. In a card laid over a list it moves into the bar on top once its heading
    has scrolled away.
-3. **What Claude says**: a sentence, the rating as a word, and three marks out of five.
-4. **Two columns**, each as long as it has to be. What programmes are compared by stands first in both, always in the same
-   place: when and how much work, beside how much and on what terms. Then what blocks it, the next step and obligations,
-   beside who may apply, what we do not know and earlier applications. On a phone the facts of both columns come first.
+3. **What Claude says**: a sentence, and beside it the rating as a word with three marks out of five.
+4. **Two columns**, the same two as above, each as long as it has to be. What programmes are compared by stands first in both,
+   always in the same place: when and how much work, beside how much and on what terms. The work is Claude's estimate and says so:
+   *Praca (szac.)*. Then what blocks it, the next step and obligations, beside who may apply, what we do not know and earlier
+   applications. On a phone the facts of both columns come first.
 5. **Opinions and history.**
 
 A row of the queue says in two lines what is needed to choose the next one: the name and the days left, then the kind with
@@ -77,24 +82,28 @@ closing the gap after a decision or a message, 260 for a panel or window. Only `
 
 ## Feedback
 
-- A saved decision shows what was saved and *Cofnij*. Every message has a place of its own and covers nothing: under the queue,
-  where it stays until the next decision; as a dark strip at the foot of the other screens, for ten seconds or as long as the
-  pointer is on it; beside the buttons that were pressed when it was not saved.
+- A saved decision shows what was saved and *Cofnij*, and so does a new leader or a programme just added. Every message has a
+  place of its own and covers nothing: under the queue, where it stays until the next decision; in the bar above a card laid over
+  a list, never in the card, which may be about another programme by then; beside the buttons for everything ticked; as a dark
+  strip at the foot of the other screens, for ten seconds or as long as the pointer is on it.
 - When nobody has answered, the message offers *Spróbuj ponownie*. When somebody else was faster, it leads to the programme.
 - One press is one answer: the second half of a double click is not a press, and what decides at one press about a proposal
   that has just come up by itself waits 0.4 s.
 - While something is being saved its button dims but keeps its place and its focus. Rows, counts and messages never shift what is
   about to be pressed.
-- A list keeps its filter, ticks and scroll position when a card is closed.
+- A list keeps its filter, ticks and scroll position when a card is closed. *Decyzje* opened again goes on with the programme
+  last open; pressed once more, it starts from the top.
+- What cannot be saved is said while it is typed, and nothing typed is cut off.
 - An emptied queue says what the day's decisions came to. A search that finds nothing says where else it would.
 - *Dodaj program* names similar programmes while somebody types.
 
 ## Keyboard and touch
 
 Every key is written on its button (`aria-keyshortcuts` and `<kbd>`), the list opens with `?`, and letters can be turned off for
-people who dictate. `/` searches from any screen, the arrows go through the queue. Focus is always visible (`--ring`, lighter on a
-dark ground) and lands on what comes next: the new programme's name after a decision, the row after a card is closed. Nothing
-needs hovering, and on touch screens the letters disappear.
+people who dictate. `/` searches from any screen, and the first letter takes the place of the last words. The arrows go through
+the queue, also while its card is read. Focus is always visible (`--ring`, lighter on a dark ground) and lands on what comes next:
+the new programme's name after a decision, the row after a card is closed. Nothing needs hovering; on touch screens the letters
+disappear, and a button that was tapped does not go on looking chosen.
 
 ## Where it comes from
 
