@@ -149,7 +149,7 @@ export function queue(rows: ItemRow[], state: State, today: string): { group: Gr
     .filter((g) => g.rows.length > 0);
 }
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** Lower-cases a first letter for the middle of a sentence, but leaves an abbreviation such as TRL alone. */
 export const inline = (text: string) => (/^\p{Lu}\p{Lu}/u.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
 
@@ -214,6 +214,20 @@ export function resultText(status: Status | null): string {
   if (status === 'zlozone') return 'Złożone';
   if (status === 'przyznane') return 'Przyznane';
   return status === 'odrzucone' ? 'Odrzucone' : 'Wynik nieznany';
+}
+
+/** A decision in words, for the history and for the message after it; `detail` is what the history keeps with it. */
+export function decisionText(to: Status | null, detail: string | null): string {
+  switch (to) {
+    case 'nie': return `Nie dla nas${detail ? `, ${inline(detail)}` : ''}`;
+    case 'wyjasnic': return `Pytanie do Claude${detail ? `: ${detail}` : ''}`;
+    case 'przygotowanie': return `Bierzemy${detail ? `, prowadzi ${detail}` : ''}`;
+    case 'zgoda': return 'Proponuję wziąć';
+    case 'obserwuje': return 'Obserwujemy';
+    case 'odpuszczone': return 'Odpuszczamy';
+    case 'decyzja': return 'Wraca do oceny';
+    default: return `Etap: ${resultText(to).toLowerCase()}`;
+  }
 }
 
 /** The state for the full list: with the result, and with a note when only Claude has looked at the programme. */

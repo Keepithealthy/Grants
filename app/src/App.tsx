@@ -3,9 +3,13 @@ import type { MemberRow } from './lib/contract';
 import { formatRoute, useRoute } from './lib/route';
 import type { View } from './lib/route';
 import { supabaseConfigured } from './lib/supabase';
+import { warsawToday } from './lib/queue';
 import { useItems } from './data/grants';
 import { useAuth } from './features/auth/AuthProvider';
 import { LoginScreen } from './features/auth/LoginScreen';
+import { CardPanel } from './features/card/CardPanel';
+import { OpenCard } from './features/card/OpenCard';
+import { DecisionsScreen } from './features/decisions/DecisionsScreen';
 import { Shell } from './features/shell/Shell';
 import { ToastProvider } from './features/shell/Toast';
 
@@ -66,7 +70,15 @@ function Workspace({ member, onSignOut }: { member: MemberRow; onSignOut: () => 
         <p><button type="button" className="b" onClick={() => void items.refetch()}>Spróbuj ponownie</button></p>
       </div>
     );
-  } else screen = <h1>{HEADINGS[route.view]}</h1>;
+  } else {
+    const props = { rows: items.data, today: warsawToday(), route, go, isOwner };
+    screen = route.view === 'decyzje' ? <DecisionsScreen key={route.project} {...props} /> : (
+      <>
+        <h1 tabIndex={-1}>{HEADINGS[route.view]}</h1>
+        {route.key && <CardPanel programme={route.key} go={go}><OpenCard {...props} /></CardPanel>}
+      </>
+    );
+  }
 
   return (
     <Shell member={member} route={route} go={go} waiting={waiting} onAdd={() => {}} onSignOut={onSignOut}>

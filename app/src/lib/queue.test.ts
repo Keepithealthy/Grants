@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemRow } from './contract';
 import {
-  GROUP_PL, about, blockers, byStart, checkedText, daysBetween, deadlineCell, deadlineLong, deadlineShort, find, fold, formatDay, formatDayYear,
+  GROUP_PL, about, blockers, byStart, checkedText, daysBetween, deadlineCell, deadlineLong, deadlineShort, decisionText, find, fold, formatDay, formatDayYear,
   gaps, groupOf, parseDate, queue, scores, startText, stateText, toneOf, warsawToday, workdays,
 } from './queue';
 
@@ -224,5 +224,19 @@ describe('looking for a programme', () => {
     expect(keys('', 'w_toku')).toEqual(['run', 'app']);
     expect(keys('', 'zakonczone')).toEqual(['past']);
     expect(keys('', '', 'Pilotaż')).toEqual(['run']);
+  });
+});
+
+describe('what somebody decided', () => {
+  it('is said the same way in the history and in the message', () => {
+    expect(decisionText('nie', 'Nie nasz temat')).toBe('Nie dla nas, nie nasz temat');
+    expect(decisionText('wyjasnic', 'Czy jest limit?')).toBe('Pytanie do Claude: Czy jest limit?');
+    expect(decisionText('przygotowanie', 'Jan')).toBe('Bierzemy, prowadzi Jan');
+    expect(decisionText('przygotowanie', null)).toBe('Bierzemy');
+    expect(decisionText('zgoda', null)).toBe('Proponuję wziąć');
+    expect(decisionText('obserwuje', null)).toBe('Obserwujemy');
+    expect(decisionText('odpuszczone', null)).toBe('Odpuszczamy');
+    expect(decisionText('decyzja', null)).toBe('Wraca do oceny');
+    expect(decisionText('zlozone', null)).toBe('Etap: złożone');
   });
 });
