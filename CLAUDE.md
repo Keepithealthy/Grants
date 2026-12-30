@@ -55,5 +55,7 @@ side. Never use port 5432 (another project's database runs there).
   exactly — ask before adding one.
 - **No GitHub Actions in this project**: no `.github/workflows/`, no CI on push, no workflow file of any
   kind. Every check runs locally through `scripts/check.sh` against the local stack.
-- Commit, push or open a PR only when the owner asks. Work on the branch the session assigns.
+- Commit, push or open a PR only when the owner asks. Work on the branch the session assigns, never on `main`.
+- **Nothing reaches `main` (push or merge) without the owner's explicit approval of that change**: Supabase
+  deploys `main` automatically, so a new migration there changes the production database at once.
 - Report only results of commands actually run in the session; say "not run" otherwise.
