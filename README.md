@@ -3,9 +3,9 @@
 Grant pipeline tracker for Keep It Healthy: funding opportunities (calls), the applications we file against them,
 deadlines, required documents and who owns what. Polish UI, Supabase backend.
 
-**Status: works locally, not deployed.** The schema, the import of the dashboard this replaces, the `api` RPCs and
-a Vite + React SPA all run against the local Supabase stack. The app is not published: its screens are being replaced
-by the ones in `docs/SPEC.md`, approved on 2026-12-30.
+**Status: in progress, not published.** The database described in `docs/SPEC.md` (approved on 2026-12-30) is built:
+decisions, access per project, opinions, adding a programme and the import. The app signs people in and counts the
+programmes in each state; its screens are the next stage of `docs/superpowers/plans/`.
 
 | path | content |
 |---|---|
@@ -15,7 +15,7 @@ by the ones in `docs/SPEC.md`, approved on 2026-12-30.
 | `docs/DATA_MODEL.md` | tables, indexes, security, size budget |
 | `docs/CONTRACT.md` | RPCs, payloads, directory ownership |
 | `docs/OPERATIONS.md` | owner manual (Polish): users, backup, paused project |
-| `supabase/` | Supabase CLI project: `config.toml`, `migrations/`, `tests/` (pgTAP), `seed.sql` (synthetic) |
+| `supabase/` | Supabase CLI project: `config.toml`, `migrations/`, `tests/` (pgTAP), `seed.sql` and `seed_demo.sql` (synthetic) |
 | `scripts/check.sh` | runs every automated check against the local stack |
 | `app/` | the SPA: Vite + React + TypeScript, `src/lib/contract.ts` as the typed contract |
 | `scripts/import/` | loads the dashboard's JSON exports; writes import-owned columns only |
@@ -48,7 +48,9 @@ npm install && npm run dev      # http://127.0.0.1:5174
 
 `supabase/seed.sql` creates three synthetic sign-ins for local work, all with the password `grants-local-dev`:
 `wlascicielka@local.test` (owner), `czlonkini@local.test` (member) and `obcy@local.test`, which is deliberately
-absent from the allowlist so the refusal path can be tested. They exist only in a local container.
+absent from the allowlist so the refusal path can be tested. They exist only in a local container. The member sees
+Keep It Healthy only. `supabase/seed_demo.sql` adds 54 invented programmes, at least one in every state; their dates
+move with today.
 
 Ports are deliberately 5433x, not the Supabase default 5432x, so this stack can run next to
 [RPWZL-CRM](https://github.com/Keepithealthy/RPWZL-CRM) on the same machine.

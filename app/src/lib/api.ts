@@ -9,10 +9,24 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
+/** The Data API cuts every answer at `max_rows` (supabase/config.toml) without saying so. */
+const PAGE = 1000;
+
+async function rpcAllRows<T>(name: string, args: Record<string, unknown>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await supabase.rpc(name, args).range(rows.length, rows.length + PAGE - 1);
+    if (error) throw new Error(errorTextPl(error));
+    const page = data as T[];
+    rows.push(...page);
+    if (page.length < PAGE) return rows;
+  }
+}
+
 export const api = {
   me: () => rpc<MemberRow[]>(RPC.me, {}).then((rows) => rows[0] ?? null),
   people: (project: ProjectCode) => rpc<PersonRow[]>(RPC.people, { p_project: project }),
-  items: (project: ProjectCode) => rpc<ItemRow[]>(RPC.items, { p_project: project }),
+  items: (project: ProjectCode) => rpcAllRows<ItemRow>(RPC.items, { p_project: project }),
   resources: (project: ProjectCode) => rpc<ResourceRow[]>(RPC.resources, { p_project: project }),
   history: (project: ProjectCode, key: string) => rpc<HistoryRow[]>(RPC.history, { p_project: project, p_key: key }),
   addOpinion: (project: ProjectCode, key: string, body: string) =>

@@ -9,8 +9,6 @@ insert into grants.member (id, email, name, role, auth_id) values
    '99999999-9999-9999-9999-999999999992'),
   ('11111111-1111-1111-1111-111111111113', 'ewa@example.test',  'Ewa Bezdostępu', 'member',
    '99999999-9999-9999-9999-999999999993');
--- the seed's owner sees every project too, so it would show up in api.people
-delete from grants.member where email like '%@local.test';
 
 insert into grants.project (id, code, name, position) values
   ('22222222-2222-2222-2222-222222222222', 'alfa', 'Projekt Alfa', 101),
@@ -56,7 +54,8 @@ select throws_ok($$ select api.remove_item('beta','ACT-9001') $$,  'P0001', 'unk
 select throws_ok($$ select api.add_opinion('beta','ACT-9001','tekst') $$, 'P0001', 'unknown_project', 'add_opinion too');
 select throws_ok($$ select * from api.items('nie-ma') $$,          'P0001', 'unknown_project',
                  'a project that does not exist answers the same');
-select results_eq($$ select name from api.people('alfa') $$, $$ values ('Jan Testowy'), ('Ola Testowa') $$,
+-- the seed's owner sees every project too
+select results_eq($$ select name from api.people('alfa') where name not like '%(lokalnie)' $$, $$ values ('Jan Testowy'), ('Ola Testowa') $$,
                   'people lists the owner and the members with access, nobody else');
 
 -- what a card needs

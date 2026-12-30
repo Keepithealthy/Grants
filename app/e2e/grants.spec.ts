@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const OWNER = { email: 'wlascicielka@local.test', password: 'grants-local-dev' };
+const MEMBER = { email: 'czlonkini@local.test', password: 'grants-local-dev' };
 
 async function signIn(page: import('@playwright/test').Page, who = OWNER) {
   await page.goto('/');
@@ -28,10 +29,24 @@ test('an account that signs in but is not on the allowlist is shown nothing', as
   await expect(page.getByLabel('Projekt')).toHaveCount(0);
 });
 
-test('the owner signs in and can switch between the two projects', async ({ page }) => {
+/** The number next to a state on the list. */
+function count(page: import('@playwright/test').Page, state: string) {
+  return page.getByRole('term').filter({ hasText: state }).locator('xpath=following-sibling::dd');
+}
+
+test('the owner sees both projects and what waits in each', async ({ page }) => {
   await signIn(page);
   const project = page.getByLabel('Projekt');
   await expect(project.locator('option')).toHaveText(['Keep It Healthy', 'Senior']);
+  await expect(page.getByRole('term')).toHaveText(['Do oceny', 'Twoja zgoda', 'Pytania', 'W toku', 'Zakończone',
+    'Obserwujemy', 'Odpuszczone', 'Nie dla nas', 'Odrzucone przez Claude', 'Minął']);
+  await expect(count(page, 'Do oceny')).toHaveText('28');
   await project.selectOption({ label: 'Senior' });
-  await expect(project).toHaveValue('senior');
+  await expect(count(page, 'Do oceny')).toHaveText('6');
+});
+
+test('a member sees only the project they were given', async ({ page }) => {
+  await signIn(page, MEMBER);
+  await expect(page.getByLabel('Projekt').locator('option')).toHaveText(['Keep It Healthy']);
+  await expect(count(page, 'Do oceny')).not.toHaveText('0');
 });

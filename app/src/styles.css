@@ -357,6 +357,10 @@ body {
 .state { padding: 2rem 1.25rem; color: var(--muted); }
 .state-stop { color: var(--pilne); }
 
+.counts { margin: 0; max-inline-size: 20rem; }
+.counts > div { display: flex; justify-content: space-between; padding: 0.35rem 0; border-block-end: 1px solid var(--rule); }
+.counts dd { margin: 0; font-variant-numeric: tabular-nums; }
+
 /* ---------- narrow screens ---------- */
 
 @media (max-width: 860px) {

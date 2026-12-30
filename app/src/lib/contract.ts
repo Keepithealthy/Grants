@@ -89,6 +89,18 @@ export const STATUS_PL: Record<Status, string> = {
 export const STATES = ['ocena', 'zgoda', 'pytanie', 'w_toku', 'zakonczone', 'obserwujemy', 'odpuszczone',
   'nie_dla_nas', 'odrzucone_claude', 'minal'] as const;
 export type State = (typeof STATES)[number];
+export const STATE_PL: Record<State, string> = {
+  ocena: 'Do oceny',
+  zgoda: 'Twoja zgoda',
+  pytanie: 'Pytania',
+  w_toku: 'W toku',
+  zakonczone: 'Zakończone',
+  obserwujemy: 'Obserwujemy',
+  odpuszczone: 'Odpuszczone',
+  nie_dla_nas: 'Nie dla nas',
+  odrzucone_claude: 'Odrzucone przez Claude',
+  minal: 'Minął',
+};
 
 /** Which statuses a row may take, by its type. The database refuses anything else with bad_value. */
 export function statusesFor(itemType: ItemType): readonly Status[] {
