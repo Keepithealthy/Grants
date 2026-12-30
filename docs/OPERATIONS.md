@@ -86,10 +86,12 @@ karcie programu. Przy programach w toku i zakończonych ten przycisk masz tylko 
 
 1. W Supabase wejdź w *Authentication → Users → Add user*, wpisz adres i hasło (co najmniej 12 znaków) i zaznacz
    *Auto confirm user*. Hasło przekaż tej osobie osobiście.
-2. Napisz do Claude'a, kto to jest i które projekty ma widzieć: Keep It Healthy, Senior czy oba. Claude wpisze to na listę
-   osób. Bez tego wpisu samo konto nic nie pokazuje.
+2. Napisz do Claude'a, kto to jest i które projekty ma widzieć: Keep It Healthy, Senior czy oba. Claude poda gotowy tekst,
+   który wklejasz w Supabase w *SQL Editor* i klikasz *Run*. Claude nie może sam nadać dostępu. Bez tego kroku samo konto
+   nic nie pokazuje.
 
-Gdy ktoś odchodzi, najpierw napisz do Claude'a, żeby zabrał dostęp: działa od razu. Potem usuń konto w tym samym miejscu.
+Gdy ktoś odchodzi, najpierw poproś Claude'a o tekst, który zabiera dostęp, i uruchom go tak samo: działa od razu. Potem
+usuń konto tam, gdzie je dodajesz.
 Decyzje i opinie tej osoby zostają.
 
 Gdy ktoś zapomni hasła, usuń jego konto i dodaj je od nowa z tym samym adresem i nowym hasłem. Dostęp i decyzje zostają.
