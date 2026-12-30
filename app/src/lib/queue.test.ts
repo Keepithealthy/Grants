@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemRow } from './contract';
 import {
-  GROUP_PL, about, blockers, byDeadline, byStart, checkedText, daysBetween, deadlineCell, deadlineLong, deadlineShort, decisionText, find, fold, formatDay, formatDayYear,
+  GROUP_PL, about, amount, blockers, byDeadline, byStart, checkedText, daysBetween, deadlineCell, deadlineLong, deadlineShort, decisionText, find, fold, formatDay, formatDayYear,
   gaps, groupOf, kinds, parseDate, queue, scores, startText, stateText, toneOf, warsawToday, workdays,
 } from './queue';
 
@@ -62,6 +62,9 @@ describe('what a row says', () => {
     ['today, effort unknown', { deadline_on: '2027-01-10' }, 'tydzien', '', 'dziś', 'nakład nieznany'],
     ['passed', { deadline_on: '2027-01-09', state: 'minal' }, null, '', 'minął', '9 sty'],
     ['closed by the operator before its day', { deadline_on: '2027-02-09', state: 'minal', call_state: 'zakończony' }, null, '', 'zamknięty', ''],
+    ['closed by the operator while it waits for consent', { deadline_on: '2027-02-09', state: 'zgoda', call_state: 'zakończony', effort_days: 10, start_by: '2027-01-12' }, null, '', 'zamknięty', ''],
+    ['closed while we prepare, without a day', { state: 'w_toku', status: 'przygotowanie', call_state: 'zakończony' }, null, '', 'zamknięty', ''],
+    ['filed, and closed since', { deadline_on: '2027-01-20', state: 'w_toku', status: 'zlozone', call_state: 'zakończony' }, null, '', '10 dni', 'złożone'],
     ['submitted before its day', { deadline_on: '2027-01-20', effort_days: 10, start_by: '2027-01-06', state: 'w_toku', status: 'zlozone' }, null, '', '10 dni', 'złożone'],
     ['asked about, and passed meanwhile', { deadline_on: '2027-01-09', effort_days: 3, start_by: '2027-01-04', state: 'pytanie' }, null, '', 'minął', '9 sty'],
     ['continuous call', { call_state: 'stały', effort_days: 2 }, 'ciagly', '', 'ciągły', '2 dni pracy'],
@@ -102,6 +105,9 @@ describe('what a row says', () => {
     expect(cell({ deadline_on: '2027-02-24' })).toBe('24 lut, za 45 dni');
     expect(cell({ deadline_on: '2027-01-10' })).toBe('10 sty, dziś');
     expect(cell({ deadline_on: '2027-01-09' })).toBe('minął 9 sty');
+    expect(cell({ deadline_on: '2026-12-20' })).toBe('minął 20 gru');
+    expect(cell({ deadline_on: '2025-03-12' })).toBe('minął 12 mar 2025');
+    expect(cell({ deadline_on: '2027-03-01', state: 'obserwujemy', call_state: 'zakończony' })).toBe('zamknięty');
     expect(cell({ call_state: 'stały' })).toBe('ciągły');
     expect(cell({ call_state: 'zakończony', state: 'minal', deadline_on: '2027-03-01' })).toBe('zamknięty');
     expect(cell({})).toBe('nieznany');
@@ -142,12 +148,17 @@ describe('what the card lists', () => {
 
   it('counts a field that only says it is not given as empty', () => {
     expect(gaps(row({ value_text: 'nie podano na stronie naboru' }))).toContain('Kwota');
+    expect(gaps(row({ value_text: 'Nieznana', contribution_text: 'nie znaleziono', missing_info: 'wkład, kwota, TRL' })))
+      .toEqual(['Termin', 'Kwota', 'Nakład pracy', 'Wkład własny', 'Kto może', 'Rodzaj pomocy', 'TRL']);
+    expect(['Nie podano', 'nieznana', null, 'do 40 tys. zł'].map((value_text) => amount(row({ value_text }))))
+      .toEqual(['kwota nieznana', 'kwota nieznana', 'kwota nieznana', 'do 40 tys. zł']);
   });
 
   it('joins only what is known about the organiser, the kind and the place', () => {
     expect(about(row({ operator: 'Fundacja Pomysł', kind: 'Grant B+R', country: 'Polska' }))).toBe('Fundacja Pomysł, grant B+R, Polska');
     expect(about(row({ kind: 'UE, konkurs', scope: 'globalny' }))).toBe('UE, konkurs, globalny');
     expect(about(row({ operator: 'Fundacja Pomysł', scope: 'nie podano' }))).toBe('Fundacja Pomysł');
+    expect(about(row({ operator: 'Fundacja Pomysł', kind: 'B+R' }))).toBe('Fundacja Pomysł, B+R');
     expect(about(row())).toBe('');
   });
 
@@ -249,12 +260,19 @@ describe('the full list', () => {
       row({ title: 'bez daty' }), row({ title: 'wczoraj', deadline_on: '2027-01-09', state: 'nie_dla_nas' }),
       row({ title: 'później', deadline_on: '2027-03-01' }), row({ title: 'dziś', deadline_on: '2027-01-10' }),
     ];
-    expect(rows.sort(byDeadline(today)).map((r) => r.title)).toEqual(['dziś', 'później', 'bez daty', 'zamknięty', 'wczoraj', 'dawno']);
+    rows.push(row({ title: 'odwołany', deadline_on: '2027-01-15', state: 'obserwujemy', call_state: 'zakończony' }));
+    expect(rows.sort(byDeadline(today)).map((r) => r.title)).toEqual(['dziś', 'później', 'bez daty', 'odwołany', 'zamknięty', 'wczoraj', 'dawno']);
   });
 
   it('knows a kind once, however it was typed', () => {
     const rows = [row({ kind: 'Konkurs' }), row({ kind: 'grant' }), row({ kind: 'konkurs' }), row({ kind: null }), row({ kind: 'Grant B+R' })];
-    expect(kinds(rows)).toEqual(['Grant', 'Grant B+R', 'Konkurs']);
+    expect(kinds(rows, '')).toEqual(['Grant', 'Grant B+R', 'Konkurs']);
     expect(find(rows, { text: '', state: '', kind: 'Konkurs' })).toHaveLength(2);
+  });
+
+  it('offers only kinds the chosen state can show', () => {
+    const rows = [row({ kind: 'grant' }), row({ item_type: 'zgloszenie', state: 'zakonczone', kind: 'zgłoszenie' }), row({ kind: 'pilotaż', state: 'odrzucone_claude' })];
+    expect(kinds(rows, '')).toEqual(['Grant']);
+    expect(kinds(rows, 'zakonczone')).toEqual(['Zgłoszenie']);
   });
 });

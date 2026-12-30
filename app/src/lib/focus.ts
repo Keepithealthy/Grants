@@ -12,6 +12,17 @@ export function focusRow(key: string | null) {
   else focusHeading();
 }
 
+let presses = 0;
+for (const press of ['pointerdown', 'keydown']) document.addEventListener(press, () => { presses += 1; }, true);
+/**
+ * Asked now, answers later whether the person has pressed anything since: whoever has gone on to something else is not to
+ * be moved by what has only now been saved.
+ */
+export function goneOn(): () => boolean {
+  const before = presses;
+  return () => presses !== before;
+}
+
 /** After the screen has been drawn with whatever has just been saved. */
 export const afterRender = (move: () => void) => { setTimeout(move); };
 

@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * End-to-end against the LOCAL stack only. The tests sign in with the synthetic accounts that supabase/seed.sql
+ * End-to-end against the LOCAL stack only, on the built app: React's development mode runs effects twice and hides
+ * mistakes the team would meet. A development server on 5174 can keep running. The tests sign in with the synthetic accounts that supabase/seed.sql
  * creates, so `supabase db reset` is all the setup they need.
  *
  * PLAYWRIGHT_CHROMIUM_PATH lets a machine point at a Chromium it already has instead of downloading one.
@@ -16,15 +17,15 @@ export default defineConfig({
   timeout: 60_000,
   reporter: [['list']],
   use: {
-    baseURL: 'http://127.0.0.1:5174',
+    baseURL: 'http://127.0.0.1:4174',
     trace: 'off',
     ...devices['Desktop Chrome'],
     launchOptions: { args: ['--no-sandbox'], ...(executablePath ? { executablePath } : {}) },
   },
   webServer: {
-    command: 'npm run dev',
-    url: 'http://127.0.0.1:5174',
-    reuseExistingServer: true,
+    command: 'npm run build && npm run preview',
+    url: 'http://127.0.0.1:4174',
+    reuseExistingServer: false,
     timeout: 60_000,
   },
 });

@@ -1,6 +1,6 @@
 /** Reading and writing for every screen. A row moves only when the database has said yes; nothing is guessed ahead. */
 import { useCallback, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { focusManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DefaultOptions, QueryClient, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import { ApiError, api } from '../lib/api';
 import type { DecideArgs, DecideTo, HistoryRow, ItemRow, PersonRow, ProjectCode, SavePatch } from '../lib/contract';
@@ -17,6 +17,17 @@ export const queryDefaults: DefaultOptions = {
   },
   mutations: { networkMode: 'always' },
 };
+
+/** The library notices only a hidden tab coming back; a window that stayed in sight beside another one has to count too. */
+export const listenToWindow = () => focusManager.setEventListener((refresh) => {
+  const back = () => refresh();
+  window.addEventListener('focus', back);
+  window.addEventListener('visibilitychange', back);
+  return () => {
+    window.removeEventListener('focus', back);
+    window.removeEventListener('visibilitychange', back);
+  };
+});
 
 const itemsKey = (project: ProjectCode) => ['items', project];
 const historyKey = (project: ProjectCode) => ['history', project];
@@ -55,24 +66,28 @@ export function useHistory(project: ProjectCode, key: string | null): UseQueryRe
 export type Seen = Pick<ItemRow, 'key' | 'state' | 'decided_at' | 'deadline_on'>;
 
 /**
- * One decision at a time. Both functions resolve after the list has been read again, so the next decision about the same
- * programme starts from what is true now; a call made while another one runs does nothing and resolves to null.
+ * One decision at a time; the next one waits for its turn. Both functions resolve after the list has been read again, so
+ * a later decision about the same programme starts from what is true now. A second call about a programme that is
+ * already being decided does nothing and resolves to null.
  */
 export function useDecide(project: ProjectCode) {
   const client = useQueryClient();
-  const busy = useRef(false);
+  const underWay = useRef(new Set<string>());
+  const last = useRef<Promise<unknown>>(Promise.resolve());
   const [pending, setPending] = useState(false);
 
   const run = useCallback(async (keys: string[], args: DecideArgs): Promise<number | null> => {
-    if (busy.current) return null;
-    busy.current = true;
+    const ours = keys.map((key) => `${project} ${key}`);
+    if (ours.some((key) => underWay.current.has(key))) return null;
+    ours.forEach((key) => underWay.current.add(key));
     setPending(true);
+    const mine = last.current.then(() => api.decide(project, keys, args)).finally(() => readAgain(client, project));
+    last.current = mine.catch(() => {});
     try {
-      return await api.decide(project, keys, args);
+      return await mine;
     } finally {
-      await readAgain(client, project);
-      busy.current = false;
-      setPending(false);
+      ours.forEach((key) => underWay.current.delete(key));
+      setPending(underWay.current.size > 0);
     }
   }, [client, project]);
 

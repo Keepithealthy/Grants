@@ -25,7 +25,7 @@ export function BulkBar({ ticked, state, onClear }: BulkBarProps) {
   );
 
   return (
-    <section className="bulk" aria-label="Zaznaczone programy">
+    <section className="bulk" aria-label="Zaznaczone programy" aria-busy={pending || undefined}>
       <span>Zaznaczone: {ticked.length}</span>
       {state === 'odrzucone_claude' ? <>
         {button('Przywróć do oceny', 'decyzja')}

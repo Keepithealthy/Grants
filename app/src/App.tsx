@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { MemberRow } from './lib/contract';
-import { formatRoute, useRoute } from './lib/route';
+import { useRoute } from './lib/route';
 import { supabaseConfigured } from './lib/supabase';
 import { warsawToday } from './lib/queue';
 import { DecidingProvider, useDecidingValue } from './data/deciding';
@@ -61,8 +61,9 @@ function Workspace({ member, onSignOut }: { member: MemberRow; onSignOut: () => 
   const isOwner = member.role === 'owner';
   const today = warsawToday();
 
-  // An address of a project this person cannot see, or a mistyped one, does not stay in the bar.
-  useEffect(() => { if (window.location.hash !== formatRoute(route)) go(route, true); }, [route, go]);
+  // An address of a project this person cannot see, or a mistyped one, does not stay in the bar. The address as it is
+  // now, not `route`: the screen may have written the first programme into it a moment ago.
+  useEffect(() => { go({}, true); }, [route, go]);
 
   const waiting = (items.data ?? []).filter((i) => i.item_type === 'program'
     && (i.state === 'ocena' || (isOwner && i.state === 'zgoda'))).length;

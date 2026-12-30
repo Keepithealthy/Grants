@@ -45,6 +45,40 @@ test('the buttons stay in reach while a long card scrolls', async ({ page }) => 
   await expect(page.getByLabel('Twoja opinia')).toBeInViewport({ ratio: 1 });
 });
 
+test('a double tap opens the reasons and does not choose one', async ({ page }) => {
+  for (const [who, answer] of [['owner', 'Nie'], ['member', 'Tak']] as const) {
+    let sent = 0;
+    await page.route('**/rest/v1/rpc/decide*', (route) => { sent += 1; return route.fulfill({ json: 1 }); });
+    await signIn(page, who, '#/kih/decyzje/OPP-8040-K');
+    const button = bar(page).getByRole('button', { name: answer, exact: true });
+    await expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    const spot = await button.boundingBox();
+    if (!spot) throw new Error('no button');
+    const tap = () => page.touchscreen.tap(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await tap();
+    await page.waitForTimeout(250);
+    await tap();
+    await page.waitForTimeout(600);
+    expect(sent, answer).toBe(0);
+    await expect(title(page)).toHaveText('Zdrowe Miasta 2027');
+    await page.unroute('**/rest/v1/rpc/decide*');
+    await page.getByRole('button', { name: 'Wróć' }).tap();
+    await page.getByRole('button', { name: 'Wyloguj' }).tap();
+    await expect(page.getByLabel('Hasło')).toBeVisible();
+  }
+});
+
+test('the message does not cover the buttons for what is ticked', async ({ page }) => {
+  await page.route('**/rest/v1/rpc/decide*', (route) => route.fulfill({ json: 1 }));
+  await signIn(page, 'member', '#/kih/programy');
+  await page.getByLabel('Zaznacz: Granty na Dane Medyczne').check();
+  await page.getByRole('button', { name: 'Obserwujemy', exact: true }).tap();
+  await expect(message(page)).toBeVisible();
+  await page.getByLabel('Zaznacz: Voucher na Prawo Medyczne').check();
+  const toast = await message(page).boundingBox(), bulk = await page.getByRole('region', { name: 'Zaznaczone programy' }).boundingBox();
+  expect((toast?.y ?? 0) + (toast?.height ?? 0)).toBeLessThanOrEqual(bulk?.y ?? 0);
+});
+
 test('what is under way fits in a few lines, without empty ones', async ({ page }) => {
   await signIn(page, 'member', '#/kih/w-toku');
   await expect(line(page, 'Laboratorium Zdrowych Miast')).toBeVisible();
@@ -76,6 +110,17 @@ test.describe('on the narrowest phone', () => {
       expect(await tooSmall(page)).toEqual([]);
     });
   }
+
+  test('after a decision the next programme starts with its name', async ({ page }) => {
+    await page.route('**/rest/v1/rpc/decide*', (route) => route.fulfill({ json: 1 }));
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8029-K');
+    await page.getByLabel('Twoja opinia').scrollIntoViewIfNeeded();
+    expect(await page.getByRole('article').evaluate((card) => card.scrollTop)).toBeGreaterThan(50);
+    await press(page, 'Nie');
+    await press(page, 'Brak partnera');
+    await expect(title(page)).not.toHaveText('Badania Kliniczne dla MŚP');
+    await expect(title(page)).toBeInViewport({ ratio: 1 });
+  });
 
   test('sign-in and adding a programme', async ({ page }) => {
     await page.goto('/');

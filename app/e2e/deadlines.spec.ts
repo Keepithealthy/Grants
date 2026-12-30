@@ -15,6 +15,17 @@ test('the next ninety days: what we take, what waits, and what has no date', asy
   }
 });
 
+for (const [what, width] of [['a computer', 1440], ['a phone', 390]] as const) {
+  test(`the day of the deadline is written out on ${what}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await signIn(page, 'member', '#/kih/terminy');
+    const row = page.getByRole('button', { name: /^Pilotaż Miasto Zdrowia, termin/ }); // effort unknown, so no other day in sight
+    const day = /termin (\d{1,2} \p{L}{3})/u.exec(await row.getAttribute('aria-label') ?? '')?.[1] as string;
+    await expect(row.getByText(day, { exact: true })).toBeVisible();
+    await expect(row).toContainText('nakład nieznany');
+  });
+}
+
 test('a row opens its card, and closing it leads back to the row', async ({ page }) => {
   await signIn(page, 'member', '#/kih/terminy');
   const row = page.getByRole('button', { name: /^Nagroda Cyfrowy Pacjent, termin/ });

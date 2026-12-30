@@ -29,7 +29,7 @@ otwiera się na całym ekranie. Odpowiadasz na dwa pytania: „Dla nas?" i „Wa
 program. Czerwony napis oznacza za mało czasu na przygotowanie, żółty, że zacząć trzeba w ciągu tygodnia. „Nie wiem"
 przekazuje pytanie Claude'owi. Opinie widzi każdy, kto ma dostęp do projektu.
 
-**Terminy.** Najbliższe 90 dni. Pasek to czas na przygotowanie, kreska to termin naboru. Na dole nabory ciągłe i takie,
+**Terminy.** Najbliższe 90 dni. Pasek to czas na przygotowanie, kreska to termin naboru, a jego data stoi obok nazwy. Na dole nabory ciągłe i takie,
 których terminu jeszcze nie znamy.
 
 **W toku.** To, co bierzemy: kto prowadzi, na jakim etapie i jaki jest następny krok. Prowadzącego zmieniasz Ty, etap może
@@ -61,7 +61,7 @@ zostaje na ekranie, dopóki go nie zamkniesz.
 | Minął | nikt nie zdecydował przed terminem |
 
 Własną decyzję cofa przycisk „Cofnij" w komunikacie, który widać przez 7 sekund. Później służy do tego „Zmień decyzję" na
-karcie programu.
+karcie programu. Przy programach w toku i zakończonych ten przycisk masz tylko Ty.
 
 ## Zasady, o których warto wiedzieć
 
@@ -72,7 +72,7 @@ karcie programu.
   Jedyny stały wyjątek: gdy aplikacja ruszy, Claude sam wczytuje fakty o programach i odpowiedzi na pytania.
 - **Usunąć można tylko to, co ktoś dopisał ręcznie.** Naboru z importu nie da się skasować — następny import i
   tak by go przywrócił. Zamiast tego wybierz „Nie dla nas" albo „Odpuszczamy". Program, o którym ktoś już zdecydował,
-  możesz usunąć tylko Ty.
+  możesz usunąć tylko Ty. Na ekranach nie ma przycisku do usuwania: poproś o to Claude'a.
 - **Wczytanie nowych danych nigdy nie zmienia decyzji ani opinii.** Jeśli miałoby usunąć program albo zmienić termin
   lub ocenę ponad 20% programów, zatrzymuje się i nic nie zapisuje, dopóki się nie zgodzisz.
 - **Projekt Supabase na darmowym planie zasypia** po tygodniu bez ruchu. Przed wdrożeniem trzeba to rozwiązać

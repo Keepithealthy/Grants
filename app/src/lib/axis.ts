@@ -15,11 +15,12 @@ export function bar(row: ItemRow, today: string): { from: number; to: number } |
 
 const monthName = new Intl.DateTimeFormat('pl-PL', { month: 'long', timeZone: 'UTC' });
 
-/** The first day of every month on the axis. */
-export function months(today: string): { at: number; label: string }[] {
+/** The first day of every month on the axis; near the end the name goes before its line, where there is room for it. */
+export function months(today: string): { at: number; label: string; before: boolean }[] {
   const now = parseDate(today);
   if (!now) return [];
   return [1, 2, 3].map((n) => new Date(Date.UTC(now.y, now.m - 1 + n, 1)))
     .map((first) => ({ at: at(daysBetween(today, first.toISOString().slice(0, 10)) ?? 0), label: monthName.format(first) }))
-    .filter((month) => month.at <= 100);
+    .filter((month) => month.at <= 100)
+    .map((month) => ({ ...month, before: month.at > 85 }));
 }

@@ -40,7 +40,7 @@ export function ProgrammesScreen({ rows, today, go }: ScreenProps) {
         </select>
         <select aria-label="Rodzaj" value={filter.kind} onChange={(e) => show({ kind: e.target.value })}>
           <option value="">Każdy rodzaj</option>
-          {kinds(rows).map((k) => <option key={k}>{k}</option>)}
+          {[...new Set([...kinds(rows, filter.state), filter.kind])].filter(Boolean).map((k) => <option key={k}>{k}</option>)}
         </select>
         {filter.state && <button type="button" className="a" onClick={() => show({ state: '' })}>Pokaż wszystkie</button>}
         {hidden > 0 && (

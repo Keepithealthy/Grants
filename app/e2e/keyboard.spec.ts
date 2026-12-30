@@ -33,6 +33,7 @@ test('from sign-in to a saved decision without a mouse', async ({ page }) => {
   await expect(bar(page).getByRole('button', { name: 'Tak', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Enter');
   await expect(bar(page).getByRole('button', { name: 'Zaproponuj' })).toBeFocused();
+  await expect(bar(page).getByRole('button', { name: 'Obserwujemy' })).not.toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Space');
   await expect(message(page)).toContainText('MedStart Północ: obserwujemy');
@@ -49,6 +50,7 @@ test('Nie moves to the reasons, Nie wiem to the question', async ({ page }) => {
   await no.focus();
   await page.keyboard.press('Enter');
   await expect(bar(page).getByRole('button', { name: 'Nie nasz temat' })).toBeFocused();
+  await expect(no).not.toHaveAttribute('aria-disabled', 'true');
   await bar(page).getByRole('button', { name: 'Nie wiem' }).focus();
   await page.keyboard.press('Enter');
   await expect(bar(page).getByLabel('Co Claude ma sprawdzić?')).toBeFocused();

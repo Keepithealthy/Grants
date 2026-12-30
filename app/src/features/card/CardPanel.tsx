@@ -22,7 +22,7 @@ export function CardPanel({ programme, go, children }: { programme: string; go: 
   return (
     <dialog ref={dialog} className="panel" aria-label="Karta programu" onClose={() => closeCard(go)}>
       <div className="bk"><button type="button" className="a" onClick={() => dialog.current?.close()}><BackIcon />Wróć</button></div>
-      <article className="card">{children}</article>
+      <article key={programme} className="card">{children}</article>
       <ToastSlot />
     </dialog>
   );

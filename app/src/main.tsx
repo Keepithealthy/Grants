@@ -2,10 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './App';
-import { queryDefaults } from './data/grants';
+import { listenToWindow, queryDefaults } from './data/grants';
 import { AuthProvider } from './features/auth/AuthProvider';
 import './styles.css';
 
+listenToWindow();
 const queryClient = new QueryClient({ defaultOptions: queryDefaults });
 
 createRoot(document.getElementById('root') as HTMLElement).render(

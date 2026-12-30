@@ -18,7 +18,7 @@ export function History({ project, row, today }: { project: ProjectCode; row: It
     event.preventDefault();
     const body = draft.trim();
     if (!body || opinion.isPending) return;
-    await opinion.mutateAsync({ key: row.key, body }).then(forget, () => {});
+    await opinion.mutateAsync({ key: row.key, body }).then(() => forget(body), () => {});
   }
 
   return (

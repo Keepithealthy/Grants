@@ -79,11 +79,20 @@ export function groupOf(row: ItemRow, today: string): Group {
   return days <= 7 ? 'tydzien' : days <= 30 ? 'miesiac' : 'pozniej';
 }
 
+/**
+ * Closed by the operator although its day has not come, or there never was one. The database has a state for it only
+ * while nobody has decided; a filed or finished application no longer cares.
+ */
+function closed(row: ItemRow, today: string): boolean {
+  const filed = row.status === 'zlozone' || row.state === 'zakonczone';
+  return (row.state === 'minal' || (row.call_state === 'zakończony' && !filed)) && (daysLeft(row, today) ?? 0) >= 0;
+}
+
 /** Red when there is too little time left to prepare, amber when at most a week is left to start. */
 export function toneOf(row: ItemRow, today: string): 'dan' | 'warn' | '' {
   const days = daysBetween(today, row.start_by ?? '');
   const passed = (daysLeft(row, today) ?? 0) < 0;
-  if (days === null || passed || row.state === 'minal' || row.state === 'zakonczone' || row.status === 'zlozone') return '';
+  if (days === null || passed || closed(row, today) || row.state === 'minal' || row.state === 'zakonczone' || row.status === 'zlozone') return '';
   return days < 0 ? 'dan' : days <= 7 ? 'warn' : '';
 }
 
@@ -92,14 +101,11 @@ export function workdays(n: number): string {
   return `${String(n).replace('.', ',')} ${Number.isInteger(n) ? 'dni' : 'dnia'}`;
 }
 
-/** Closed by the operator although its day has not come, or there never was one. */
-const closed = (row: ItemRow, days: number | null) => row.state === 'minal' && (days === null || days >= 0);
-
 const inDays = (n: number) => (n === 0 ? 'dziś' : `za ${workdays(n)}`);
 
 export function deadlineShort(row: ItemRow, today: string): string {
   const days = daysLeft(row, today);
-  if (closed(row, days)) return 'zamknięty';
+  if (closed(row, today)) return 'zamknięty';
   if (days !== null && days < 0) return 'minął';
   if (days === null) return continuous(row) ? 'ciągły' : 'nieznany';
   return days === 0 ? 'dziś' : workdays(days);
@@ -108,15 +114,14 @@ export function deadlineShort(row: ItemRow, today: string): string {
 /** For one cell of a table: the day and how far it is. */
 export function deadlineCell(row: ItemRow, today: string): string {
   const days = daysLeft(row, today);
-  if (days === null || closed(row, days)) return deadlineShort(row, today);
-  const day = formatDay(row.deadline_on);
-  return days < 0 ? `minął ${day}` : `${day}, ${inDays(days)}`;
+  if (days === null || closed(row, today)) return deadlineShort(row, today);
+  return days < 0 ? `minął ${dayPassed(row.deadline_on ?? '', today)}` : `${formatDay(row.deadline_on)}, ${inDays(days)}`;
 }
 
 /** For the card: the whole date and the one before it, when the operator moved it. */
 export function deadlineLong(row: ItemRow, today: string): string {
   const days = daysLeft(row, today);
-  if (closed(row, days)) return 'nabór zamknięty';
+  if (closed(row, today)) return 'nabór zamknięty';
   if (days === null) return continuous(row) ? 'nabór ciągły' : 'nie podano';
   const day = formatDayYear(row.deadline_on), before = row.previous_deadline_on;
   const sameYear = before?.slice(0, 4) === row.deadline_on?.slice(0, 4);
@@ -126,8 +131,8 @@ export function deadlineLong(row: ItemRow, today: string): string {
 
 export function startText(row: ItemRow, today: string): string {
   const left = daysLeft(row, today), days = daysBetween(today, row.start_by ?? '');
-  if (left !== null && left < 0) return formatDay(row.deadline_on);
-  if (closed(row, left)) return '';
+  if (left !== null && left < 0) return dayPassed(row.deadline_on ?? '', today);
+  if (closed(row, today)) return '';
   if (row.status === 'zlozone') return 'złożone';
   if (row.effort_days === null) return 'nakład nieznany';
   if (days === null) return `${workdays(row.effort_days)} pracy`;
@@ -145,7 +150,7 @@ export function byStart(today: string): (a: ItemRow, b: ItemRow) => number {
 export function byDeadline(today: string): (a: ItemRow, b: ItemRow) => number {
   const place = (row: ItemRow) => {
     const days = daysLeft(row, today);
-    if (row.state === 'minal' || (days ?? 0) < 0) return [2, -(days ?? 0)] as const;
+    if (row.state === 'minal' || closed(row, today) || (days ?? 0) < 0) return [2, -(days ?? 0)] as const;
     return days === null ? [1, 0] as const : [0, days] as const;
   };
   return (a, b) => {
@@ -163,8 +168,8 @@ export function queue(rows: ItemRow[], state: State, today: string): { group: Gr
 }
 
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-/** Lower-cases a first letter for the middle of a sentence, but leaves an abbreviation such as TRL alone. */
-export const inline = (text: string) => (/^\p{Lu}\p{Lu}/u.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
+/** Lower-cases a first letter for the middle of a sentence, but leaves an abbreviation such as TRL or B+R alone. */
+export const inline = (text: string) => (/^\p{Lu}[\p{Lu}\d+&]/u.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
 
 const pieces = (text: string | null, separator: string | RegExp) => (text ?? '').split(separator)
   .map((part) => capital(part.trim().replace(/\.$/, ''))).filter(Boolean);
@@ -180,7 +185,7 @@ export function blockers(row: ItemRow): string[] {
 const FIELD_NAMES = ['termin', 'kwota', 'nakład', 'wkład', 'kto może', 'rodzaj pomocy'];
 
 /** Nothing, or a text that only says there is nothing. */
-export const notGiven = (value: string | null): boolean => !value || /^nie podano\b/i.test(value.trim());
+export const notGiven = (value: string | null): boolean => !value || /^(nie podano|nie znaleziono|nieznan[aey])(?!\p{L})/iu.test(value.trim());
 
 /** The empty fields of the card, then whatever else Claude did not find. A field that is filled in is not missing. */
 export function gaps(row: ItemRow): string[] {
@@ -202,7 +207,7 @@ export function about(row: ItemRow): string {
   return [row.operator, row.kind && (row.operator ? inline(row.kind) : row.kind), notGiven(place) ? null : place].filter(Boolean).join(', ');
 }
 
-export const amount = (row: ItemRow): string => (row.value_text ? inline(row.value_text) : 'kwota nieznana');
+export const amount = (row: ItemRow): string => (row.value_text && !notGiven(row.value_text) ? inline(row.value_text) : 'kwota nieznana');
 
 export function scores(row: ItemRow): string {
   const given = ([['dopasowanie', row.fit], ['wartość', row.value_score], ['szansa', row.chance]] as const)
@@ -210,10 +215,15 @@ export function scores(row: ItemRow): string {
   return given.length ? `${given.join(', ')} z 5` : '';
 }
 
+/** A day in the past: with its year when it could be taken for a later one. */
+function dayPassed(day: string, today: string): string {
+  return day.slice(0, 4) === today.slice(0, 4) || (daysBetween(day, today) ?? 999) < 100 ? formatDay(day) : formatDayYear(day);
+}
+
 /** 'dziś', 'wczoraj' or the day. */
 export function ago(day: string, today: string): string {
   const days = daysBetween(day, today);
-  return days === 0 ? 'dziś' : days === 1 ? 'wczoraj' : day.slice(0, 4) === today.slice(0, 4) || (days ?? 999) < 100 ? formatDay(day) : formatDayYear(day);
+  return days === 0 ? 'dziś' : days === 1 ? 'wczoraj' : dayPassed(day, today);
 }
 
 /** Where and when the facts were checked; the field's own name already says "sprawdzone". */
@@ -251,10 +261,6 @@ export function stateText(row: ItemRow): string {
   return row.state ? STATE_PL[row.state] : '';
 }
 
-/** Every kind there is, once: the import writes some with a small letter. */
-export const kinds = (rows: ItemRow[]): string[] =>
-  [...new Set(rows.flatMap((r) => (r.kind ? [capital(r.kind)] : [])))].sort((a, b) => a.localeCompare(b, 'pl'));
-
 export interface Filter { text: string; state: State | ''; kind: string }
 
 /** Without a state: every programme except those Claude turned down. Applications show only in the states they can have. */
@@ -267,3 +273,7 @@ export function find(rows: ItemRow[], { text, state, kind }: Filter): ItemRow[] 
     return words.every((word) => where.includes(word));
   });
 }
+
+/** Every kind the list can show in this state, once: the import writes some with a small letter. */
+export const kinds = (rows: ItemRow[], state: State | ''): string[] =>
+  [...new Set(find(rows, { text: '', state, kind: '' }).flatMap((r) => (r.kind ? [capital(r.kind)] : [])))].sort((a, b) => a.localeCompare(b, 'pl'));

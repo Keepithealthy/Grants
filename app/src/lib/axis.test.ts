@@ -28,6 +28,11 @@ describe('the next ninety days', () => {
   });
 
   it('marks the first day of each month', () => {
-    expect(months(today)).toEqual([{ at: 24.4, label: 'luty' }, { at: 55.6, label: 'marzec' }, { at: 90, label: 'kwiecień' }]);
+    expect(months(today)).toEqual([
+      { at: 24.4, label: 'luty', before: false }, { at: 55.6, label: 'marzec', before: false }, { at: 90, label: 'kwiecień', before: true }]);
+  });
+
+  it('writes the last name before its line when there is no room after it', () => {
+    expect(months('2027-01-02').at(-1)).toEqual({ at: 98.9, label: 'kwiecień', before: true });
   });
 });

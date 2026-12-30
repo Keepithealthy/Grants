@@ -54,8 +54,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       enter(next);
     });
-    onSignedOut((error) => {
-      setEnded(error.message);
+    onSignedOut((error, writes) => {
+      // Several calls can fail at once; the one that says something was not saved must not be talked over.
+      setEnded((why) => (writes ? error.message : why ?? error.message));
       void supabase.auth.signOut({ scope: 'local' });
     });
     return () => { live = false; onSignedOut(() => {}); sub.subscription.unsubscribe(); };

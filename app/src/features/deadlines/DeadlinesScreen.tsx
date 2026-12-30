@@ -1,6 +1,6 @@
 import type { ItemRow, State } from '../../lib/contract';
 import { bar, months } from '../../lib/axis';
-import { byStart, formatDay, groupOf, startText, toneOf } from '../../lib/queue';
+import { byStart, deadlineLong, formatDay, groupOf, startText, toneOf } from '../../lib/queue';
 import type { ScreenProps } from '../shell/screen';
 
 const WAITING: State[] = ['ocena', 'zgoda', 'pytanie'];
@@ -32,7 +32,10 @@ export function DeadlinesScreen({ rows, today, go }: ScreenProps) {
       <div className="pad g">
         {nothing ? <p className="empty">Nic nie ma terminu w ciągu 90 dni.</p> : (
           <div className="tl axis" aria-hidden="true">
-            <span /><span /><div className="ax">{lines.map((m) => <span key={m.label} style={{ left: `${m.at}%` }}>{m.label}</span>)}</div>
+            <span /><span /><span />
+            <div className="ax">
+              {lines.map((m) => <span key={m.label} style={m.before ? { right: `${100 - m.at}%` } : { left: `${m.at}%` }}>{m.label}</span>)}
+            </div>
           </div>
         )}
         {parts.map(([name, programmes]) => programmes.length > 0 && (
@@ -55,12 +58,14 @@ export function DeadlinesScreen({ rows, today, go }: ScreenProps) {
 }
 
 function Line({ row, today, lines, onOpen }: { row: ItemRow; today: string; lines: { at: number }[]; onOpen: () => void }) {
-  const span = bar(row, today), tone = toneOf(row, today), start = startText(row, today);
+  const span = bar(row, today), tone = toneOf(row, today), day = formatDay(row.deadline_on);
+  const start = startText(row, today) || deadlineLong(row, today);
   if (!span) return null;
   return (
     <button type="button" className="tl" data-key={row.key} onClick={onOpen}
-            aria-label={`${row.title}, termin ${formatDay(row.deadline_on)}, ${start}`}>
+            aria-label={`${row.title}, termin ${day}, ${start}`}>
       <strong title={row.title}>{row.title}</strong>
+      <span className="day">{day}</span>
       <span className={`meta ${tone}`}>{start}</span>
       <span className="tk">
         {lines.map((m) => <em key={m.at} style={{ left: `${m.at}%` }} />)}

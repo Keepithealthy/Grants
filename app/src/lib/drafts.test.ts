@@ -14,6 +14,15 @@ it('keeps half-typed text when its field disappears and comes back', () => {
   expect(open('question B', 'Kwota').result.current[0]).toBe('Kwota');
 });
 
+it('keeps what was typed while the earlier text was being saved', () => {
+  const field = open('opinion C');
+  act(() => field.result.current[1]('Pasuje'));
+  const saved = field.result.current[2];
+  act(() => field.result.current[1]('Pasuje, ale drogo'));
+  act(() => saved('Pasuje'));
+  expect(field.result.current[0]).toBe('Pasuje, ale drogo');
+});
+
 it('starts over once the text has been saved', () => {
   const field = open('opinion A');
   act(() => field.result.current[1]('Pasuje'));

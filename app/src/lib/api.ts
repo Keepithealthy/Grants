@@ -19,33 +19,36 @@ interface Failure { message: string; code?: string }
 
 /**
  * Our own codes come first: a missing right and an expired session share the number 42501. `writes` decides whether the
- * person is told what happened to their change. The text of an unknown error is for the console, not for them.
+ * person is told what happened to their change. Without an answer nobody knows, unless there was no connection to begin
+ * with (`unsent`). The text of an unknown error is for the console, not for them.
  */
-function readFailure({ message, code }: Failure, status: number, writes: boolean): ApiError {
+function readFailure({ message, code }: Failure, status: number, writes: boolean, unsent: boolean): ApiError {
   const [head = '', keys = ''] = message.split(': ');
   const known = Object.values(ERR).find((c) => c === head.trim());
   if (known) return new ApiError(known, ERROR_TEXT_PL[known], keys.split(', ').filter(Boolean));
-  if (status === 0) return new ApiError('offline', writes ? 'Brak połączenia. Nic nie zostało zapisane.' : 'Brak połączenia.');
+  const saved = (known: boolean) => (!writes ? '' : known ? ' Nic nie zostało zapisane.' : ' Sprawdź, czy zmiana się zapisała.');
+  if (status === 0) return new ApiError('offline', `Brak połączenia.${saved(unsent)}`);
   if (status === 401) {
     return new ApiError('signed_out', `Sesja wygasła. Zaloguj się ponownie${writes ? ', nic nie zostało zapisane' : ''}.`);
   }
   console.error(code, message);
-  const saved = !writes ? '' : status >= 500 ? ' Sprawdź, czy zmiana się zapisała.' : ' Nic nie zostało zapisane.';
-  return new ApiError('unknown', `Coś poszło nie tak.${saved}`);
+  return new ApiError('unknown', `Coś poszło nie tak.${saved(status < 500)}`);
 }
 
-let whenSignedOut: (error: ApiError) => void = () => {};
+type SignedOut = (error: ApiError, writes: boolean) => void;
+let whenSignedOut: SignedOut = () => {};
 /** The database noticed that the session is over before the browser did. */
-export function onSignedOut(tell: (error: ApiError) => void) { whenSignedOut = tell; }
+export function onSignedOut(tell: SignedOut) { whenSignedOut = tell; }
 
 type Reply = { data: unknown; error: Failure | null; status: number };
 
 async function settle<T>(call: PromiseLike<Reply>, writes: boolean): Promise<T> {
+  const unsent = !navigator.onLine;
   const { data, error, status } = await Promise.resolve(call)
     .catch((e: unknown): Reply => ({ data: null, error: { message: String(e) }, status: 0 }));
   if (!error) return data as T;
-  const failure = readFailure(error, status, writes);
-  if (failure.code === 'signed_out') whenSignedOut(failure);
+  const failure = readFailure(error, status, writes, unsent);
+  if (failure.code === 'signed_out') whenSignedOut(failure, writes);
   throw failure;
 }
 

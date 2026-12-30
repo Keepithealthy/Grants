@@ -28,6 +28,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     build: { target: 'es2022', sourcemap: false },
     server: { host: '127.0.0.1', port: 5174, strictPort: true },
+    preview: { host: '127.0.0.1', port: 4174, strictPort: true },
     test: { environment: 'happy-dom', include: ['src/**/*.test.{ts,tsx}'], restoreMocks: true },
   };
 });

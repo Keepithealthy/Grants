@@ -153,7 +153,7 @@ test.describe('opinions and history', () => {
     const opinion = card(page).getByLabel('Twoja opinia');
     await opinion.fill('Przyda się');
     await opinion.press('Enter');
-    await expect(card(page).getByText('Brak połączenia. Nic nie zostało zapisane.')).toBeVisible();
+    await expect(card(page).getByText('Brak połączenia. Sprawdź, czy zmiana się zapisała.')).toBeVisible();
     await expect(opinion).toHaveValue('Przyda się');
   });
 });

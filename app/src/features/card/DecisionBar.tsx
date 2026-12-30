@@ -5,7 +5,7 @@ import type { Extra } from '../../data/deciding';
 import { usePeople } from '../../data/grants';
 import type { DecideTo, ItemRow, ProjectCode } from '../../lib/contract';
 import { useDraft } from '../../lib/drafts';
-import { afterRender, focusCard } from '../../lib/focus';
+import { afterRender, focusCard, goneOn } from '../../lib/focus';
 import { STATE_PL, blockers, deadlineLong, gaps, inline, resultText } from '../../lib/queue';
 import { StageSelect } from '../progress/StageSelect';
 
@@ -24,6 +24,10 @@ interface BarProps {
 
 /** Long enough for the second half of a double click, too short to notice. */
 const SETTLE_MS = 400;
+/** Nobody reads a proposal faster than this. Whoever presses sooner still presses for the programme before it. */
+const LOOK_MS = 1500;
+/** When a button of a decision was last pressed, on whatever card: after a decision the card is another one. */
+let pressedAt = -Infinity;
 
 export function DecisionBar(props: BarProps) {
   const { row, onDecided } = props;
@@ -31,10 +35,12 @@ export function DecisionBar(props: BarProps) {
   const deciding = useDeciding();
 
   async function decide(to: DecideTo, extra?: Extra) {
+    const elsewhere = goneOn();
     if (!await deciding.decide([row], to, extra)) return false;
     if (!onDecided?.(to)) {
       afterRender(() => {
-        const first = to === 'decyzja' && bar.current?.querySelector<HTMLElement>('button');
+        if (!bar.current || elsewhere()) return;
+        const first = to === 'decyzja' && bar.current.querySelector<HTMLElement>('button');
         if (first) first.focus({ preventScroll: true });
         else focusCard();
       });
@@ -44,7 +50,8 @@ export function DecisionBar(props: BarProps) {
 
   // A new state is a new set of questions; whatever was half answered belonged to the old one.
   return (
-    <section ref={bar} className="dec" aria-label="Decyzja">
+    <section ref={bar} className="dec" aria-label="Decyzja" aria-busy={deciding.pending || undefined}
+             onClickCapture={() => { pressedAt = performance.now(); }}>
       <Answers key={`${row.key} ${row.state} ${row.decided_at}`} {...props} decide={decide} pending={deciding.pending} />
     </section>
   );
@@ -55,17 +62,29 @@ type AnswersProps = BarProps & { decide: Decide; pending: boolean };
 type Open = 'nie' | 'nie wiem' | 'bierzemy';
 
 function Answers({ project, row, today, isOwner, decide, pending }: AnswersProps) {
-  const [settled, setSettled] = useState(false);
   const [yes, setYes] = useState(row.state === 'zgoda');
   const [open, setOpen] = useState<Open | null>(null);
   const second = useRef<HTMLDivElement>(null);
   const forUs = useId(), worthIt = useId();
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(true), SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, []);
 
-  const busy = pending || !settled;
+  // Every answer puts new buttons on the screen, on a phone right under the finger. They wait until a double tap is over;
+  // a proposal, which one press can decide, waits until the person has had time to see that it is another one.
+  const step = `${yes} ${open}`;
+  const [settled, setSettled] = useState<string | null>(null);
+  const fresh = useRef(row.state === 'zgoda');
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const settle = () => {
+      const rest = fresh.current ? pressedAt + LOOK_MS - performance.now() : 0;
+      if (rest > 0) { timer = setTimeout(settle, rest); return; }
+      fresh.current = false;
+      setSettled(step);
+    };
+    timer = setTimeout(settle, SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [step]);
+
+  const busy = pending || settled !== step;
   const button = (text: string, onPress: () => void, more: { primary?: boolean; pressed?: boolean; off?: boolean } = {}) => (
     <button type="button" className={more.primary ? 'b pri' : 'b'} aria-pressed={more.pressed} disabled={more.off}
             aria-disabled={busy || undefined} onClick={() => { if (!busy) onPress(); }}>{text}</button>
@@ -81,7 +100,7 @@ function Answers({ project, row, today, isOwner, decide, pending }: AnswersProps
     case 'zakonczone':
       return row.new_edition
         ? says(`${resultText(row.status)}, nowa edycja`, button('Oceń ponownie', to('decyzja')))
-        : says(resultText(row.status), <StageSelect row={row} isOwner={isOwner} />);
+        : says(resultText(row.status), <><StageSelect row={row} isOwner={isOwner} />{isOwner && button('Zmień decyzję', to('decyzja'))}</>);
     case 'w_toku':
       return says(`Bierzemy. Prowadzi${row.owner ? ` ${row.owner}` : ': nie wskazano'}, ${inline(resultText(row.status))}`,
         isOwner && button('Zmień decyzję', to('decyzja')));
@@ -173,7 +192,7 @@ function Question({ project, row, decide, busy }: DetailProps) {
   async function ask() {
     if (busy) return;
     if (!text.trim()) field.current?.focus();
-    else if (await decide('wyjasnic', { question: text.trim() })) forget();
+    else if (await decide('wyjasnic', { question: text.trim() })) forget(text.trim());
   }
   return <>
     <label htmlFor={id}>Co Claude ma sprawdzić?</label>

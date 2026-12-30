@@ -110,7 +110,7 @@ export function DecisionsScreen(props: ScreenProps) {
           </div>
         </section>
         {wide && card && (
-          <article className="card" aria-label="Karta programu"
+          <article key={route.key} className="card" aria-label="Karta programu"
                    onKeyDown={(e) => { if (e.key === 'Escape') focusRow(route.key); }}>
             {card}
           </article>

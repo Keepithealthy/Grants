@@ -21,7 +21,7 @@ vi.mock('../lib/supabase', () => ({
 }));
 
 const { ApiError } = await import('../lib/api');
-const { queryDefaults, useAddOpinion, useAddProgramme, useDecide, useHistory, useItems } = await import('./grants');
+const { listenToWindow, queryDefaults, useAddOpinion, useAddProgramme, useDecide, useHistory, useItems } = await import('./grants');
 
 const item = (key: string, given: Partial<ItemRow> = {}) =>
   ({ key, item_type: 'program', title: key, state: 'ocena', decided_at: null, deadline_on: '2027-02-01', ...given }) as ItemRow;
@@ -84,6 +84,36 @@ describe('deciding', () => {
     expect(results).toEqual([1, null]);
   });
 
+  it('saves what was decided meanwhile about another programme right after, not over it', async () => {
+    const card = await openCard();
+    const { decide, undo } = card.current;
+    const usual = answer;
+    let running = 0, most = 0;
+    answer = async (name, args) => {
+      if (name !== 'decide') return usual(name, args);
+      running += 1; most = Math.max(most, running);
+      await new Promise((done) => setTimeout(done, 5));
+      running -= 1;
+      return usual(name, args);
+    };
+    let results: (number | null)[] = [];
+    await act(async () => { results = await Promise.all([decide([item('A')], 'zlozone'), decide([item('B')], 'zlozone'), undo(['C'])]); });
+    expect(results).toEqual([1, 1, 1]);
+    expect(most).toBe(1);
+    expect(sent('decide').map((c) => (c.args.p_keys as string[])[0])).toEqual(['A', 'B', 'C']);
+    expect(card.current.pending).toBe(false);
+  });
+
+  it('goes on to the next one when the first could not be saved', async () => {
+    const card = await openCard();
+    const { decide } = card.current;
+    const usual = answer;
+    answer = async (name, args) => (name === 'decide' && (args.p_keys as string[])[0] === 'A' ? refused('changed_meanwhile: A') : usual(name, args));
+    let results: PromiseSettledResult<number | null>[] = [];
+    await act(async () => { results = await Promise.allSettled([decide([item('A')], 'zlozone'), decide([item('B')], 'zlozone')]); });
+    expect(results.map((r) => r.status)).toEqual(['rejected', 'fulfilled']);
+  });
+
   it('is over only when the list has been read again, after success and after failure', async () => {
     const card = await openCard();
     const read = () => [sent('items').length, sent('history').length];
@@ -114,6 +144,7 @@ describe('deciding', () => {
   it('fails at once without a connection, and nothing is sent when it comes back', async () => {
     const card = await openCard();
     onlineManager.setOnline(false);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     answer = noConnection;
     let failure: unknown;
     await act(async () => { await card.current.decide([item('A')], 'obserwuje').catch((e: unknown) => { failure = e; }); });
@@ -152,7 +183,8 @@ describe('a failure', () => {
   });
 
   it('is offline when the answer never came, whoever noticed it', async () => {
-    expect((await failure(new TypeError('Load failed'))).code).toBe('offline');
+    // The request left; whether it arrived nobody knows.
+    expect(await failure(new TypeError('Load failed'))).toMatchObject({ code: 'offline', message: 'Brak połączenia. Sprawdź, czy zmiana się zapisała.' });
     expect((await failure({ data: null, error: { message: 'TypeError: Failed to fetch' }, status: 0 })).code).toBe('offline');
   });
 
@@ -163,6 +195,13 @@ describe('a failure', () => {
     expect(await failure(refused('invalid input syntax for type date', '22007', 400)))
       .toMatchObject({ code: 'unknown', message: 'Coś poszło nie tak. Nic nie zostało zapisane.' });
   });
+});
+
+it('reads the list again when the person comes back to the window, also when it was in sight all the time', async () => {
+  listenToWindow();
+  await openCard();
+  await act(async () => { window.dispatchEvent(new Event('focus')); await new Promise((done) => setTimeout(done, 20)); });
+  expect(sent('items')).toHaveLength(2);
 });
 
 describe('writing something new', () => {

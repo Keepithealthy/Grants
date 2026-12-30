@@ -42,6 +42,17 @@ test('one we already know is named with its state, can be opened or added anyway
   await expect(title(page)).toHaveText('Eksport usług medycznych');
 });
 
+test('a changed name is checked again instead of being added anyway', async ({ page }) => {
+  await signIn(page, 'member', '#/kih/terminy');
+  await open(page);
+  await form(page).getByLabel('Nazwa').fill('Eksport usług medycznych');
+  await form(page).getByRole('button', { name: 'Dodaj', exact: true }).click();
+  await expect(form(page).getByRole('button', { name: 'Dodaj mimo to' })).toBeVisible();
+  await form(page).getByLabel('Nazwa').fill('Całkiem inny nabór');
+  await expect(form(page).getByRole('alert')).toHaveCount(0);
+  await expect(form(page).getByRole('button', { name: 'Dodaj mimo to' })).toHaveCount(0);
+});
+
 test('a link without https and a day that has passed are refused before sending', async ({ page }) => {
   await signIn(page, 'member', '#/kih/terminy');
   let sent = 0;

@@ -11,7 +11,6 @@
  */
 
 export const API_SCHEMA = 'api' as const;
-export const CONTRACT_VERSION = 1 as const;
 
 /* Errors. Each RPC raises its code as the message, sometimes with keys after a colon; src/lib/api.ts reads them. */
 export const ERR = {
@@ -49,56 +48,19 @@ export type ProjectCode = (typeof PROJECTS)[number]['code'];
 /* Vocabularies. The database enforces all three; these must stay identical to the check constraints. */
 export const ITEM_TYPES = ['program', 'zgloszenie', 'zadanie'] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
-export const ITEM_TYPE_PL: Record<ItemType, string> = {
-  program: 'nabór',
-  zgloszenie: 'zgłoszenie',
-  zadanie: 'zadanie',
-};
 
 export const PROGRAMME_STATUSES = ['decyzja', 'zgoda', 'przygotowanie', 'zlozone', 'przyznane', 'odrzucone', 'obserwuje', 'wyjasnic',
   'odpuszczone', 'nie'] as const;
 export const TASK_STATUSES = ['otwarte', 'zrobione'] as const;
 export type Status = (typeof PROGRAMME_STATUSES)[number] | (typeof TASK_STATUSES)[number];
 
-export const STATUS_PL: Record<Status, string> = {
-  decyzja: 'do decyzji',
-  zgoda: 'do zgody Jana',
-  przygotowanie: 'w przygotowaniu',
-  zlozone: 'złożone',
-  przyznane: 'przyznane',
-  odrzucone: 'odrzucone',
-  obserwuje: 'obserwuję',
-  wyjasnic: 'do wyjaśnienia',
-  odpuszczone: 'odpuszczone',
-  nie: 'nie dla nas',
-  otwarte: 'otwarte',
-  zrobione: 'zrobione',
-};
-
 /** What the screen shows, in the words of src/lib/queue.ts. The database works it out (private.item_state). */
 export const STATES = ['ocena', 'zgoda', 'pytanie', 'w_toku', 'zakonczone', 'obserwujemy', 'odpuszczone',
   'nie_dla_nas', 'odrzucone_claude', 'minal'] as const;
 export type State = (typeof STATES)[number];
 
-/** Which statuses a row may take, by its type. The database refuses anything else with bad_value. */
-export function statusesFor(itemType: ItemType): readonly Status[] {
-  return itemType === 'zadanie' ? TASK_STATUSES : PROGRAMME_STATUSES;
-}
-
 export const PRIORITIES = ['P0', 'P1', 'P2', 'P3', 'P4'] as const;
 export type Priority = (typeof PRIORITIES)[number];
-
-/** The seven steps of putting an application together, in the order they happen. */
-export const STEPS = [
-  { key: 'step_regulamin', short: 'reg', label: 'regulamin przeczytany' },
-  { key: 'step_warunki', short: 'war', label: 'warunki sprawdzone' },
-  { key: 'step_budzet', short: 'bud', label: 'budżet policzony' },
-  { key: 'step_dokumenty', short: 'dok', label: 'dokumenty zebrane' },
-  { key: 'step_wniosek', short: 'wni', label: 'wniosek napisany' },
-  { key: 'step_kontrola', short: 'kon', label: 'sprawdzony' },
-  { key: 'step_wyslany', short: 'wys', label: 'wysłany' },
-] as const;
-export type StepKey = (typeof STEPS)[number]['key'];
 
 /* Shapes returned by the reading RPCs. Every value already is coalesce(person, import). */
 export interface ItemRow {

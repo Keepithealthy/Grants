@@ -101,7 +101,7 @@ test.describe('deciding', () => {
     await expect(message(owner)).toContainText('nie dla nas');
 
     await press(page, 'Obserwujemy');
-    await expect(message(page)).toContainText('Ktoś właśnie to zmienił. Pokazuję aktualny stan.');
+    await expect(message(page)).toContainText('Badania Kliniczne dla MŚP: ktoś właśnie to zmienił. Pokazuję aktualny stan.');
     await expect(title(page)).toHaveText('Badania Kliniczne dla MŚP');
     await expect(bar(page)).toContainText('Nie dla nas: brak partnera');
     await expect(card(page).getByLabel('Twoja opinia')).toHaveValue('Wkład może być');
@@ -126,7 +126,7 @@ test.describe('deciding', () => {
     await press(page, 'Tak');
     await context.setOffline(true);
     await press(page, 'Obserwujemy');
-    await expect(message(page)).toContainText('Brak połączenia. Nic nie zostało zapisane.');
+    await expect(message(page)).toContainText('Digital Food Lab: brak połączenia. Nic nie zostało zapisane.');
     await expect(title(page)).toHaveText('Digital Food Lab');
     await context.setOffline(false);
     await page.waitForTimeout(1500);

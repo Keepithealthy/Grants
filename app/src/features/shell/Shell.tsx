@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { PROJECTS } from '../../lib/contract';
 import type { MemberRow, ProjectCode } from '../../lib/contract';
@@ -26,6 +27,9 @@ interface ShellProps {
 
 export function Shell({ member, route, go, waiting, onAdd, onSignOut, children }: ShellProps) {
   const projects = PROJECTS.filter((p) => member.projects.includes(p.code));
+  // All screens scroll in the same place; a new one starts at its top, where the most urgent things are.
+  const main = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { if (main.current) main.current.scrollTop = 0; }, [route.view, route.project]);
   return (
     <div className="app">
       <aside>
@@ -54,7 +58,7 @@ export function Shell({ member, route, go, waiting, onAdd, onSignOut, children }
           <button type="button" onClick={onSignOut}>Wyloguj</button>
         </div>
       </aside>
-      <main tabIndex={-1}>{children}</main>
+      <main ref={main} tabIndex={-1}>{children}</main>
       <ToastSlot />
     </div>
   );

@@ -1,0 +1,260 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { ACCOUNTS, bar, card, fillSignIn, line, menu, message, press, queueRows, rowOf, signIn, tab, title } from './helpers';
+
+/**
+ * Decisions that take `ms` to save. Nothing reaches the database, so these tests take no programme away from the others;
+ * the answer is what was sent, as [programme, decision].
+ */
+async function slowly(page: Page, ms: { now: number }) {
+  const sent: [string, string][] = [];
+  await page.route('**/rest/v1/rpc/decide*', async (route) => {
+    const { p_keys, p_to } = route.request().postDataJSON() as { p_keys: string[]; p_to: string };
+    sent.push([p_keys.join(), p_to]);
+    await new Promise((done) => setTimeout(done, ms.now));
+    await route.fulfill({ json: p_keys.length });
+  });
+  return sent;
+}
+
+test.describe('on a slow connection', () => {
+  test('pressing again and again decides one proposal, not the next one too', async ({ page }) => {
+    await signIn(page, 'owner', '#/kih/decyzje/OPP-8009-K');
+    await expect(rowOf(page, 'Stypendium Założyciele Jutra')).toBeVisible();
+    const names = await queueRows(page).locator('strong').allInnerTexts(); // other tests propose programmes too
+    const next = names[names.indexOf('Most Zdrowia Berlin') + 1] as string;
+    const sent = await slowly(page, { now: 1200 });
+    const watch = bar(page).getByRole('button', { name: 'Obserwujemy' });
+    await expect(watch).not.toHaveAttribute('aria-disabled', 'true');
+    const spot = await watch.boundingBox();
+    if (!spot) throw new Error('no button');
+    for (let i = 0; i < 4; i += 1) {
+      await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+      await page.waitForTimeout(700);
+    }
+    await expect(title(page)).toHaveText(next);
+    expect(sent).toEqual([['OPP-8009-K', 'obserwuje']]);
+    // Whoever has looked at it can decide about this one as well.
+    await watch.click();
+    await expect.poll(() => sent.length).toBe(2);
+  });
+
+  test('the buttons show that a decision is being saved', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8005-K');
+    await slowly(page, { now: 2500 });
+    const no = bar(page).getByRole('button', { name: 'Nie', exact: true });
+    await press(page, 'Nie');
+    await expect(no).toHaveCSS('opacity', '1');
+    await press(page, 'Brak partnera');
+    await expect(bar(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(no).toHaveCSS('opacity', '0.5');
+    await expect(message(page)).toBeVisible();
+    await expect(bar(page)).not.toHaveAttribute('aria-busy', 'true');
+    await expect(no).toHaveCSS('opacity', '1');
+  });
+
+  test('Cofnij pressed while the next decision is being saved waits for its turn, and says when it is done', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8022-K');
+    const time = { now: 0 };
+    const sent = await slowly(page, time);
+    await press(page, 'Nie');
+    await press(page, 'Inny region');
+    await expect(message(page)).toContainText('Granty na Dane Medyczne: nie dla nas');
+    time.now = 1200;
+    await press(page, 'Tak');
+    await press(page, 'Obserwujemy');
+    await message(page).getByRole('button', { name: 'Cofnij' }).click();
+    await expect(message(page)).toContainText('Granty na Dane Medyczne: cofnięto');
+    expect(sent.map(([, to]) => to)).toEqual(['nie', 'obserwuje', 'cofnij']);
+    expect(sent[2]?.[0]).toBe('OPP-8022-K');
+    await expect(title(page)).toHaveText('Granty na Dane Medyczne');
+  });
+
+  test('two stages changed one after another are both saved', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/w-toku');
+    const sent = await slowly(page, { now: 1000 });
+    await page.getByLabel('Etap: Laboratorium Zdrowych Miast').selectOption({ label: 'Przyznane' });
+    await page.getByLabel('Etap: Prototyp MedTech').selectOption({ label: 'Przyznane' });
+    await expect(page.getByLabel('Etap: Prototyp MedTech')).toHaveValue('przyznane');
+    await expect(message(page)).toContainText('Laboratorium Zdrowych Miast: przyznane');
+    await expect(message(page)).toContainText('Prototyp MedTech: przyznane');
+    expect(sent).toEqual([['OPP-8057-K', 'przyznane'], ['OPP-8013-K', 'przyznane']]);
+  });
+
+  test('a failure names the programme it is about, also over another card', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8026-K');
+    await page.route('**/rest/v1/rpc/decide*', async (route) => {
+      await new Promise((done) => setTimeout(done, 800));
+      await route.fulfill({ status: 400, json: { code: 'P0001', message: 'changed_meanwhile: OPP-8026-K' } });
+    });
+    await press(page, 'Nie');
+    await press(page, 'Brak partnera');
+    await rowOf(page, 'Voucher na Prawo Medyczne').click();
+    await expect(message(page)).toContainText('Digital Food Lab: ktoś właśnie to zmienił. Pokazuję aktualny stan.');
+    await expect(title(page)).toHaveText('Voucher na Prawo Medyczne');
+  });
+
+  test('taking a decision back does not interrupt somebody who already writes about another programme', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8022-K');
+    const time = { now: 0 };
+    await slowly(page, time);
+    await press(page, 'Nie');
+    await press(page, 'Inny region');
+    await expect(message(page)).toContainText('Granty na Dane Medyczne');
+    time.now = 1200;
+    await message(page).getByRole('button', { name: 'Cofnij' }).click();
+    await rowOf(page, 'Voucher na Prawo Medyczne').click();
+    await card(page).getByLabel('Twoja opinia').pressSequentially('Dobry program na start roku', { delay: 80 });
+    await expect(message(page)).toContainText('cofnięto');
+    await expect(title(page)).toHaveText('Voucher na Prawo Medyczne');
+    await expect(card(page).getByLabel('Twoja opinia')).toHaveValue('Dobry program na start roku');
+  });
+
+  test('nor somebody who only looks at another one', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8022-K');
+    const time = { now: 0 };
+    const sent = await slowly(page, time);
+    await press(page, 'Nie');
+    await press(page, 'Inny region');
+    await expect(message(page)).toContainText('Granty na Dane Medyczne');
+    time.now = 1200;
+    await message(page).getByRole('button', { name: 'Cofnij' }).click();
+    await rowOf(page, 'Voucher na Prawo Medyczne').click();
+    await expect(message(page)).toContainText('cofnięto');
+    await page.waitForTimeout(300);
+    await expect(title(page)).toHaveText('Voucher na Prawo Medyczne');
+    expect(sent.at(-1)?.[1]).toBe('cofnij');
+  });
+
+  test('Zmień decyzję does not either', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8016-K');
+    await slowly(page, { now: 1200 });
+    await press(page, 'Zmień decyzję');
+    await rowOf(page, 'Voucher na Prawo Medyczne').click();
+    await card(page).getByLabel('Twoja opinia').pressSequentially('Dobry program na start roku', { delay: 80 });
+    await expect(message(page)).toBeVisible();
+    await expect(card(page).getByLabel('Twoja opinia')).toHaveValue('Dobry program na start roku');
+  });
+
+  test('an opinion begun while the first one is being saved stays in its field', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8024-K');
+    await page.route('**/rest/v1/rpc/add_opinion*', async (route) => {
+      await new Promise((done) => setTimeout(done, 800));
+      await route.fulfill({ status: 204 });
+    });
+    const opinion = card(page).getByLabel('Twoja opinia');
+    await opinion.fill('Pierwsza');
+    const saved = page.waitForResponse('**/rest/v1/rpc/add_opinion*');
+    await opinion.press('Enter');
+    await opinion.fill('Druga, dłuższa');
+    await saved;
+    await expect(card(page).getByRole('button', { name: 'Dodaj' })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(opinion).toHaveValue('Druga, dłuższa');
+  });
+});
+
+test.describe('when the connection or the session goes', () => {
+  test('an answer that never came does not claim that nothing was saved', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8024-K');
+    await page.route('**/rest/v1/rpc/decide*', (route) => route.abort());
+    await press(page, 'Nie');
+    await press(page, 'Brak partnera');
+    await expect(message(page)).toContainText('Voucher na Prawo Medyczne: brak połączenia. Sprawdź, czy zmiana się zapisała.');
+  });
+
+  test('a session that ended during a decision says that it was not saved', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8024-K');
+    await press(page, 'Nie');
+    await page.route('**/rest/v1/rpc/**', (route) => route.fulfill({ status: 401, json: { code: 'PGRST303', message: 'JWT expired' } }));
+    await press(page, 'Brak partnera');
+    await expect(page.getByText('Sesja wygasła. Zaloguj się ponownie, nic nie zostało zapisane.')).toBeVisible();
+  });
+
+  test('a programme typed in when the session ended is still there after signing in', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/terminy');
+    const form = page.getByRole('dialog', { name: 'Dodaj program' });
+    await page.getByRole('button', { name: 'Dodaj program' }).click();
+    await form.getByLabel('Nazwa').fill('Nabór z konferencji');
+    await form.getByLabel('Link do naboru').fill('https://example.test/nabor');
+    await page.route('**/rest/v1/rpc/**', (route) => route.fulfill({ status: 401, json: { code: 'PGRST303', message: 'JWT expired' } }));
+    await form.getByRole('button', { name: 'Dodaj', exact: true }).click();
+    await expect(page.getByLabel('Hasło')).toBeVisible();
+    await page.unroute('**/rest/v1/rpc/**');
+    await fillSignIn(page, ACCOUNTS.member.email);
+    await page.getByRole('button', { name: 'Dodaj program' }).click();
+    await expect(form.getByLabel('Nazwa')).toHaveValue('Nabór z konferencji');
+    await expect(form.getByLabel('Link do naboru')).toHaveValue('https://example.test/nabor');
+    // Giving up on it is giving up on the text.
+    await form.getByRole('button', { name: 'Anuluj' }).click();
+    await page.getByRole('button', { name: 'Dodaj program' }).click();
+    await expect(form.getByLabel('Nazwa')).toHaveValue('');
+  });
+});
+
+test.describe('moving around', () => {
+  test('coming back to Decyzje always shows a card, from the menu and from the other project', async ({ page }) => {
+    await signIn(page, 'owner');
+    await expect(card(page)).toBeVisible();
+    for (const name of ['Terminy', 'Programy', 'Decyzje']) {
+      if (name !== 'Decyzje') await menu(page).getByRole('link', { name }).click();
+      await menu(page).getByRole('link', { name: 'Decyzje' }).click();
+      await expect(page).toHaveURL(/#\/kih\/decyzje\/.+/);
+      await expect(card(page)).toBeVisible();
+    }
+    await page.getByLabel('Projekt').selectOption('senior');
+    await expect(page).toHaveURL(/#\/senior\/decyzje/);
+    await page.getByLabel('Projekt').selectOption('kih');
+    await expect(page).toHaveURL(/#\/kih\/decyzje\/.+/);
+    await expect(card(page)).toBeVisible();
+    await expect(queueRows(page).first()).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('a screen opens at its top', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await signIn(page, 'member', '#/kih/programy');
+    await page.locator('tbody tr').last().scrollIntoViewIfNeeded();
+    await menu(page).getByRole('link', { name: 'Terminy' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terminy');
+    expect(await page.locator('main').evaluate((main) => main.scrollTop)).toBe(0);
+  });
+
+  test('cancelling while a programme is being added leaves the person where they are', async ({ page }) => {
+    await signIn(page, 'owner', '#/kih/w-toku');
+    await page.route('**/rest/v1/rpc/add_item*', async (route) => {
+      await new Promise((done) => setTimeout(done, 1000));
+      await route.fulfill({ json: 'OWN-9999' });
+    });
+    const form = page.getByRole('dialog', { name: 'Dodaj program' });
+    await page.getByRole('button', { name: 'Dodaj program' }).click();
+    await form.getByLabel('Nazwa').fill('Pomyłkowy nabór');
+    await form.getByRole('button', { name: 'Dodaj', exact: true }).click();
+    await form.getByRole('button', { name: 'Anuluj' }).click();
+    await page.getByLabel('Projekt').selectOption('senior');
+    await expect(message(page)).toContainText('Pomyłkowy nabór: dodano do oceny');
+    await expect(page).toHaveURL(/#\/senior\/w-toku$/);
+  });
+
+  test('the owner can send a finished programme back, a member cannot', async ({ page }) => {
+    await signIn(page, 'owner', '#/kih/programy/OPP-8044-K');
+    const sent = await slowly(page, { now: 0 });
+    await expect(bar(page).getByLabel('Etap')).toBeVisible();
+    await press(page, 'Zmień decyzję');
+    await expect.poll(() => sent).toEqual([['OPP-8044-K', 'decyzja']]);
+  });
+
+  test('the state of a programme only Claude has parked is readable in full', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/programy');
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const cell = line(page, 'Horyzont Prewencji').getByRole('cell').last();
+      expect(await cell.evaluate((td) => td.scrollWidth - td.clientWidth), `at ${width} px`).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test('the other tab of the queue stays when nothing in it was decided', async ({ page }) => {
+    await signIn(page, 'owner', '#/kih/decyzje');
+    await tab(page, 'Twoja zgoda').click();
+    await queueRows(page).last().click();
+    await expect(tab(page, 'Twoja zgoda')).toHaveAttribute('aria-pressed', 'true');
+  });
+});
