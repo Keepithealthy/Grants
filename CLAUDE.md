@@ -12,8 +12,9 @@ English.
 `docs/DATA_MODEL.md` (tables, security, size budget), `docs/CONTRACT.md` (RPCs, directory ownership).
 
 The database schema is migrated from the owner's "Programy finansowania 2027" dashboard and is described in
-`docs/DATA_MODEL.md`. `app/` does not exist yet and `docs/SPEC.md` is still a list of open questions: do not
-invent screens or product behaviour — agree them with the owner first.
+`docs/DATA_MODEL.md`; the RPCs the app may call are in `docs/CONTRACT.md`. `app/` mirrors what that dashboard
+did and nothing more: do not invent screens or product behaviour beyond it — agree them with the owner first.
+`docs/SPEC.md` separates what the dashboard settled from what is still open.
 
 ## Layout
 
@@ -24,8 +25,9 @@ invent screens or product behaviour — agree them with the owner first.
   `UPDATE`/`DELETE` without `WHERE` (pg_safeupdate).
 - `scripts/import/` — loads the dashboard's JSON exports (`run.sh <dir> [database url]`). It writes only
   import-owned columns, so it can be re-run without overwriting anyone's work.
-- `app/` — does not exist yet. When the spec is agreed, mirror RPWZL-CRM: Vite + React + TypeScript SPA,
-  supabase-js, vitest, Playwright, `src/lib/contract.ts` as the typed contract.
+- `app/` — Vite + React + TypeScript SPA, mirroring RPWZL-CRM: supabase-js, TanStack Query, vitest, Playwright,
+  `src/lib/contract.ts` as the typed contract. `npm run dev` serves it on 5174. Dependencies are installed with
+  `legacy-peer-deps` (see `app/.npmrc`); npm 10.9 crashes without it.
 
 ## Commands
 

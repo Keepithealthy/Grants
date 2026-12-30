@@ -1,42 +1,57 @@
 # SPEC — Grants
 
-**Status: not written.** This file lists what has to be decided with the owner before any table or screen is
-built. Nothing below is an agreed decision; the headings are the shape the spec will take once answered.
+What the tool does, split into what the migrated dashboard already settled and what is still open. Nothing in
+section 3 is decided.
 
 ## 1. Purpose
 
-A tracker for Keep It Healthy's grant pipeline: which funding calls exist, which ones we apply to, what stage
-each application is at, what is due when, and what is still missing.
+A decision queue for Keep It Healthy's grant pipeline: which funding calls exist, which ones are worth pursuing,
+what stage each application is at, and what closes when. Two workspaces — Keep It Healthy and Senior — share the
+same list of calls but keep their own assessment of each.
 
-## 2. Open questions
+## 2. Settled by the dashboard this replaces
 
-1. **Sources.** Which funding programmes do we track — NCBR, PARP, Fundusze Europejskie (FENG, FERS), regional
-   programmes, NFZ, Horizon Europe, EIC Accelerator, private/corporate funds, something else?
-2. **How calls get in.** Manually entered by the owner, imported from a list, or fetched automatically from
-   programme websites? Automatic fetching is a much bigger build — it needs its own decision.
-3. **Users.** Who uses it and how many: owner only, or the owner plus an external grant consultant? Does the
-   consultant need their own login and restricted access?
-4. **Application lifecycle.** What stages does an application pass through (e.g. *spotted → qualified → in
-   preparation → submitted → evaluated → funded / rejected → settled*) and who moves it between them?
-5. **Dates.** Which dates matter per call: submission window open/close, decision date, project start, reporting
-   deadlines? Which of them should produce a reminder, and where — e-mail, Slack, nothing?
-6. **Documents.** Where do application files live: Supabase Storage, Google Drive, local disk? The repository
-   itself never holds them. A link plus a checklist may be enough.
-7. **Money.** Do we track requested amount, own contribution, awarded amount, settled amount, and in what
-   currency? Is a budget breakdown needed, or one figure per application?
-8. **Eligibility.** Should the tracker record *why* a call fits or does not fit Keep It Healthy / DrKiwi, so a
-   rejected call is not re-evaluated every quarter?
-9. **Reporting.** What does the owner want to see at a glance — what is due in the next 30 days, total requested
-   vs. awarded, hit rate per programme?
-10. **Relationship to DrKiwi.** Is this tracker only for Keep It Healthy as a company, or also for grants tied
-    to the DrKiwi product specifically?
+The owner used "Programy finansowania 2027" daily; its behaviour is the agreed behaviour, and `app/` mirrors it.
 
-## 3. Out of scope (proposed)
+- **What a row is.** A call (`program`), an application we are filing (`zgloszenie`), or a task (`zadanie`).
+  Calls and applications come from the import; tasks and extra applications can be typed in by hand.
+- **Statuses.** A call or application moves through *do decyzji, w przygotowaniu, złożone, przyznane,
+  odrzucone, obserwuję, do wyjaśnienia, odpuszczone*. A task is only *otwarte* or *zrobione*. The database
+  refuses any other value, per type.
+- **Priorities.** P0 to P4, set by a person.
+- **Seven steps** of putting an application together: regulamin, warunki, budżet, dokumenty, wniosek, kontrola,
+  wysyłka. Shown as a 0/7 bar on the row.
+- **One writer per field.** The import owns its columns, people own theirs, and the screen shows the person's
+  value when there is one. A re-import never overwrites anyone's work.
+- **The deadline is the organising idea.** The list groups rows by the month the call closes, earliest first,
+  with undated rows last. Colour marks only how close a date is.
+- **Who is on it.** A free-text person per row, plus the previous one, so a handover is visible.
+- **Amounts stay as text.** The source has no numeric amounts — eight currencies and prose like "do 150 tys.
+  EUR"; 127 values carry no digits at all. Parsing them would invent precision. See `docs/DATA_MODEL.md`.
+- **Access.** No sign-up. The owner puts an e-mail on the allowlist and that account can then sign in.
 
-- Writing the applications themselves. The repository tracks them; the texts live elsewhere.
-- Accounting and settlement of awarded grants, unless question 7 says otherwise.
+## 3. Still open
 
-## 4. Non-functional (proposed)
+1. **Where new calls come from after the migration.** Typed in by hand, imported again from a new export, or
+   fetched from programme sites? Automatic fetching is a much larger build and needs its own decision. The
+   schema is built so this can be answered later: the import writes only its own columns.
+2. **Reminders.** Nothing notifies anyone today. If a deadline should produce a reminder, where does it go —
+   e-mail, Slack, a daily digest?
+3. **Documents.** A row holds a link to a folder. Should files live anywhere the tool knows about, or stay in
+   Drive with the link as the only connection? The repository never holds them either way.
+4. **Reporting.** Is the sentence of counts at the top of the list enough, or does the owner want hit rate per
+   operator, totals requested against awarded, a monthly view?
+5. **Deployment.** Which Supabase project and plan, which region, and whether the Vercel deployment stays behind
+   SSO. A Free project pauses after a week of inactivity.
+6. **Senior workspace.** Who works in it, and does it need its own allowlist, or is one list for both enough?
 
-- Supabase Free plan: 500 MB database, project pauses after a week of inactivity (see `docs/OPERATIONS.md`).
-- Polish UI; a handful of users; no public access.
+## 4. Out of scope
+
+- Writing the applications themselves. The tool tracks them; the texts live elsewhere.
+- Accounting and settlement of awarded grants.
+
+## 5. Non-functional
+
+- Polish UI, a handful of users, no public access.
+- Supabase Free plan: 500 MB database, project pauses after a week of inactivity.
+- Every check runs locally through `scripts/check.sh`; there is no CI.

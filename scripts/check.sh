@@ -24,6 +24,11 @@ stack_up() {
 
 in_app() { (cd "$ROOT/app" && "$@"); }
 
+# Some machines already ship a Chromium; point Playwright at it rather than downloading a second one.
+if [[ -z "${PLAYWRIGHT_CHROMIUM_PATH:-}" && -x /opt/pw-browsers/chromium ]]; then
+  export PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium
+fi
+
 step "SQL lint: UPDATE/DELETE without WHERE (pg_safeupdate)" python3 scripts/lint_sql_where.py supabase/migrations
 step "Local Supabase stack running" stack_up
 step "supabase db reset (all migrations + synthetic seed)" $SUPA db reset

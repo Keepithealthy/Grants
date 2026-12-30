@@ -3,8 +3,9 @@
 Grant pipeline tracker for Keep It Healthy: funding opportunities (calls), the applications we file against them,
 deadlines, required documents and who owns what. Polish UI, Supabase backend.
 
-**Status: skeleton.** The repository layout, conventions and local Supabase stack are in place; the product
-specification is not written yet and there is no application code. See `docs/SPEC.md` for the open questions.
+**Status: works locally, not deployed.** The schema, the import of the dashboard this replaces, the `api` RPCs and
+a Vite + React SPA all run against the local Supabase stack. Nothing is on a hosted project yet. `docs/SPEC.md`
+says what the dashboard settled and what is still open.
 
 | path | content |
 |---|---|
@@ -14,7 +15,8 @@ specification is not written yet and there is no application code. See `docs/SPE
 | `docs/OPERATIONS.md` | owner manual (Polish): users, backup, paused project |
 | `supabase/` | Supabase CLI project: `config.toml`, `migrations/`, `tests/` (pgTAP), `seed.sql` (synthetic) |
 | `scripts/check.sh` | runs every automated check against the local stack |
-| `app/` | not created yet — the SPA, once the spec is agreed |
+| `app/` | the SPA: Vite + React + TypeScript, `src/lib/contract.ts` as the typed contract |
+| `scripts/import/` | loads the dashboard's JSON exports; writes import-owned columns only |
 
 ## Quick start (developers)
 
@@ -33,8 +35,18 @@ npx supabase@2.122.0 test db    # runs supabase/tests (pgTAP)
 ```
 
 ```bash
-scripts/check.sh                # SQL lint, db reset, pgTAP (+ app checks once app/ exists)
+scripts/check.sh                # everything: SQL lint, db reset, pgTAP, typecheck, lint, vitest, build, e2e
 ```
+
+The app, from `app/` (copy `.env.example` to `.env.local` and paste what `supabase status` prints):
+
+```bash
+npm install && npm run dev      # http://127.0.0.1:5174
+```
+
+`supabase/seed.sql` creates three synthetic sign-ins for local work, all with the password `grants-local-dev`:
+`wlascicielka@local.test` (owner), `czlonkini@local.test` (member) and `obcy@local.test`, which is deliberately
+absent from the allowlist so the refusal path can be tested. They exist only in a local container.
 
 Ports are deliberately 5433x, not the Supabase default 5432x, so this stack can run next to
 [RPWZL-CRM](https://github.com/Keepithealthy/RPWZL-CRM) on the same machine.
