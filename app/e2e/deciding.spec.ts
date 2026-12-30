@@ -31,7 +31,7 @@ test.describe('deciding', () => {
     await expect(message(page)).toContainText('EuroPrevent, konkurs 3: pytanie do Claude');
     await tab(page, 'Pytania').click();
     await rowOf(page, 'EuroPrevent, konkurs 3').click();
-    await expect(bar(page)).toContainText('Pytanie do Claude’a: Kto prowadzi konsorcja i czy szukają partnera od żywienia?');
+    await expect(bar(page)).toContainText('Pytanie do Claude: Kto prowadzi konsorcja i czy szukają partnera od żywienia?');
     await press(page, 'Oceń bez czekania');
     await expect(bar(page).getByText('Dla nas?')).toBeVisible();
     await expect(rowOf(page, 'EuroPrevent, konkurs 3')).toBeVisible(); // it waits for Claude until somebody answers
@@ -43,6 +43,11 @@ test.describe('deciding', () => {
 
   test('Tak only opens the second question; a member proposes, the owner takes and says who leads', async ({ page, browser }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8025-K');
+    for (const said of ['Może być.', 'Mamy partnera.']) {
+      await card(page).getByLabel('Twoja opinia').fill(said);
+      await card(page).getByLabel('Twoja opinia').press('Enter');
+      await expect(card(page).locator('.talk')).toContainText(said);
+    }
     await expect(bar(page).getByRole('button', { name: 'Zaproponuj' })).toBeDisabled();
     await press(page, 'Tak');
     await expect(rowOf(page, 'Konkurs Innowator Mazur')).toBeVisible();
@@ -56,10 +61,12 @@ test.describe('deciding', () => {
     await signIn(owner, 'owner', '#/kih/decyzje');
     await tab(owner, 'Twoja zgoda').click();
     await rowOf(owner, 'Konkurs Innowator Mazur').click();
-    await expect(bar(owner)).toContainText(`${ACCOUNTS.member.name} proponuje wziąć. Decyzja należy do Ciebie.`);
+    await expect(bar(owner)).toContainText(`${ACCOUNTS.member.name} proponuje wziąć. „Mamy partnera.”`);
     await press(owner, 'Bierzemy');
-    await expect(bar(owner).getByLabel('Kto prowadzi?').locator('option:checked')).toHaveText(ACCOUNTS.member.name); // who proposed it
-    await press(owner, 'Potwierdź');
+    const lead = bar(owner).getByLabel('Kto prowadzi?');
+    await expect(lead.locator('option:checked')).toHaveText(ACCOUNTS.member.name); // who proposed it
+    await expect(lead).toBeFocused();
+    await owner.keyboard.press('Enter');
     await expect(message(owner)).toContainText(`Konkurs Innowator Mazur: bierzemy, prowadzi ${ACCOUNTS.member.name}`);
     await owner.goto('/#/kih/w-toku/OPP-8025-K');
     await expect(bar(owner)).toContainText(`Bierzemy. Prowadzi ${ACCOUNTS.member.name}`);
@@ -111,6 +118,22 @@ test.describe('deciding', () => {
     await expect(title(page)).toHaveText('Etykieta Dobra Aplikacja');
     await expect(bar(page).getByRole('button', { name: 'Tak', exact: true })).toBeFocused();
     expect(sent).toBe(2);
+  });
+
+  test('an answer pressed again is taken back, and the same button gives it again', async ({ page }) => {
+    await signIn(page, 'owner', '#/kih/decyzje/OPP-8040-K');
+    const [no, reason] = [bar(page).getByRole('button', { name: 'Nie', exact: true }), bar(page).getByRole('button', { name: 'Nie nasz temat' })];
+    for (const open of [true, false, true]) {
+      await no.click();
+      await expect(no).toHaveAttribute('aria-pressed', String(open));
+      await expect(reason).toHaveCount(open ? 1 : 0);
+    }
+    await press(page, 'Tak');
+    await press(page, 'Bierzemy');
+    await expect(bar(page).getByLabel('Kto prowadzi?')).toBeVisible();
+    await press(page, 'Bierzemy');
+    await expect(bar(page).getByLabel('Kto prowadzi?')).toHaveCount(0);
+    await expect(bar(page).getByRole('button', { name: 'Tak', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('Nie dla nas can be given another reason', async ({ page }) => {

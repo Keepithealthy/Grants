@@ -52,9 +52,12 @@
   /* Only when saving takes so long that somebody could wonder */
   .slow { animation: appear var(--base) 1s both; }
 
+  /* From near the top: what comes up in it later makes it longer, and nothing that was there moves */
   .window {
+    --above: min(12dvh, 104px);
     width: min(420px, calc(100% - 32px));
-    max-height: calc(100dvh - 32px);
+    max-height: calc(100dvh - var(--above) - 16px);
+    margin-top: var(--above);
     border-radius: var(--radius-l);
     box-shadow: var(--over);
 
@@ -74,6 +77,15 @@
     }
   }
 
+  .same {
+    margin-top: -8px;
+
+    &:not(:has(li)) { position: absolute; }
+    li { display: flex; align-items: baseline; gap: 10px; }
+    .link { flex: 0 1 auto; }
+    .meta { flex: none; }
+  }
+
   .keys {
     h3 { margin: 16px 0 4px; color: var(--ink-mute); font-size: var(--text-s); font-weight: 500; }
     dl > div { display: grid; grid-template-columns: 78px minmax(0, 1fr); padding: 5px 0; }
@@ -85,6 +97,7 @@
   /* What came of it, drawn for a dark ground */
   .toast {
     --ring: #a9efd3;
+    container-type: inline-size;
     color: #f2f7f4;
     animation: rise var(--base) var(--arrive);
 
@@ -119,22 +132,20 @@
     }
   }
 
-  /* Over a corner of the page, when nothing there has buttons of its own */
-  .page-says .toast {
-    position: fixed;
-    z-index: 9;
-    bottom: 12px;
-    left: 204px;
-    width: clamp(270px, calc(26vw - 24px), 376px);
-    border-radius: var(--radius-l);
-    background: #0c1811;
-    box-shadow: var(--float);
+  /* At the foot of the page, like the bar for what is ticked: the list gets shorter, and none of it is covered */
+  .page-says .toast { background: var(--forest); p { padding-inline: var(--gutter); } }
+
+  /* On a long line the way back stands where the reading ends, not at the other end of the screen ... */
+  @container (min-width: 560px) { .toast p > span { flex: 0 1 auto; margin-right: 6px; } }
+  /* ... and in a narrow column two ways on get a line of their own */
+  @container (max-width: 559px) {
+    .toast p:has(button + button) { flex-wrap: wrap; justify-content: flex-end; > span { flex-basis: calc(100% - 40px); } }
   }
 
-  /* The first row of the bar with the buttons that were pressed: it covers none of them, and they stay where they are */
+  /* A row of the bar with the buttons that were pressed: it covers none of them, and they stay where they are */
   .bar-says {
     flex: 1 0 calc(100% + 2 * var(--side));
-    margin: calc(-1 * var(--head)) calc(-1 * var(--side)) calc(var(--head) - 8px);
+    margin: calc(-1 * var(--head)) calc(-1 * var(--side)) 0;
     border-bottom: 1px solid var(--forest-line);
 
     &:empty { position: absolute; }
@@ -162,7 +173,7 @@
   }
 
   .queue-says .toast { margin-right: 1px; border-top: 1px solid var(--line); }
-  .dock .bar-says { border-color: var(--line); }
+  .dock .bar-says { margin-block: 0 calc(-1 * var(--head)); border: 0; border-top: 1px solid var(--line); }
 
   /* Before anything can be shown, and when nothing can */
   .full-page {
@@ -191,7 +202,7 @@
       display: grid;
       align-content: center;
       gap: 9px;
-      height: 48px;
+      height: var(--row);
       border-bottom: 1px solid var(--line);
     }
 
@@ -217,19 +228,16 @@
     }
   }
 
-  @media (max-width: 1023px) {
-    .page-says .toast { left: 12px; }
-  }
-
   @media (max-width: 699px) {
     .panel[open] { animation-name: from-below; }
     .panel-bar { gap: 8px; height: 48px; padding: 0 8px 0 16px; .link { min-height: var(--control); } }
+    .window { --above: 12px; }
     .window footer .button { flex: 1; }
     .window form .tick, .keys .tick { min-height: var(--control); }
 
     .toast button { height: var(--control); padding: 0 12px; }
-    .page-says .toast { right: 10px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); left: 10px; width: auto; }
     .panel .queue-says .toast { margin: 0; border-top: 0; border-bottom: 1px solid var(--line); }
+    .dock .bar-says { flex: none; margin-block: calc(-1 * var(--head)) 0; border: 0; border-bottom: 1px solid var(--line); }
     .skeleton.two > div:last-child { display: none; }
   }
 

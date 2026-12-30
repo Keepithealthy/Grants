@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { useDeciding } from '../../data/deciding';
 import type { Extra } from '../../data/deciding';
-import { usePeople } from '../../data/grants';
+import { useHistory, usePeople } from '../../data/grants';
 import type { DecideTo, ItemRow, ProjectCode } from '../../lib/contract';
 import { useDraft } from '../../lib/drafts';
-import { afterRender, focusCard, goneOn } from '../../lib/focus';
-import { STATE_PL, deadlineLong, gaps, inline, resultText, sentences } from '../../lib/queue';
+import { afterRender, focusCard, focusPressed, goneOn } from '../../lib/focus';
+import { useBack } from '../../lib/shortcuts';
+import { STATE_PL, deadlineLong, decisionText, gaps, inline, resultText, sentences } from '../../lib/queue';
 import { StageSelect } from '../progress/StageSelect';
 import { Press } from '../shell/Press';
 import type { PressProps } from '../shell/Press';
@@ -50,44 +52,46 @@ export function DecisionBar(props: BarProps) {
   // A new state is a new set of questions; whatever was half answered belonged to the old one.
   return (
     <section ref={bar} className="dock" aria-label="Decyzja" aria-busy={saving || undefined}>
-      <ToastSlot place="bar" />
       <Answers key={`${row.key} ${row.state} ${row.decided_at}`} {...props} decide={decide} saving={saving} />
+      <ToastSlot place="bar" />
     </section>
   );
 }
 
 type Decide = (to: DecideTo, extra?: Extra) => Promise<boolean>;
 type AnswersProps = BarProps & { decide: Decide; saving: boolean };
-type Open = 'nie' | 'nie wiem' | 'bierzemy';
+type Answer = 'tak' | 'nie' | 'nie wiem';
 
-/** Nobody reads a proposal faster than this. Whoever presses sooner still presses for the programme before it. */
-const LOOK_MS = 1000;
-
-/** One press decides about a proposal, so its buttons wait, and show it, until it can have been seen. */
-function useUnseen(row: ItemRow): boolean {
-  const [unseen, setUnseen] = useState(row.state === 'zgoda');
-  useEffect(() => {
-    const timer = setTimeout(() => setUnseen(false), LOOK_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  return unseen;
-}
-
-function Answers({ project, row, today, me, isOwner, decide, saving }: AnswersProps) {
+function Answers({ project, row, today, me, isOwner, decide, saving: locked }: AnswersProps) {
   /** Looking again at what has been decided. Nothing changes until another answer is chosen. */
   const [again, setAgain] = useState(false);
-  const [yes, setYes] = useState(row.state === 'zgoda');
-  const [open, setOpen] = useState<Open | null>(null);
-  const second = useRef<HTMLDivElement>(null);
+  /** To the first question. A proposal comes with one. */
+  const proposed = row.state === 'zgoda';
+  const [answer, setAnswer] = useState<Answer | null>(proposed ? 'tak' : null);
+  /** "Bierzemy" has been pressed: who leads is still to be said. */
+  const [taking, setTaking] = useState(false);
   const forUs = useId(), worthIt = useId();
-  const unseen = useUnseen(row), locked = saving || unseen;
 
   function reconsider(on: boolean) {
     setAgain(on);
-    setYes(on && (row.state === 'obserwujemy' || row.state === 'odpuszczone'));
-    setOpen(on && row.state === 'nie_dla_nas' ? 'nie' : null);
+    setTaking(false);
+    setAnswer(!on ? null : row.state === 'nie_dla_nas' ? 'nie' : row.state === 'obserwujemy' || row.state === 'odpuszczone' ? 'tak' : null);
     if (!on) afterRender(focusCard);
   }
+  function give(next: Answer) {
+    // At once: were the focus to move later, it could be taken from what the next key has opened by then.
+    flushSync(() => { setTaking(false); setAnswer(next); });
+    if (next === 'tak') document.querySelector<HTMLElement>(`[aria-labelledby="${worthIt}"] button`)?.focus({ preventScroll: true });
+  }
+  /** Given just now, and not by a proposal or by what has been decided before. */
+  const mine = answer !== null && !again && !proposed;
+  const back = taking ? () => setTaking(false) : again ? () => reconsider(false) : mine ? () => setAnswer(null) : null;
+  /** What has been begun is taken back one step at a time, with Escape or by pressing the same answer again. */
+  function release() {
+    focusPressed();
+    back?.();
+  }
+  useBack(back && release);
   const choose: Decide = async (to, extra) => {
     const same = to === row.status && (extra?.reason ?? null) === row.reason && (extra?.question ?? null) === row.question;
     if (!again || !row.decided_at || !same) return decide(to, extra);
@@ -97,8 +101,9 @@ function Answers({ project, row, today, me, isOwner, decide, saving }: AnswersPr
   const button = (text: string, onPress: () => void, more: Partial<PressProps> = {}) => <Press locked={locked} onPress={onPress} {...more}>{text}</Press>;
   const to = (status: DecideTo, extra?: Extra) => () => void choose(status, extra);
   const says = (text: string, buttons?: ReactNode) => <div className="ask says"><b title={text}>{text}</b>{buttons}</div>;
+  const open = taking ? 'bierzemy' : answer !== 'tak' ? answer : null;
   const details = open && <Details open={open} project={project} row={row} me={me} decide={choose} locked={locked} />;
-  const unfold = (which: Open) => () => setOpen(which);
+  const answering = (which: Answer) => () => (mine && answer === which && !taking ? release() : give(which));
 
   if (row.item_type === 'zgloszenie') return says(resultText(row.status), <StageSelect row={row} isOwner={isOwner} />);
 
@@ -111,7 +116,7 @@ function Answers({ project, row, today, me, isOwner, decide, saving }: AnswersPr
       return says(`Bierzemy. Prowadzi${row.owner ? ` ${row.owner}` : ': nie wskazano'}, ${inline(resultText(row.status))}`,
         isOwner && button('Przywróć do oceny', to('decyzja')));
     case 'pytanie':
-      return says(row.question ? `Pytanie do Claude’a: ${row.question}` : 'Pytanie do Claude’a', button('Oceń bez czekania', () => reconsider(true)));
+      return says(decisionText('wyjasnic', row.question), button('Oceń bez czekania', () => reconsider(true)));
     case 'odrzucone_claude': {
       const why = sentences(row.blocker)[0] ?? row.why;
       return says(`Claude odrzucił wstępnie${why ? `: ${inline(why)}` : ''}`, <>
@@ -128,46 +133,37 @@ function Answers({ project, row, today, me, isOwner, decide, saving }: AnswersPr
     case 'minal': {
       const passed = deadlineLong({ ...row, previous_deadline_on: null }, today);
       return <>
-        {details}
         {says(passed.startsWith('minął') ? `Termin ${passed}` : 'Nabór zamknięty', <>
-          {button('Nie dla nas', unfold('nie'), { pressed: open === 'nie' })}
+          {button('Nie dla nas', answering('nie'), { pressed: answer === 'nie' })}
           {button('Obserwujemy', to('obserwuje'))}
         </>)}
+        {details}
       </>;
     }
     case 'zgoda':
       if (!isOwner) return says('Czeka na zgodę Jana', button('Wycofaj', to('decyzja')));
   }
 
-  function sayYes() {
-    setYes(true);
-    setOpen(null);
-    afterRender(() => second.current?.querySelector('button')?.focus({ preventScroll: true }));
-  }
-  const off = !yes;
+  const off = answer !== 'tak';
   const stands = (state: ItemRow['state']) => again && row.state === state;
   return (
     <>
-      {row.state === 'zgoda' && (
-        <p className="proposal"><b>{row.decided_by_name ?? (row.decided_at ? 'Ktoś' : 'Claude')} proponuje wziąć.</b> Decyzja należy do Ciebie.</p>
-      )}
-      {details}
+      {proposed && <Proposal project={project} row={row} />}
       <div className="ask">
         <span id={forUs}>Dla nas?</span>
         <div className="answers" role="group" aria-labelledby={forUs}>
-          <Press locked={locked} onPress={sayYes} pressed={yes && open !== 'nie' && open !== 'nie wiem'} shortcut="T"
-                 autoFocus={again && !open}>Tak</Press>
-          {button('Nie', unfold('nie'), { pressed: open === 'nie', shortcut: 'N' })}
-          {button('Nie wiem', unfold('nie wiem'), { pressed: open === 'nie wiem', shortcut: 'W' })}
+          {button('Tak', answering('tak'), { pressed: answer === 'tak', shortcut: 'T', autoFocus: again && !open })}
+          {button('Nie', answering('nie'), { pressed: answer === 'nie', shortcut: 'N' })}
+          {button('Nie wiem', answering('nie wiem'), { pressed: answer === 'nie wiem', shortcut: 'W' })}
         </div>
       </div>
-      <div className={off ? 'ask off' : 'ask'} ref={second}>
+      <div className={off ? 'ask off' : 'ask'}>
         <span id={worthIt}>Warto?</span>
         <div className="answers" role="group" aria-labelledby={worthIt}>
-          {isOwner ? button('Bierzemy', unfold('bierzemy'), { off, pressed: open === 'bierzemy', shortcut: 'B' })
+          {isOwner ? button('Bierzemy', () => (taking ? release() : setTaking(true)), { off, pressed: taking, shortcut: 'B' })
             : button('Zaproponuj', to('zgoda'), { off, shortcut: 'Z' })}
-          {button('Obserwujemy', to('obserwuje'), { off, pressed: stands('obserwujemy'), shortcut: 'O' })}
-          {button('Odpuszczamy', to('odpuszczone'), { off, pressed: stands('odpuszczone'), shortcut: 'D' })}
+          {button('Obserwujemy', to('obserwuje'), { off, pressed: stands('obserwujemy'), shortcut: 'O', careful: proposed })}
+          {button('Odpuszczamy', to('odpuszczone'), { off, pressed: stands('odpuszczone'), shortcut: 'D', careful: proposed })}
         </div>
       </div>
       {again && (
@@ -176,14 +172,26 @@ function Answers({ project, row, today, me, isOwner, decide, saving }: AnswersPr
           {button('Bez zmian', () => reconsider(false))}
         </div>
       )}
+      {details}
     </>
+  );
+}
+
+/** Who would take it, and what they wrote about it last. */
+function Proposal({ project, row }: { project: ProjectCode; row: ItemRow }) {
+  const who = row.decided_by_name;
+  const opinion = useHistory(project, row.key).data?.find((h) => h.kind === 'opinia' && h.author === who)?.body;
+  return (
+    <p className="proposal" title={opinion ?? undefined}>
+      <b>{who ?? (row.decided_at ? 'Ktoś' : 'Claude')} proponuje wziąć.</b> {who && opinion ? `„${opinion}”` : 'Decyzja należy do Ciebie.'}
+    </p>
   );
 }
 
 type DetailProps = { project: ProjectCode; row: ItemRow; me: string; decide: Decide; locked: boolean };
 
-/** What a decision still needs: why not, what to check, or who leads. Above the answers, which stay where they were. */
-function Details({ open, ...rest }: { open: Open } & DetailProps) {
+/** What a decision still needs: why not, what to check, or who leads. The answers stay where they were. */
+function Details({ open, ...rest }: { open: 'nie' | 'nie wiem' | 'bierzemy' } & DetailProps) {
   const { row, decide, locked } = rest;
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.querySelector<HTMLElement>('button,textarea,select')?.focus({ preventScroll: true }); }, [open]);
@@ -235,6 +243,7 @@ function Lead({ project, row, me, decide, locked }: DetailProps) {
   const known = people.data ?? [];
   const person = known.find((p) => p.id === chosen) ?? known.find((p) => row.state === 'zgoda' && p.name === row.decided_by_name)
     ?? known.find((p) => p.id === me) ?? known[0];
+  const take = () => { if (person) void decide('przygotowanie', { person }); };
   if (people.isError && !people.data) {
     return <>
       <span role="alert">Nie udało się wczytać osób.</span>
@@ -243,9 +252,10 @@ function Lead({ project, row, me, decide, locked }: DetailProps) {
   }
   return <>
     <label htmlFor={id}>Kto prowadzi?</label>
-    <select id={id} value={person?.id ?? ''} onChange={(e) => setChosen(e.target.value)}>
+    <select id={id} value={person?.id ?? ''} onChange={(e) => setChosen(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.repeat && !locked) { e.preventDefault(); take(); } }}>
       {known.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
     </select>
-    <Press primary locked={locked} off={!person} onPress={() => { if (person) void decide('przygotowanie', { person }); }}>Potwierdź</Press>
+    <Press primary locked={locked} off={!person} onPress={take}>Potwierdź</Press>
   </>;
 }

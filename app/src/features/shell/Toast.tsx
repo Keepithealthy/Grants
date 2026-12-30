@@ -2,13 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import type { ReactNode } from 'react';
 import { AlertIcon, CheckIcon } from './icons';
 
-interface About { title?: string; undo?: () => void; open?: () => void; stays?: boolean }
+interface About { title?: string; undo?: () => void; open?: () => void; retry?: () => void; stays?: boolean }
 interface Message extends About { id: number; at: number; text: string; undone?: boolean; failed?: boolean }
 export interface Say {
   /** `title` names the programme it is about: by now another one may be on the screen. `stays` until somebody closes it. */
   show(text: string, about?: Pick<About, 'title' | 'undo' | 'stays'>): void;
   /** Something was not saved. Stays until it is closed or something else is done: ten seconds is too short for that. */
-  fail(text: string, about?: Pick<About, 'title' | 'open'>): void;
+  fail(text: string, about?: Pick<About, 'title' | 'open' | 'retry'>): void;
 }
 interface ToastApi {
   /**
@@ -20,8 +20,8 @@ interface ToastApi {
   beginDecision(): Say;
 }
 /**
- * Where a message may stand; the last of these that is on the screen gets it. `page`: over a corner of the page, when there
- * is nothing better. `bar`: above the buttons that were pressed, because they are needed again right after a failure.
+ * Where a message may stand; the last of these that is on the screen gets it. `page`: at the foot of the page, when there is
+ * nothing better. `bar`: beside the buttons that were pressed, because they are needed again right after a failure.
  * `queue`: beside the queue, where it covers nothing and may stay until the next decision.
  */
 const PLACES = ['page', 'bar', 'queue'] as const;
@@ -122,6 +122,7 @@ export function ToastSlot({ place }: { place: Place }) {
                 <button type="button" aria-disabled={m.undone} aria-keyshortcuts="Control+Z"
                         onClick={() => { if (!m.undone) undo(m); }}>Cofnij</button>
               )}
+              {m.retry && <button type="button" onClick={() => { close(); m.retry?.(); }}>Spróbuj ponownie</button>}
               {m.open && <button type="button" onClick={() => { close(); m.open?.(); }}>Otwórz</button>}
               {lasting && m === messages.at(-1) && <button type="button" onClick={close}>Zamknij</button>}
             </p>

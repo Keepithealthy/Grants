@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ItemRow } from './contract';
 import {
   GROUP_PL, about, amount, answeredOn, byDeadline, byStart, checkedText, daysBetween, deadlineCell, deadlineLong, deadlineShort, decisionText, find, fold, formatDay, formatDayYear,
-  gaps, groupOf, kinds, openingText, orderText, overdue, parseDate, programmes, queue, scores, sentences, startText, stateText, toneOf, warsawToday,
+  gaps, groupOf, kinds, openingText, overdue, parseDate, programmes, queue, scores, sentences, similar, startText, stateText, toneOf, warsawToday,
   workdays,
 } from './queue';
 
@@ -47,18 +47,6 @@ describe('search', () => {
   it('ignores diacritics and letter case', () => {
     expect(fold('Złożone')).toBe('zlozone');
     expect(fold('ŁÓDZKIE')).toBe('lodzkie');
-  });
-});
-
-describe('what the queue is ordered by', () => {
-  it('is the day to start, and the deadline when nobody knows how much work it is', () => {
-    expect(orderText(row({ deadline_on: '2027-02-01', effort_days: 10, start_by: '2027-01-18' }), today)).toBe('zacząć do 18 sty');
-    expect(orderText(row({ deadline_on: '2027-01-20', effort_days: 10, start_by: '2027-01-06' }), today)).toBe('za mało czasu');
-    expect(orderText(row({ deadline_on: '2027-01-20' }), today)).toBe('termin 20 sty');
-    expect(orderText(row(), today)).toBe('nakład nieznany');
-    expect(orderText(row({ call_state: 'stały', effort_days: 2 }), today)).toBe('2 dni pracy');
-    expect(orderText(row({ deadline_on: '2027-01-09', state: 'pytanie' }), today)).toBe('9 sty');
-    expect(orderText(row({ deadline_on: '2027-02-09', state: 'zgoda', call_state: 'zakończony' }), today)).toBe('');
   });
 });
 
@@ -264,12 +252,24 @@ describe('looking for a programme', () => {
   it('ignores Polish letters, case and punctuation, in the name and the organiser', () => {
     expect(keys('lodzkie OPIEKA')).toEqual(['lodz']);
     expect(keys('centrum łódzkie')).toEqual(['lodz']);
-    expect(keys('  ')).toEqual(['lodz', 'run']);
+    expect(keys('  ')).toEqual(['lodz', 'run', 'app', 'past']);
     expect(keys('nic takiego')).toEqual([]);
   });
 
-  it('leaves out what Claude turned down and past applications until asked for', () => {
-    expect(keys('')).toEqual(['lodz', 'run']);
+  it('knows what somebody is about to add a second time, from its first letters to its whole name with more words around it', () => {
+    const same = (text: string) => similar(rows, text).map((r) => r.key);
+    expect(same('wn')).toEqual([]);
+    expect(same('wnio')).toEqual(['app', 'past']);
+    expect(same('Wniosek sprzed')).toEqual(['past']);
+    expect(same('lodzkie  OPIE')).toEqual(['lodz']);
+    expect(same('Konkurs „Łódzkie: opieka" 2027, edycja druga')).toEqual(['lodz']);
+    expect(same('Pilotaż w innym mieście'), 'one word of a name is not a name').toEqual([]);
+    expect(same('opieka')).toEqual(['lodz', 'cl']); // also what Claude turned down
+    expect(same('zadanie')).toEqual([]);
+  });
+
+  it('leaves out only what Claude turned down, until asked for', () => {
+    expect(keys('')).toEqual(['lodz', 'run', 'app', 'past']);
     expect(keys('', 'odrzucone_claude')).toEqual(['cl']);
     expect(keys('', 'w_toku')).toEqual(['run', 'app']);
     expect(keys('', 'zakonczone')).toEqual(['past']);
@@ -306,12 +306,14 @@ describe('what somebody decided', () => {
 describe('the full list', () => {
   it('starts with the nearest deadline; without a date comes next, and what is over last', () => {
     const rows = [
+      row({ title: 'przyznane', state: 'zakonczone' }), row({ title: 'przyznane, termin przed nami', state: 'zakonczone', deadline_on: '2027-02-01' }),
       row({ title: 'dawno', deadline_on: '2026-06-01', state: 'minal' }), row({ title: 'zamknięty', state: 'minal' }),
       row({ title: 'bez daty' }), row({ title: 'wczoraj', deadline_on: '2027-01-09', state: 'nie_dla_nas' }),
       row({ title: 'później', deadline_on: '2027-03-01' }), row({ title: 'dziś', deadline_on: '2027-01-10' }),
     ];
     rows.push(row({ title: 'odwołany', deadline_on: '2027-01-15', state: 'obserwujemy', call_state: 'zakończony' }));
-    expect(rows.sort(byDeadline(today)).map((r) => r.title)).toEqual(['dziś', 'później', 'bez daty', 'odwołany', 'zamknięty', 'wczoraj', 'dawno']);
+    expect(rows.sort(byDeadline(today)).map((r) => r.title)).toEqual(['dziś', 'później', 'bez daty', 'odwołany', 'zamknięty', 'wczoraj', 'dawno',
+      'przyznane, termin przed nami', 'przyznane']);
   });
 
   it('knows a kind once, however it was typed', () => {
@@ -322,7 +324,7 @@ describe('the full list', () => {
 
   it('offers only kinds the chosen state can show', () => {
     const rows = [row({ kind: 'grant' }), row({ item_type: 'zgloszenie', state: 'zakonczone', kind: 'zgłoszenie' }), row({ kind: 'pilotaż', state: 'odrzucone_claude' })];
-    expect(kinds(rows, '')).toEqual(['Grant']);
+    expect(kinds(rows, '')).toEqual(['Grant', 'Zgłoszenie']);
     expect(kinds(rows, 'zakonczone')).toEqual(['Zgłoszenie']);
   });
 });

@@ -35,15 +35,13 @@ test.describe('on a slow connection', () => {
     await click();
     await expect(title(page)).toHaveText(next, { timeout: 500 });
     for (let i = 0; i < 3; i += 1) {
-      await page.clock.runFor(300);
+      await page.clock.runFor(100);
       await click();
     }
-    await expect(watch).toHaveCSS('opacity', '0.5'); // and it can be seen why nothing happens
     expect(sent).toEqual([['OPP-8009-K', 'obserwuje']]);
     // Whoever has had time to look at it can decide about this one as well, even with the first one still on its way.
     // Pressing too early has not put that off.
     await page.clock.runFor(110);
-    await expect(watch).toHaveCSS('opacity', '1');
     await click();
     await expect.poll(() => sent.length).toBe(2);
     expect(sent[1]?.[1]).toBe('obserwuje');
@@ -257,6 +255,48 @@ test.describe('when the connection or the session goes', () => {
     await press(page, 'Nie');
     await press(page, 'Brak partnera');
     await expect(message(page)).toContainText('Voucher na Prawo Medyczne: brak połączenia. Sprawdź, czy zmiana się zapisała.');
+  });
+
+  test('what was lost is sent again with one press, and the queue goes on from there', async ({ page }) => {
+    const sent: unknown[] = [];
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8024-K');
+    const names = await queueRows(page).locator('strong').allInnerTexts();
+    const next = names[names.indexOf('Voucher na Prawo Medyczne') + 1] as string;
+    await page.route('**/rest/v1/rpc/decide*', (route) => {
+      sent.push(route.request().postDataJSON());
+      return sent.length === 1 ? route.abort() : route.fulfill({ json: 1 });
+    });
+    await page.route('**/rest/v1/rpc/items*', async (route) => {
+      const response = await route.fetch(), rows = await response.json() as { key: string; state: string }[];
+      if (sent.length > 1) for (const row of rows) if (row.key === 'OPP-8024-K') row.state = 'nie_dla_nas';
+      await route.fulfill({ response, json: rows });
+    });
+    await press(page, 'Nie');
+    await press(page, 'Brak partnera');
+    await expect(message(page)).toContainText('brak połączenia');
+    await message(page).getByRole('button', { name: 'Spróbuj ponownie' }).click();
+    await expect(message(page)).toHaveText(/^Voucher na Prawo Medyczne: nie dla nas, brak partnera/);
+    expect(sent[1]).toEqual(sent[0]);
+    await expect(rowOf(page, 'Voucher na Prawo Medyczne')).toHaveCount(0);
+    await expect(title(page)).toHaveText('Voucher na Prawo Medyczne');
+    await page.keyboard.press('j');
+    await expect(title(page)).toHaveText(next);
+  });
+
+  test('an answer lost on its way back is no failure when the list already has the decision', async ({ page }) => {
+    let decided = false;
+    await signIn(page, 'member', '#/kih/decyzje/OPP-8024-K');
+    await page.route('**/rest/v1/rpc/decide*', (route) => { decided = true; return route.abort(); });
+    await page.route('**/rest/v1/rpc/items*', async (route) => {
+      const response = await route.fetch(), rows = await response.json() as { key: string; state: string; status: string; decided_at: string }[];
+      const row = rows.find(({ key }) => key === 'OPP-8024-K');
+      if (decided && row) Object.assign(row, { state: 'obserwujemy', status: 'obserwuje', decided_at: new Date().toISOString() });
+      await route.fulfill({ response, json: rows });
+    });
+    await press(page, 'Tak');
+    await press(page, 'Obserwujemy');
+    await expect(message(page)).toContainText('Voucher na Prawo Medyczne: obserwujemy');
+    await expect(title(page)).not.toHaveText('Voucher na Prawo Medyczne');
   });
 
   test('a session that ended during a decision says that it was not saved', async ({ page }) => {

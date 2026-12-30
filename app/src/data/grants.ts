@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { focusManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DefaultOptions, QueryClient, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
-import { ApiError, api } from '../lib/api';
+import { api, unanswered } from '../lib/api';
+import type { ApiError } from '../lib/api';
 import type { DecideArgs, DecideTo, HistoryRow, ItemRow, PersonRow, ProjectCode, SavePatch } from '../lib/contract';
 
 /**
@@ -14,7 +15,7 @@ export const queryDefaults: DefaultOptions = {
     networkMode: 'always',
     refetchOnWindowFocus: true,
     refetchOnReconnect: true, // off by itself with `always`
-    retry: (failures, error) => failures < 1 && error instanceof ApiError && ['offline', 'unknown'].includes(error.code),
+    retry: (failures, error) => failures < 1 && unanswered(error),
   },
   mutations: { networkMode: 'always' },
 };

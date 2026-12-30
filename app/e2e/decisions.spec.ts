@@ -67,7 +67,7 @@ test.describe('card', () => {
     await expect(card(page)).toContainText('Finansuje rozwój narzędzi AI dla dietetyków');
     await expect(field(page, 'Termin')).toHaveText(/^\d{1,2} \p{L}{3} \d{4}, za 19 dni$/u);
     await expect(field(page, 'Kwota')).toHaveText('do 400 tys. zł');
-    await expect(field(page, 'Praca')).toHaveText(/^12 dni \(szacunek\), zacząć do \d{1,2} \p{L}{3}$/u);
+    await expect(field(page, 'Praca')).toHaveText(/^ok\. 12 dni, zacząć do \d{1,2} \p{L}{3}$/u);
     await expect(field(page, 'Wkład własny')).toHaveText('min. 20%');
     await expect(section(page, 'Kto może')).toContainText('Mikro i małe firmy z gotowym prototypem');
     await expect(field(page, 'Rodzaj pomocy')).toHaveText('pomoc de minimis');
@@ -81,7 +81,7 @@ test.describe('card', () => {
 
   test('says when a call opens, what we would take on and what comes first, for a programme where it is known', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8005-K');
-    await expect(field(page, 'Termin')).toContainText(/Nabór rusza \d{1,2} \p{L}{3} \d{4}/u);
+    await expect(field(page, 'Termin')).toContainText(/nabór rusza \d{1,2} \p{L}{3} \d{4}/u);
     await expect(field(page, 'Konsorcjum')).toHaveText('wymagany partner z innego kraju');
     await expect(field(page, 'TRL')).toHaveText('TRL 4–7');
     await expect(listed(page, 'Zobowiązania i wykluczenia')).toHaveText(['Trwałość projektu przez 3 lata',
@@ -118,12 +118,11 @@ test.describe('card', () => {
 
   test('a deadline known only in words is shown in words', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8055-K');
-    await expect(field(page, 'Termin')).toContainText('Nabór jeszcze nie ruszył');
-    await expect(field(page, 'Termin')).toContainText('Nabór ma ruszyć wiosną, dzień poda operator.');
-    await expect(field(page, 'Termin')).not.toContainText('nie podano');
+    await expect(field(page, 'Termin')).toHaveText('nabór jeszcze nie ruszył');
+    await expect(field(page, 'O terminie')).toHaveText('Nabór ma ruszyć wiosną, dzień poda operator.');
     await expect(listed(page, 'Czego nie wiemy')).toHaveText(['Termin', 'Kwota', 'Nakład pracy', 'Wkład własny', 'Kto może', 'Rodzaj pomocy', 'Prawa IP', 'TRL']);
     await rowOf(page, 'Fundusz Wdrożeń w Przychodniach').click();
-    await expect(field(page, 'Termin')).toContainText('Wnioski do godz. 12.00.');
+    await expect(field(page, 'O terminie')).toHaveText('Wnioski do godz. 12.00.');
     await expect(listed(page, 'Co blokuje')).toHaveCount(2);
     await expect(field(page, 'Dopasowanie')).toHaveText('4 z 5');
     await expect(field(page, 'Szansa')).toHaveText('3 z 5');

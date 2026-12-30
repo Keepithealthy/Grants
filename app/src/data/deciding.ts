@@ -5,7 +5,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '../features/shell/Toast';
 import type { Say } from '../features/shell/Toast';
-import { ApiError } from '../lib/api';
+import { ApiError, unanswered } from '../lib/api';
 import type { DecideTo, ItemRow, PersonRow } from '../lib/contract';
 import { DOUBLE_CLICK_MS, afterRender, focusScreen, goneOn, keepFocus } from '../lib/focus';
 import { decisionText, inline, programmes, resultText } from '../lib/queue';
@@ -60,14 +60,18 @@ export function useDecidingValue(route: Route, go: Go): Deciding {
     const { project } = route;
 
     // By the time an answer comes another programme may be on the screen, so every message names its own.
-    const tell = (say: Say, error: unknown, rows: Named[], what: 'zapisane' | 'cofnięte', open?: () => void) => {
+    const tell = (say: Say, error: unknown, rows: Named[], what: 'zapisane' | 'cofnięte', way: { retry?: () => void; open?: () => void } = {}) => {
       if (!(error instanceof ApiError)) throw error;
       const changed = rows.filter((r) => error.keys.includes(r.key)).map((r) => r.title);
       const names = changed.slice(0, 3).join(', ') + (changed.length > 3 ? ` i jeszcze ${changed.length - 3}` : '');
       const [only] = rows;
-      if (rows.length === 1 && only) say.fail(inline(error.message), { title: only.title, open });
-      else say.fail(error.code === 'changed_meanwhile' ? `Nic nie zostało ${what}. Ktoś właśnie zmienił: ${names}.` : error.message);
+      if (rows.length === 1 && only) say.fail(inline(error.message), { title: only.title, ...way });
+      else say.fail(error.code === 'changed_meanwhile' ? `Nic nie zostało ${what}. Ktoś właśnie zmienił: ${names}.` : error.message, way);
     };
+
+    /** The database may have it after all, with only its answer lost on the way: the list has been read again since. */
+    const wentThrough = (rows: Pick<Seen, 'key' | 'decided_at'>[], to: DecideTo) => rows.every((r) => (
+      current().some((now) => now.key === r.key && now.status === to && now.decided_at !== r.decided_at)));
 
     /** Opens the one programme again in the queue; null when it was decided elsewhere, or together with others. */
     const reopen = ([only, ...others]: Named[]) => {
@@ -83,39 +87,44 @@ export function useDecidingValue(route: Route, go: Go): Deciding {
       await Promise.allSettled([taken, new Promise((over) => setTimeout(over, DOUBLE_CLICK_MS))]);
       try {
         if (await taken === null) return;
-      } catch (error) { tell(say, error, rows, 'cofnięte'); keepFocus(); return; }
+      } catch (error) {
+        tell(say, error, rows, 'cofnięte', { retry: unanswered(error) ? () => void takeBack(rows) : undefined });
+        keepFocus();
+        return;
+      }
       say.show('cofnięto', { title: named(rows) });
       if (elsewhere()) { keepFocus(); return; }
       setReturned((n) => n + 1);
       (reopen(rows) ?? (() => afterRender(focusScreen)))();
     }
 
-    return {
-      saving,
-      pending,
-      idle,
-      returned,
-      async decide(rows, to, { reason, question, person } = {}) {
-        const say = toast.beginDecision(), elsewhere = goneOn(), keys = rows.map((r) => r.key);
-        try {
-          if (await decide(rows, to, { reason, question, person: person?.id }) === null) return false;
-        } catch (error) {
+    const save: Deciding['decide'] = async (rows, to, extra = {}) => {
+      const { reason, question, person } = extra;
+      const say = toast.beginDecision(), elsewhere = goneOn(), keys = rows.map((r) => r.key);
+      try {
+        if (await decide(rows, to, { reason, question, person: person?.id }) === null) return false;
+      } catch (error) {
+        if (!wentThrough(rows, to)) {
           // In the queue the next programme has already come up. Nobody who has begun with it is taken away from it.
           const back = reopen(rows), begun = elsewhere();
-          tell(say, error, rows, 'zapisane', begun && now.current.key !== keys[0] ? back ?? undefined : undefined);
+          // Many at once are still ticked, and the buttons for them are still there.
+          if (rows.length === 1 && unanswered(error)) tell(say, error, rows, 'zapisane', { retry: () => void save(rows, to, extra) });
+          else tell(say, error, rows, 'zapisane', { open: begun && now.current.key !== keys[0] ? back ?? undefined : undefined });
           if (back && !begun) back(); else keepFocus();
           return false;
         }
+      }
 
-        const stage = rows.every((r) => r.state === 'w_toku' || r.state === 'zakonczone');
-        const what = to === 'decyzja' ? backText(current().filter((r) => keys.includes(r.key)))
-          : stage ? inline(resultText(to === 'cofnij' ? null : to))
-            : inline(decisionText(to === 'cofnij' ? null : to, to === 'nie' ? reason ?? null : person?.name ?? null));
-        say.show(what, { title: named(rows), undo: () => void takeBack(rows), stays: rows.length > 1 });
-        if (to === 'decyzja') setReturned((n) => n + 1);
-        keepFocus();
-        return true;
-      },
+      const stage = rows.every((r) => r.state === 'w_toku' || r.state === 'zakonczone');
+      const what = to === 'decyzja' ? backText(current().filter((r) => keys.includes(r.key)))
+        : stage ? inline(resultText(to === 'cofnij' ? null : to))
+          : inline(decisionText(to === 'cofnij' ? null : to, to === 'nie' ? reason ?? null : person?.name ?? null));
+      say.show(what, { title: named(rows), undo: () => void takeBack(rows), stays: rows.length > 1 });
+      if (to === 'decyzja') setReturned((n) => n + 1);
+      keepFocus();
+      return true;
     };
+
+    return { saving, pending, idle, returned, decide: save };
   }, [route, go, decide, undo, saving, pending, idle, current, toast, returned]);
 }

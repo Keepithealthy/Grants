@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { DOUBLE_CLICK_MS } from '../../lib/focus';
 
@@ -10,17 +10,23 @@ export interface PressProps {
   primary?: boolean;
   pressed?: boolean;
   off?: boolean;
+  /** Decides at one press about something that comes up by itself: waits until that can have been seen. */
+  careful?: boolean;
   /** Takes the focus when it comes up. */
   autoFocus?: boolean;
   children: string;
 }
 
 /** A button that decides something: one press is one answer, however quickly it is clicked and however long Enter is held. */
-export function Press({ locked, onPress, shortcut, primary, pressed, off, autoFocus, children }: PressProps) {
-  /** One that has come up under the pointer does not take the second half of the double click that brought it. */
+export function Press({ locked, onPress, shortcut, primary, pressed, off, careful, autoFocus, children }: PressProps) {
   const [shown] = useState(() => performance.now());
+  const last = useRef<number | null>(null);
+  /** The second half of a double click is not a press of its own, neither here nor where the first has brought up a button. */
   const press = (event: MouseEvent) => {
-    if (!locked && (event.detail < 2 || event.timeStamp - shown > DOUBLE_CLICK_MS)) onPress();
+    const soon = event.timeStamp - (last.current ?? shown) < DOUBLE_CLICK_MS;
+    if (locked || (soon && (careful || event.detail > 1))) return;
+    last.current = event.timeStamp;
+    onPress();
   };
   return (
     <button type="button" className={primary ? 'button primary' : 'button'} aria-pressed={pressed} disabled={off} aria-keyshortcuts={shortcut}

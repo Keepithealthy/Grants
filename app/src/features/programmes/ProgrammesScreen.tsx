@@ -5,6 +5,7 @@ import { STATES } from '../../lib/contract';
 import { useDraft } from '../../lib/drafts';
 import { STATE_PL, amount, byDeadline, capital, find, kinds, stateText } from '../../lib/queue';
 import type { Filter } from '../../lib/queue';
+import { useWide } from '../../lib/useWide';
 import { ListCard } from '../card/ListCard';
 import { SearchIcon } from '../shell/icons';
 import type { ScreenProps } from '../shell/screen';
@@ -28,6 +29,7 @@ const same = (seen: Seen | undefined, row: ItemRow) => seen !== undefined && see
 
 export function ProgrammesScreen(props: ScreenProps) {
   const { rows, today, route, go } = props;
+  const wide = useWide();
   // Kept like a text half typed: whoever comes back from another screen finds the list the way they left it.
   const [text, setText] = useDraft(`${route.project} szukaj`);
   const [kind, setKind] = useDraft(`${route.project} rodzaj`);
@@ -42,7 +44,9 @@ export function ProgrammesScreen(props: ScreenProps) {
   const ticked = new Set(rows.filter((r) => tickable(r) && same(ticks.get(r.key), r)));
   const freeTicked = free.filter((r) => ticked.has(r)).length;
   const count = (s: State | '') => find(rows, { ...filter, state: s }).length;
-  const elsewhere = (['', 'odrzucone_claude'] as const).filter((s) => s !== state && count(s) > 0);
+  const states = CHOICES.filter((s) => !s || s === state || rows.some((r) => r.state === s));
+  /** Nobody should have to go through all the states to learn where something is. */
+  const elsewhere = found.length ? [] : states.filter((s) => s && count(s) > 0);
 
   // Searching for one more keeps what is ticked, another state does not: there other decisions can be made.
   const choose = (next: State | '') => { setChosen(next); setTicks(new Map()); };
@@ -67,20 +71,27 @@ export function ProgrammesScreen(props: ScreenProps) {
                  value={text} onChange={(e) => setText(e.target.value)} />
           <kbd aria-hidden="true">/</kbd>
         </label>
+        {!wide && (
+          <select aria-label="Stan" value={state} onChange={(e) => choose(e.target.value as State | '')}>
+            {states.map((s) => <option key={s} value={s}>{nameOf(s)}: {count(s)}</option>)}
+          </select>
+        )}
         <select aria-label="Rodzaj" value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="">Każdy rodzaj</option>
           {[...new Set([...kinds(rows, state), kind])].filter(Boolean).map((k) => <option key={k}>{k}</option>)}
         </select>
         <p className="vh" role="status">Programów: {found.length}</p>
       </div>
-      <div className="tabs" role="group" aria-label="Stan">
-        {CHOICES.filter((s) => !s || s === state || rows.some((r) => r.state === s)).map((s) => (
-          <button key={s} type="button" className={s === 'odrzucone_claude' ? 'apart' : undefined} aria-pressed={s === state}
-                  title={s ? undefined : 'Bez odrzuconych przez Claude'} onClick={() => choose(s)}>
-            {nameOf(s)} <b>{count(s)}</b>
-          </button>
-        ))}
-      </div>
+      {wide && (
+        <div className="tabs" role="group" aria-label="Stan">
+          {states.map((s) => (
+            <button key={s} type="button" className={s === 'odrzucone_claude' ? 'apart' : undefined} aria-pressed={s === state}
+                    title={s ? undefined : 'Bez odrzuconych przez Claude'} onClick={() => choose(s)}>
+              {nameOf(s)} <b>{count(s)}</b>
+            </button>
+          ))}
+        </div>
+      )}
       {found.length > 0 && (
         <table className="programmes">
           <thead>
@@ -103,14 +114,16 @@ export function ProgrammesScreen(props: ScreenProps) {
           </tbody>
         </table>
       )}
-      {/* "Nothing" would be taken for "we have never seen it", also when Claude has already turned it down. */}
+      {/* "Nothing" would be taken for "we have never seen it", also when it only stands somewhere else. */}
       {found.length === 0 ? (
         <div className="empty">
           <h2>{elsewhere.length ? 'Tu nic nie pasuje' : 'Nic nie znaleźliśmy'}</h2>
-          <p>{elsewhere.length ? 'Pasujące programy są w innym stanie:' : 'Zmień słowo albo wybierz inny stan.'}</p>
-          {elsewhere.map((s) => <button key={s} type="button" className="button" onClick={() => choose(s)}>{nameOf(s)}: {count(s)}</button>)}
+          <p>{elsewhere.length ? 'Pasujące programy są w innym stanie:' : `Zmień słowo${kind && ' albo rodzaj'}. Nowy program możesz dodać ręcznie.`}</p>
+          <p className="ways">
+            {elsewhere.map((s) => <button key={s} type="button" className="button" onClick={() => choose(s)}>{nameOf(s)}: {count(s)}</button>)}
+          </p>
         </div>
-      ) : text && !state && elsewhere.length > 0 && (
+      ) : text && !state && count('odrzucone_claude') > 0 && (
         <p className="more">
           Pasuje też do odrzuconych przez Claude: {count('odrzucone_claude')}.{' '}
           <button type="button" className="link" onClick={() => choose('odrzucone_claude')}>Pokaż</button>

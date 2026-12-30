@@ -7,9 +7,10 @@ import type { ItemRow, ProjectCode } from '../../lib/contract';
 import { useDraft } from '../../lib/drafts';
 import { afterRender, focusCard } from '../../lib/focus';
 import { webAddress } from '../../lib/link';
-import { WAITING, inline, stateText } from '../../lib/queue';
+import { STATE_PL, WAITING, inline, similar, stateText } from '../../lib/queue';
 import type { Go } from '../../lib/route';
 import { AlertIcon } from '../shell/icons';
+import { Press } from '../shell/Press';
 import { useToast } from '../shell/Toast';
 
 interface AddProgrammeProps { project: ProjectCode; today: string; go: Go; onClose: () => void }
@@ -36,6 +37,7 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
     go({ project, view, key });
     afterRender(focusCard);
   }
+  const open = (row: ItemRow) => show(row.key, WAITING.includes(row.state) ? 'decyzje' : 'programy');
 
   const field = (name: (typeof FIELDS)[number]) => form.current?.elements.namedItem(name) as HTMLInputElement;
 
@@ -77,7 +79,7 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
     setProblem(null);
   };
   const { known } = problem ?? {};
-  const waits = known && WAITING.includes(known.state);
+  const same = known ? [] : similar(current(), title);
   return (
     <dialog ref={dialog} className="window" aria-labelledby={heading} onClose={closed}>
       <div>
@@ -85,17 +87,26 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
         <p className="meta">Do projektu: {PROJECTS.find((p) => p.code === project)?.name}. Resztę danych uzupełni Claude.</p>
         <form ref={form} noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); void save(false); }}>
           <Field label="Nazwa" name="title" maxLength={120} value={title} onText={change('title', setTitle)} wrong={wrong.title} />
+          <div className="same">
+            <p className="meta" role="status">{same.length > 0 && `Podobne na liście: ${same.length}`}</p>
+            <ul>
+              {same.slice(0, 3).map((row) => (
+                <li key={row.key}>
+                  <button type="button" className="link" title={row.title} onClick={() => open(row)}><span className="ellipsis">{row.title}</span></button>
+                  <span className="meta">{row.state && inline(STATE_PL[row.state])}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
           <Field label="Link do naboru" name="url" type="url" inputMode="url" value={url} onText={change('url', setUrl)} wrong={wrong.url} />
           <Field label="Termin, jeśli znany" name="deadline" type="date" min={today} value={deadline}
                  onText={change('deadline', setDeadline)} wrong={wrong.deadline} />
           {problem && <p className="notice" role="alert"><AlertIcon />{problem.text}</p>}
           <footer>
-            {known ? <>
-              <button type="button" className="button" onClick={() => show(known.key, waits ? 'decyzje' : 'programy')}>Otwórz</button>
-              <button type="button" className="button" aria-disabled={add.isPending || undefined} onClick={() => void save(true)}>Dodaj mimo to</button>
-            </> : null}
+            {known && <button type="button" className="button" aria-disabled={add.isPending || undefined} onClick={() => void save(true)}>Dodaj mimo to</button>}
             <button type="button" className="button" onClick={() => dialog.current?.close()}>Anuluj</button>
-            <button className="button primary" aria-disabled={add.isPending || undefined}>{add.isPending ? 'Dodaję…' : 'Dodaj'}</button>
+            {known ? <Press primary autoFocus locked={add.isPending} onPress={() => open(known)}>Otwórz</Press>
+              : <button className="button primary" aria-disabled={add.isPending || undefined}>{add.isPending ? 'Dodaję…' : 'Dodaj'}</button>}
           </footer>
         </form>
       </div>

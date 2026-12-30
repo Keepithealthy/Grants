@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useShortcuts } from './shortcuts';
+import { useBack, useShortcuts } from './shortcuts';
 
 const pressed = vi.fn();
 const key = (name: string, more: KeyboardEventInit = {}, on: Element = document.body) => fireEvent.keyDown(on, { key: name, ...more });
@@ -73,6 +73,33 @@ describe('a key', () => {
     render(<Page />);
     expect(key('/')).toBe(false); // the browser does nothing more with it
     expect(document.activeElement).toBe(screen.getByLabelText('Szukaj'));
+  });
+});
+
+describe('Escape while an answer is begun', () => {
+  const Card = ({ back, over }: { back: (() => void) | null; over?: boolean }) => {
+    useBack(back);
+    return <div onKeyDown={() => pressed('zamknij kartę')}><section className="dock"><button>Nie nasz temat</button></section>{over && <dialog open />}</div>;
+  };
+  const escape = () => key('Escape', {}, screen.getByText('Nie nasz temat'));
+
+  it('takes that back before anything else hears of it, and only then leaves the card', () => {
+    const back = vi.fn();
+    const { rerender } = render(<Card back={back} />);
+    expect(escape()).toBe(false);
+    expect(back).toHaveBeenCalledOnce();
+    expect(pressed).not.toHaveBeenCalled();
+    rerender(<Card back={null} />);
+    expect(escape()).toBe(true);
+    expect(pressed).toHaveBeenCalledOnce();
+    expect(back).toHaveBeenCalledOnce();
+  });
+
+  it('belongs to a window that has opened over the card', () => {
+    const back = vi.fn();
+    render(<Card back={back} over />);
+    escape();
+    expect(back).not.toHaveBeenCalled();
   });
 });
 

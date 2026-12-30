@@ -19,7 +19,6 @@
     background: var(--canvas);
     color: var(--ink);
     font: 400 var(--text) / 1.45 var(--font);
-    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
   }
@@ -96,6 +95,11 @@
   .danger {
     color: var(--danger);
     font-weight: 600;
+  }
+
+  /* Numbers that stand under one another, or change while somebody looks at them, are all of one width. */
+  :is(.row, .when, .day, .steps, .tabs, .menu, .group, .part) {
+    font-variant-numeric: tabular-nums;
   }
 
   .nowrap {

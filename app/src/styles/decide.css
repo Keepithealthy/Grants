@@ -38,13 +38,12 @@
   }
 
   .row {
-    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     align-content: center;
-    gap: 1px 12px;
+    gap: 1px;
     width: 100%;
-    height: calc(var(--row) + 4px);
+    height: var(--row);
     padding: 0 14px;
     border: 0;
     border-bottom: 1px solid var(--line);
@@ -52,32 +51,10 @@
     text-align: left;
     transition: background-color var(--fast), opacity var(--base);
 
-    strong {
-      grid-column: 1 / -1;
-      overflow: hidden;
-      font-weight: 500;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    > span { color: var(--ink-mute); font-size: var(--text-s); }
-    > .what { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    > .when { white-space: nowrap; }
-    > .warn { color: var(--warn); }
-    > .danger { color: var(--danger); }
-
-    /* Ninety days from left to right: the time the work takes, up to the deadline */
-    > i {
-      position: absolute;
-      bottom: -1px;
-      height: 2px;
-      min-width: 2px;
-      background: var(--accent-bright);
-      opacity: 0.45;
-
-      &.warn { background: var(--warn-fill); opacity: 0.8; }
-      &.danger { background: var(--danger-fill); opacity: 0.8; }
-    }
+    > span { display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; }
+    > span + span { color: var(--ink-mute); font-size: var(--text-s); }
+    > span > :nth-child(2) { flex: none; }
+    strong { font-weight: 500; }
 
     &:hover { background: var(--sunken); }
     &:focus-visible { outline-offset: -2px; }
@@ -91,27 +68,14 @@
     &[aria-busy] { opacity: 0.45; }
   }
 
-  /* Fit, value and chance, one to five from the bottom up */
-  .rating {
-    display: flex;
-    flex: none;
-    gap: 2px;
-
-    i {
-      width: 4px;
-      height: 12px;
-      border-radius: 1px;
-      background: linear-gradient(0deg, var(--accent-bright) calc(var(--points) * 20%), var(--line-strong) 0);
-    }
-  }
-
   .card {
+    --side: 24px;
     position: relative;
     display: flex;
     flex-direction: column;
     overflow: auto;
     background: var(--surface);
-    scroll-padding-bottom: 72px;
+    scroll-padding-top: 60px;
     container-type: inline-size;
   }
 
@@ -119,7 +83,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 20px;
-    padding: 18px 28px 0;
+    padding: 18px var(--side) 0;
 
     h2 {
       font: 700 var(--title) / 1.25 var(--serif);
@@ -152,100 +116,56 @@
 
   .card-body {
     display: grid;
-    gap: 20px 32px;
-    padding: 16px 28px 32px;
+    gap: 18px 32px;
+    padding: 12px var(--side) 28px;
 
-    h3 { margin-bottom: 5px; }
+    h3 { margin-bottom: 4px; }
   }
 
-  /* What a decision turns on, in one glance and before anything else */
+  .none { color: var(--ink-mute); }
+
+  /* What Claude says: the reason in a sentence, the three marks beside it */
   .verdict {
     display: grid;
-    align-content: start;
-    gap: 20px;
-    max-width: 68ch;
+    gap: 12px 36px;
+    align-items: start;
   }
 
   .why {
     font-size: var(--text-l);
-    line-height: 1.6;
+    line-height: 1.55;
     text-wrap: pretty;
   }
 
-  .scores {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px clamp(12px, 2.4cqi, 28px);
-    padding: 9px 14px 10px;
-    border-radius: var(--radius);
-    background: var(--canvas);
+  :is(.rating, .facts) {
+    dt { color: var(--ink-mute); }
+    b { font-weight: 600; }
+  }
 
-    dt { color: var(--ink-mute); font-size: var(--text-s); }
-    dd { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .rating {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 1px 14px;
+    white-space: nowrap;
+
+    > div { display: contents; }
+    dd { display: flex; align-items: center; gap: 8px; }
 
     i {
       --step: 12px;
       width: calc(5 * var(--step) - 2px);
       height: 6px;
       background:
-        linear-gradient(90deg, transparent calc(var(--step) - 2px), var(--canvas) 0) 0 0 / var(--step) 100%,
+        linear-gradient(90deg, transparent calc(var(--step) - 2px), var(--surface) 0) 0 0 / var(--step) 100%,
         linear-gradient(90deg, var(--accent-bright) calc(var(--points) * var(--step)), var(--line-strong) 0);
     }
   }
 
-  /* Always in the same place, so that programmes can be compared by looking at one spot */
-  .facts {
+  .columns {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    align-content: start;
-    gap: 14px 28px;
+    gap: 18px 32px;
 
-    dt { margin-bottom: 1px; color: var(--ink-mute); font-size: var(--text-s); }
-    dd > :is(.big, .opening, .meta) { display: block; }
-    dd .meta { margin-top: 2px; }
-    .big { font-size: var(--text-l); font-weight: 600; }
-  }
-
-  .none { color: var(--ink-mute); }
-
-  .runway {
-    position: relative;
-    height: 6px;
-    margin: 9px 0 5px;
-    border-radius: 3px 0 0 3px;
-    background: var(--sunken);
-
-    i {
-      position: absolute;
-      inset: 0 0 0 auto;
-      border-radius: 3px 0 0 3px;
-      background: var(--accent-bright);
-      transform-origin: right;
-      animation: draw 0.35s var(--arrive);
-    }
-
-    /* The day itself */
-    &::after {
-      content: "";
-      position: absolute;
-      inset: -4px 0 -4px auto;
-      width: 2px;
-      border-radius: 1px;
-      background: var(--ink);
-    }
-
-    &.warn i { background: var(--warn-fill); }
-    &.danger i { background: var(--danger-fill); }
-  }
-
-  .rest {
-    display: grid;
-    align-content: start;
-    gap: 20px;
-    max-width: 68ch;
-  }
-
-  :is(.verdict, .rest) {
+    > div { display: grid; align-content: start; gap: 18px; }
     li, section > p { color: var(--ink-soft); }
 
     li {
@@ -275,6 +195,17 @@
       &::before { display: none; }
       &:not(:last-child)::after { content: ", "; }
     }
+  }
+
+  /* A name and a value in every line */
+  .facts > div {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 12px;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+
+    dd > .meta { display: block; margin-top: 2px; }
   }
 
   .talk {
@@ -321,35 +252,36 @@
     }
   }
 
-  /* The dock: at the bottom of the card on every screen, so that the hand stays where it is. Its buttons are what the card is for */
+  /*
+   * What the card is for: at its top, in line with the tabs of the queue, where it never moves, whatever is under it. What
+   * an answer still needs, and what came of it, opens below the answers.
+   */
   .dock {
     --edge: var(--field-line);
-    --side: 28px;
-    --head: 10px;
-    order: 1;
+    --head: 8px;
+    order: -1;
     position: sticky;
-    bottom: 0;
+    top: 0;
     z-index: 2;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 24px;
-    margin-top: auto;
-    padding: var(--head) var(--side);
-    border-top: 1px solid var(--line);
+    gap: 8px 20px;
+    padding: var(--head) var(--side) calc(var(--head) - 1px);
+    border-bottom: 1px solid var(--line);
     background: var(--canvas);
 
-    .proposal { flex-basis: 100%; }
+    /* Never more than its line: an opinion is read after the buttons are there, and they must not move */
+    .proposal { flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
 
   .ask {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
 
-    > span { color: var(--ink-soft); font-weight: 500; transition: color var(--fast); }
-    &.off > span { color: var(--ink-mute); }
-    > span:first-child { min-width: 58px; }
+    > span { color: var(--ink); font-weight: 600; transition: color var(--fast); }
+    &.off > span { color: var(--ink-mute); font-weight: 500; }
 
     &.says {
       flex: 1;
@@ -361,9 +293,22 @@
     }
   }
 
+  /* One question, one row of joined buttons */
   .answers {
     display: flex;
-    gap: 5px;
+
+    .button {
+      position: relative;
+      padding: 0 10px;
+      border-radius: 0;
+
+      + .button { margin-left: -1px; }
+      &:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+      &:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+      &:is(:hover, [aria-pressed="true"]):not(:disabled) { z-index: 1; }
+      &:focus-visible { z-index: 2; }
+      &:active { scale: 1; }
+    }
   }
 
   /* A choice looked at again: the ways out stand apart from the answers, and quieter */
@@ -375,17 +320,17 @@
   }
 
   .details {
-    flex-basis: calc(100% + 2 * var(--side));
+    flex: 1 0 calc(100% + 2 * var(--side));
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    margin: calc(-1 * var(--head)) calc(-1 * var(--side)) calc(var(--head) - 8px);
-    padding: 10px var(--side);
-    border-bottom: 1px solid var(--line);
+    margin: 0 calc(-1 * var(--side)) calc(-1 * var(--head));
+    padding: 9px var(--side);
+    border-top: 1px solid var(--line);
     animation: rise var(--base) var(--arrive);
 
-    > span, > label { margin-right: 4px; font-weight: 500; }
+    > span, > label { margin-right: 4px; font-weight: 600; }
     > textarea { flex-basis: 100%; }
     > select { width: auto; min-width: 200px; }
   }
@@ -443,6 +388,7 @@
   }
 
   .two > .empty { background: var(--surface); }
+  .ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; &:empty { display: none; } }
 
   /* Three tabs with their counts, also beside a card on a tablet */
   @container (max-width: 339px) {
@@ -450,39 +396,34 @@
     .tabs button { padding: 0 7px; font-size: var(--text-s); }
   }
 
-  /* Room for the facts beside the text */
-  @container (min-width: 720px) {
+  /* Less and less room for both questions in one line: first goes the name of the second one, then the keys, ... */
+  @container (max-width: 799px) { .ask + .ask > span { display: none; } }
+  @container (max-width: 744px) { .answers kbd { display: none; } }
+
+  /* ... and then the second one comes with the answer to the first. One column instead of two */
+  @container (max-width: 619px) {
+    .ask { flex: 1 0 100%; }
+    .ask.off { display: none; }
+
+    .columns {
+      > div { display: contents; }
+      dl:first-child { order: -1; }
+      > div + div > dl { margin-top: -18px; }
+    }
+
+    .rating { grid-template: auto auto / repeat(4, auto); grid-auto-flow: column; justify-content: space-between; dt { font-size: var(--text-s); } }
+  }
+
+  /* Two of everything side by side */
+  @container (min-width: 620px) {
     /* The way on and the links keep their place, however long the name is */
-    .card-head { grid-template-rows: auto 1fr; padding-top: 22px; > div { grid-row: 1 / 3; } }
+    .card-head { grid-template-rows: auto 1fr; > div { grid-row: 1 / 3; } }
     .links { grid-column: 2; justify-content: flex-end; align-self: start; }
+    :is(.card-head, .card-body) { max-width: calc(980px + 2 * var(--side)); }
 
-    .card-body {
-      grid-template: auto 1fr / minmax(0, 1fr) clamp(260px, 27cqi, 340px);
-      column-gap: 36px;
-      padding-top: 18px;
-    }
+    .verdict { grid-template-columns: minmax(0, 72ch) auto; justify-content: space-between; }
 
-    .facts {
-      grid-area: 1 / 2 / 3 / 3;
-      display: block;
-      padding-left: 28px;
-      border-left: 1px solid var(--line);
-
-      > div + div { margin-top: 14px; }
-    }
-
-    .rest { grid-area: 2 / 1; }
-  }
-
-  /* Both questions in one line */
-  @container (min-width: 850px) {
-    .ask > span:first-child { min-width: 0; }
-  }
-
-  /* A big screen: the conditions side by side, and nothing to scroll */
-  @container (min-width: 1060px) {
-    .rest { grid-template-columns: 1fr 1fr; gap: 26px 36px; max-width: none; }
-    .talk { grid-column: 1 / -1; max-width: 68ch; }
+    .columns { grid-template-columns: 1fr 1fr; }
   }
 
   @media (max-width: 699px) {
@@ -491,25 +432,42 @@
     .tabs { position: sticky; top: 0; z-index: 2; background: var(--canvas); }
     .list { overflow: visible; }
     .group { top: var(--bar); margin: 0; padding-inline: 16px; }
-    .row { height: calc(var(--row) + 4px); padding-inline: 16px; background: var(--surface); }
+    .row { padding-inline: 16px; background: var(--surface); }
 
-    .card-head { padding: 16px 16px 0; grid-template-columns: minmax(0, 1fr); }
+    .card { --side: 16px; scroll-padding: 0 0 72px; }
+    .card-head { padding-top: 16px; grid-template-columns: minmax(0, 1fr); }
     .links .link { min-height: var(--control); }
-    .card-body { padding: 8px 16px 28px; }
-    .facts { grid-template-columns: minmax(0, 1fr); }
+    .card-body { padding-top: 6px; }
 
-    .dock { --side: 12px; --head: 8px; gap: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
-    .details select { flex: 1; min-width: 0; }
-    .ask { flex: 1 0 100%; }
-    .ask + .ask > span { display: none; } /* its buttons need the room; a screen reader still hears the question */
-    .answers, .again { flex: 1; }
+    /* Under the thumb: the first question lowest, and whatever comes with the answer above it */
+    .dock {
+      --side: 12px;
+      order: 1;
+      top: auto;
+      bottom: 0;
+      flex-flow: column-reverse;
+      align-items: stretch;
+      gap: 8px;
+      margin-top: auto;
+      padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      border: 0;
+      border-top: 1px solid var(--line);
+
+      .proposal { order: 1; flex: none; display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    }
+
+    .ask { flex: none; }
+    .answers { flex: 1; }
+    .again { margin: 0; }
     :is(.answers, .again) .button { flex: 1; padding: 0 6px; }
-    .scores { justify-content: space-between; > :first-child:nth-last-child(4) { flex: 1 0 100%; display: flex; align-items: baseline; gap: 8px; } }
+    .details { flex: none; margin: calc(-1 * var(--head)) calc(-1 * var(--side)) 0; border: 0; border-bottom: 1px solid var(--line); select { flex: 1; min-width: 0; } }
+    .details > .primary { flex: 1; order: 1; }
+    .hints { flex-basis: 100%; }
     .hint { height: 36px; }
+    .facts > div { grid-template-columns: 112px minmax(0, 1fr); }
     .talk input, .talk .button { height: 42px; }
   }
 
   @keyframes rise { from { opacity: 0; transform: translateY(5px); } }
-  @keyframes draw { from { transform: scaleX(0); } }
   @keyframes pop { from { opacity: 0; transform: scale(0.6); } }
 }

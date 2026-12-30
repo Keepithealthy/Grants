@@ -4,6 +4,7 @@ const place = (element: HTMLElement | null | undefined) => element?.focus({ prev
 export const CARD_TITLE = 'card-title';
 export const focusCard = () => place(document.getElementById(CARD_TITLE));
 export const focusHeading = () => place(document.querySelector<HTMLElement>('main h1'));
+export const focusSearch = () => place(document.querySelector<HTMLElement>('main [type="search"]'));
 
 /** The programme's place in the list behind the card, or the screen's heading when it is no longer there. */
 export function focusRow(key: string | null) {
@@ -11,6 +12,9 @@ export function focusRow(key: string | null) {
   if (row) row.focus();
   else focusHeading();
 }
+
+/** The answer in the open card that was given last: whatever it has opened hands the focus back to it. */
+export const focusPressed = () => place([...document.querySelectorAll<HTMLElement>('.dock [aria-pressed="true"]')].at(-1));
 
 /** Long enough for the second half of a double click, too short to notice. */
 export const DOUBLE_CLICK_MS = 400;

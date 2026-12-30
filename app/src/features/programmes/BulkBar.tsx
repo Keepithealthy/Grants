@@ -57,7 +57,7 @@ export function BulkBar({ ticked, hidden, state, onClear }: BulkBarProps) {
             {button('Potwierdź', 'nie', { reason: AS_CLAUDE })}
           </> : <>
             {button('Obserwujemy', 'obserwuje')}
-            <span className="pair">
+            <span className="pair" title={reason ? undefined : 'Najpierw wybierz powód'}>
               <select aria-label="Powód" value={reason} onChange={(e) => setReason(e.target.value)}>
                 <option value="" disabled>Wybierz powód</option>
                 {REASONS.map((r) => <option key={r}>{r}</option>)}

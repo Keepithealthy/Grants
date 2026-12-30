@@ -7,7 +7,8 @@ const KEYS: [string, [keys: string[], what: string][]][] = [
     [['B', 'O', 'D'], 'Warto? Bierzemy, obserwujemy, odpuszczamy'],
     [['1–5'], 'Powód, gdy program nie jest dla nas'],
     [['J', 'K'], 'Następny i poprzedni program'],
-    [['Esc'], 'Z karty z powrotem do kolejki'],
+    [['↓', '↑'], 'To samo, gdy jesteś w kolejce'],
+    [['Esc'], 'Cofnij odpowiedź, potem z powrotem do kolejki'],
   ]],
   ['Wszędzie', [
     [['Ctrl', 'Z'], 'Cofnij, dopóki widać komunikat'],
@@ -21,8 +22,13 @@ interface KeysProps { isOwner: boolean; on: boolean; onTurn: (on: boolean) => vo
 /** What each key does. The same letters stand on the buttons, so nobody has to come back here to remember them. */
 export function Keys({ isOwner, on, onTurn, onClose }: KeysProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
   const heading = useId();
-  useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
+  // The browser would put the focus on the first thing in it, which turns the keys off.
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+    close.current?.focus();
+  }, []);
   const own = (key: string) => (key === 'B' && !isOwner ? 'Z' : key);
   const said = (what: string): ReactNode => (isOwner ? what : what.replace('Bierzemy', 'Zaproponuj'));
   return (
@@ -42,7 +48,7 @@ export function Keys({ isOwner, on, onTurn, onClose }: KeysProps) {
         ))}
         <footer>
           <label className="tick"><input type="checkbox" checked={on} onChange={(e) => onTurn(e.target.checked)} />Skróty włączone</label>
-          <button type="button" className="button" onClick={() => dialog.current?.close()}>Zamknij</button>
+          <button ref={close} type="button" className="button" onClick={() => dialog.current?.close()}>Zamknij</button>
         </footer>
       </div>
     </dialog>

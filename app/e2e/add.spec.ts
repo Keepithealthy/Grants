@@ -26,12 +26,31 @@ test('a name, a link and a date are enough; it opens in the queue', async ({ pag
   await expect(page.locator('.row', { hasText: 'Grant z rozmowy na targach' })).toHaveCount(1);
 });
 
+test('what may be the same is named while somebody types, in its place under the field, and opens', async ({ page }) => {
+  await signIn(page, 'member', '#/kih/terminy');
+  await open(page);
+  const name = form(page).getByLabel('Nazwa');
+  await name.click(); // once the window stands still
+  const before = await name.boundingBox();
+  await name.pressSequentially('ek');
+  await expect(form(page).getByRole('listitem')).toHaveCount(0);
+  await name.pressSequentially('sport');
+  await expect(form(page).getByRole('status')).toHaveText('Podobne na liście: 1');
+  await expect(form(page).getByRole('listitem')).toHaveText(['Eksport Usług Medycznychnie dla nas']);
+  expect(await name.boundingBox()).toEqual(before);
+  await form(page).getByRole('button', { name: 'Eksport Usług Medycznych' }).click();
+  await expect(title(page)).toHaveText('Eksport Usług Medycznych');
+  await expect(title(page)).toBeFocused();
+});
+
 test('one we already know is named with its state, can be opened or added anyway', async ({ page }) => {
   await signIn(page, 'member', '#/kih/terminy');
   await open(page);
   await form(page).getByLabel('Nazwa').fill('Eksport usług medycznych');
   await form(page).getByRole('button', { name: 'Dodaj', exact: true }).click();
   await expect(form(page).getByRole('alert')).toContainText('Ten program już jest na liście: Eksport Usług Medycznych, nie dla nas.');
+  await expect(form(page).getByRole('button', { name: 'Dodaj', exact: true })).toHaveCount(0);
+  await expect(form(page).getByRole('button', { name: 'Otwórz' })).toBeFocused();
   await form(page).getByRole('button', { name: 'Otwórz' }).click();
   await expect(title(page)).toHaveText('Eksport Usług Medycznych');
   await page.keyboard.press('Escape');

@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { PROJECTS } from '../../lib/contract';
 import type { MemberRow, ProjectCode } from '../../lib/contract';
-import { focusScreen } from '../../lib/focus';
+import { focusScreen, focusSearch } from '../../lib/focus';
 import { formatRoute } from '../../lib/route';
 import type { Route, View } from '../../lib/route';
 import { CalendarIcon, InboxIcon, KeyboardIcon, LeaveIcon, ListIcon, Mark, MoreIcon, PlusIcon, ProgressIcon } from './icons';
@@ -39,6 +40,13 @@ export function Shell({ member, route, go, waiting, late, onAdd, onKeys, leaving
   const main = useRef<HTMLElement>(null);
   useLayoutEffect(() => { if (main.current) main.current.scrollTop = 0; }, [route.view, route.project]);
   const counts: Partial<Record<View, [n: number, what: string]>> = { decyzje: [waiting, 'do decyzji'], 'w-toku': [late, 'po terminie'] };
+  /** Pressed by its key and not by hand, Programy opens ready to search, before the next letter is typed. */
+  const search = (event: MouseEvent) => {
+    if (event.isTrusted) return;
+    event.preventDefault();
+    flushSync(() => go({ view: 'programy' }));
+    focusSearch();
+  };
   return (
     <div className="app">
       <button type="button" className="button skip" onClick={focusScreen}>Przejdź do treści</button>
@@ -54,8 +62,8 @@ export function Shell({ member, route, go, waiting, late, onAdd, onKeys, leaving
             const [n, what] = counts[view] ?? [0, ''];
             return (
               <a key={view} href={formatRoute({ project: route.project, view, key: null })}
-                 aria-current={view === route.view ? 'page' : undefined}>
-                <Icon />{label}
+                 aria-current={view === route.view ? 'page' : undefined} {...(view === 'programy' && { onClick: search, 'aria-keyshortcuts': '/' })}>
+                <Icon />{label}{view === 'programy' && <kbd aria-hidden="true">/</kbd>}
                 {n > 0 && <><b className={view === 'w-toku' ? 'late' : undefined} title={`${n} ${what}`} aria-hidden="true">{n}</b><span className="vh">{n} {what}</span></>}
               </a>
             );

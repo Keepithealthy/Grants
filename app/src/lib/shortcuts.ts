@@ -7,12 +7,14 @@ import { useEffect, useState } from 'react';
 const STORED = 'skroty';
 const WRITING = 'input:not([type="checkbox"]), textarea, select';
 
+/** What can be reached: the window that opened last, or the page. */
+const reach = () => [...document.querySelectorAll('dialog[open]')].at(-1) ?? document;
+
 function press(event: KeyboardEvent) {
   const { target, key, repeat, altKey } = event;
   if (repeat || altKey || (target instanceof Element && target.closest(WRITING))) return;
   const name = (event.ctrlKey || event.metaKey ? 'Control+' : '') + (key.length === 1 ? key.toUpperCase() : key);
-  const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document;
-  const found = [...top.querySelectorAll<HTMLElement>('[aria-keyshortcuts]')].findLast((e) => e.getAttribute('aria-keyshortcuts') === name);
+  const found = [...reach().querySelectorAll<HTMLElement>('[aria-keyshortcuts]')].findLast((e) => e.getAttribute('aria-keyshortcuts') === name);
   if (!found) return;
   event.preventDefault();
   if (found.matches(WRITING)) found.focus();
@@ -29,4 +31,19 @@ export function useShortcuts(): [boolean, (on: boolean) => void] {
     return () => document.removeEventListener('keydown', press);
   }, [on]);
   return [on, (next) => { localStorage.setItem(STORED, next ? 'tak' : 'nie'); setOn(next); }];
+}
+
+/** While an answer is begun in the open card, Escape takes that back, and only the next one closes the card or leaves it. */
+export function useBack(back: (() => void) | null) {
+  useEffect(() => {
+    if (!back) return;
+    const step = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !reach().querySelector('.dock')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      back();
+    };
+    document.addEventListener('keydown', step, true);
+    return () => document.removeEventListener('keydown', step, true);
+  }, [back]);
 }

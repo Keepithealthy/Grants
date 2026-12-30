@@ -40,7 +40,7 @@ export const section = (page: Page, heading: string): Locator =>
 export const listed = (page: Page, heading: string): Locator => section(page, heading).getByRole('listitem');
 export const title = (page: Page): Locator => card(page).getByRole('heading', { level: 2 });
 export const bar = (page: Page): Locator => card(page).getByRole('region', { name: 'Decyzja' });
-/** A proposal cannot be answered before it can have been read; a person never notices, a test would. */
+/** What was decided about it a moment ago may still be on its way; until then its buttons take no press. */
 export async function ready(button: Locator): Promise<Locator> {
   await expect(button).not.toHaveAttribute('aria-disabled', 'true');
   return button;

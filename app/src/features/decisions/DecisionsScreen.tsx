@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import { useDeciding } from '../../data/deciding';
 import { STATES } from '../../lib/contract';
 import type { DecideTo } from '../../lib/contract';
@@ -37,6 +38,8 @@ export function DecisionsScreen(props: ScreenProps) {
   const [tab, setTab] = useState<Tab>('ocena');
   const { returned, saving } = useDeciding();
   const [aligned, setAligned] = useState('');
+  /** Where in the queue the open programme stands, or stood before it left: one goes on from there. */
+  const [place, setPlace] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
 
@@ -52,10 +55,11 @@ export function DecisionsScreen(props: ScreenProps) {
   const groups = queue(rows, tab, today);
   const order = groups.flatMap((g) => g.rows.map((r) => r.key));
   const at = order.indexOf(route.key ?? '');
+  if (at >= 0 && at !== place) setPlace(at);
   const free = (key: string) => !saving(key);
   const first = order.find(free) ?? null;
-  const next = order.slice(at + 1).find(free);
-  const previous = order.slice(0, Math.max(at, 0)).findLast(free);
+  const next = order.slice(at < 0 ? place : at + 1).find(free);
+  const previous = order.slice(0, at < 0 ? place : at).findLast(free);
   const count = (state: Tab) => rows.filter((r) => r.item_type === 'program' && r.state === state).length;
 
   useSlide(list, order.join());
@@ -74,6 +78,18 @@ export function DecisionsScreen(props: ScreenProps) {
     go({ key }, wide || route.key !== null); // looking around is not a step to take back, opening the card on a phone is
   }
 
+  /** The arrows go through the queue without leaving it, and the card beside it follows. */
+  function onArrow(event: KeyboardEvent<HTMLDivElement>) {
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (!step || !wide) return;
+    event.preventDefault();
+    const some = [...event.currentTarget.querySelectorAll<HTMLElement>('.row:not([aria-busy])')];
+    const row = some[some.indexOf(event.target as HTMLElement) + step];
+    if (!row?.dataset.key) return;
+    row.focus();
+    go({ key: row.dataset.key }, true);
+  }
+
   function choose(tab: Tab) {
     setTab(tab);
     go({ key: wide ? queue(rows, tab, today)[0]?.rows[0]?.key ?? null : null }, true);
@@ -88,7 +104,7 @@ export function DecisionsScreen(props: ScreenProps) {
     return true;
   }
 
-  const steps = at >= 0 && <Steps at={at} of={order.length} previous={previous} next={next} onStep={open} />;
+  const steps = order.length > 0 && <Steps at={at} of={order.length} previous={previous} next={next} onStep={open} />;
   const [title, why] = EMPTY[tab];
   const done = tab === 'ocena' ? answeredOn(rows, today) : [];
   const sums = STATES.map((s): [string, number] => [inline(STATE_PL[s]), done.filter((r) => r.state === s).length]).filter(([, n]) => n > 0);
@@ -113,7 +129,7 @@ export function DecisionsScreen(props: ScreenProps) {
               </button>
             ))}
           </div>
-          <div className="list" ref={list}>
+          <div className="list" ref={list} onKeyDown={onArrow}>
             {groups.map(({ group, rows: programmes }) => (
               <section key={group} aria-label={GROUP_PL[group]}>
                 <h2 className="group">

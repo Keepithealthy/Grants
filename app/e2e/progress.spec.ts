@@ -24,9 +24,28 @@ test.describe('in progress', () => {
     const lead = page.getByLabel('Prowadzi: Prototyp MedTech');
     await lead.selectOption({ label: ACCOUNTS.member.name });
     await expect(message(page)).toContainText(`Prototyp MedTech: prowadzi ${ACCOUNTS.member.name}`);
+    await message(page).getByRole('button', { name: 'Cofnij' }).click();
+    await expect(message(page)).toContainText(`Prototyp MedTech: prowadzi ${ACCOUNTS.owner.name}`);
+    await expect(message(page).getByRole('button')).toHaveCount(0);
+    await expect(lead.locator('option:checked')).toHaveText(ACCOUNTS.owner.name);
+    await lead.selectOption({ label: ACCOUNTS.member.name });
+    await expect(message(page)).toContainText(`Prototyp MedTech: prowadzi ${ACCOUNTS.member.name}`);
     await page.reload();
     await expect(lead.locator('option:checked')).toHaveText(ACCOUNTS.member.name);
   });
+
+  for (const [what, width] of [['a computer', 1280], ['a tablet', 800], ['a phone', 390]] as const) {
+    test(`a message stands under the list and covers none of it on ${what}`, async ({ page }) => {
+      await page.route('**/rest/v1/rpc/decide*', (route) => route.fulfill({ json: 1 }));
+      await page.setViewportSize({ width, height: 700 });
+      await signIn(page, 'member', '#/kih/w-toku');
+      await page.getByLabel('Etap: Prototyp MedTech').selectOption({ label: 'Złożone' });
+      await message(page).getByRole('button', { name: 'Cofnij' }).click({ trial: true }); // once it stands still
+      const [says, list] = [await message(page).boundingBox(), await page.locator('main').boundingBox()];
+      expect(says?.y).toBeGreaterThanOrEqual(Math.floor((list?.y ?? 0) + (list?.height ?? 0)));
+      expect((says?.y ?? 0) + (says?.height ?? 0)).toBeLessThanOrEqual(700);
+    });
+  }
 
   test('somebody known only by name has to be replaced before the stage goes back', async ({ page }) => {
     await signIn(page, 'owner', '#/kih/w-toku');

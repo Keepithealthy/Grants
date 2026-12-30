@@ -145,16 +145,17 @@ export function deadlineCell(row: ItemRow, today: string): string {
   return days < 0 ? `minął ${dayPassed(row.deadline_on ?? '', today)}` : `${formatDay(row.deadline_on)}, ${inDays(days)}`;
 }
 
-/** For the card: the whole date and the one before it, when the operator moved it. */
-export function deadlineLong(row: ItemRow, today: string): string {
+/** For the card: the whole date, how far it is, and the one before it when the operator moved it. */
+export function deadlineParts(row: ItemRow, today: string): [when: string, far?: string] {
   const days = daysLeft(row, today);
-  if (closed(row, today)) return 'nabór zamknięty';
-  if (days === null) return continuous(row) ? 'nabór ciągły' : 'nie podano';
+  if (closed(row, today)) return ['nabór zamknięty'];
+  if (days === null) return [continuous(row) ? 'nabór ciągły' : row.deadline_note ? 'bez daty' : 'nie podano'];
   const day = formatDayYear(row.deadline_on), before = row.previous_deadline_on;
   const sameYear = before?.slice(0, 4) === row.deadline_on?.slice(0, 4);
   const moved = before && before !== row.deadline_on ? ` (wcześniej ${sameYear ? formatDay(before) : formatDayYear(before)})` : '';
-  return (days < 0 ? `minął ${day}` : `${day}, ${inDays(days)}`) + moved;
+  return days < 0 ? [`minął ${day}${moved}`] : [day, inDays(days) + moved];
 }
+export const deadlineLong = (row: ItemRow, today: string): string => deadlineParts(row, today).join(', ');
 
 export function startText(row: ItemRow, today: string): string {
   const left = daysLeft(row, today), days = daysBetween(today, row.start_by ?? '');
@@ -172,12 +173,6 @@ export function openingText(row: ItemRow, today: string): string {
   return row.call_state === 'zapowiedziany' ? 'nabór jeszcze nie ruszył' : '';
 }
 
-/** For a row of the queue: what `byStart` goes by, so that the order can be read from the rows. */
-export function orderText(row: ItemRow, today: string): string {
-  const ahead = !closed(row, today) && (daysLeft(row, today) ?? -1) >= 0;
-  return ahead && !row.start_by && row.status !== 'zlozone' ? `termin ${formatDay(row.deadline_on)}` : startText(row, today);
-}
-
 /** The earlier start first, then the higher score; what has no date comes last. */
 export function byStart(today: string): (a: ItemRow, b: ItemRow) => number {
   return (a, b) => (slack(a, today) ?? Infinity) - (slack(b, today) ?? Infinity)
@@ -185,10 +180,11 @@ export function byStart(today: string): (a: ItemRow, b: ItemRow) => number {
     || a.title.localeCompare(b.title, 'pl');
 }
 
-/** For the full list: what can still be filed, the nearest first; then what has no date; then what is over. */
+/** For the full list: what can still be filed, the nearest first; then what has no date, what is over, and what has a result. */
 export function byDeadline(today: string): (a: ItemRow, b: ItemRow) => number {
   const place = (row: ItemRow) => {
     const days = daysLeft(row, today);
+    if (row.state === 'zakonczone') return [3, -(days ?? 0)] as const;
     if (row.state === 'minal' || closed(row, today) || (days ?? 0) < 0) return [2, -(days ?? 0)] as const;
     return days === null ? [1, 0] as const : [0, days] as const;
   };
@@ -300,15 +296,30 @@ export function stateText(row: ItemRow): string {
 
 export interface Filter { text: string; state: State | ''; kind: string }
 
-/** Without a state: every programme except those Claude turned down. Applications show only in the states they can have. */
+/** Without a state: everything except what Claude turned down. */
 export function find(rows: ItemRow[], { text, state, kind }: Filter): ItemRow[] {
   const words = fold(text).split(/\s+/).filter(Boolean);
   return rows.filter((r) => {
     if (r.item_type === 'zadanie' || (kind && capital(r.kind ?? '') !== kind)) return false;
-    if (state ? r.state !== state : r.item_type !== 'program' || r.state === 'odrzucone_claude') return false;
+    if (state ? r.state !== state : r.state === 'odrzucone_claude') return false;
     const where = fold(`${r.title} ${r.operator ?? ''}`);
     return words.every((word) => where.includes(word));
   });
+}
+
+const wordsOf = (text: string) => fold(text).split(/[^\p{L}\d]+/u).filter(Boolean);
+
+/**
+ * What may be the same as something somebody is typing in, whatever its state: its name has all the words typed so far, or
+ * all the words of its name have been typed. The shortest name first, because it has the least that was not typed.
+ */
+export function similar(rows: ItemRow[], title: string): ItemRow[] {
+  const typed = wordsOf(title);
+  if (typed.join('').length < 3) return [];
+  return rows.filter((r) => {
+    const name = r.item_type === 'zadanie' ? [] : wordsOf(r.title);
+    return typed.every((word) => name.some((w) => w.startsWith(word))) || (name.length > 1 && name.every((word) => typed.includes(word)));
+  }).sort((a, b) => a.title.length - b.title.length);
 }
 
 /** Every kind the list can show in this state, once: the import writes some with a small letter. */

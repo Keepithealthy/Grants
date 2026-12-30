@@ -15,6 +15,9 @@ export class ApiError extends Error {
   ) { super(message); }
 }
 
+/** Nobody has answered, so the same can simply be sent again. Whatever the database has refused, it would refuse again. */
+export const unanswered = (error: unknown) => error instanceof ApiError && (error.code === 'offline' || error.code === 'unknown');
+
 interface Failure { message: string; code?: string }
 
 /**

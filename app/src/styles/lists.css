@@ -24,7 +24,16 @@
 
   .head > select { width: auto; max-width: 210px; }
 
-  main > .tabs { padding-inline: calc(var(--gutter) - 8px); }
+  /* Too narrow for all the states: a shade where they go on, under the first and the last of them */
+  main > .tabs {
+    padding-inline: calc(var(--gutter) - 8px);
+    background:
+      linear-gradient(90deg, var(--canvas) 45%, transparent) left / 44px 100% no-repeat local,
+      linear-gradient(270deg, var(--canvas) 45%, transparent) right / 44px 100% no-repeat local,
+      linear-gradient(90deg, var(--line-strong), transparent) left / 14px 100% no-repeat,
+      linear-gradient(270deg, var(--line-strong), transparent) right / 14px 100% no-repeat,
+      var(--canvas);
+  }
 
   table {
     width: 100%;
@@ -64,7 +73,7 @@
 
   tbody tr:not(.part) { cursor: pointer; }
   tbody tr:hover td { background: var(--accent-tint); }
-  tr:is(.ticked, [aria-current]) td { background: var(--accent-soft); }
+  tbody tr:is(.ticked, [aria-current]) td { background: var(--accent-soft); }
 
   .name {
     display: block;
@@ -85,7 +94,7 @@
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: var(--lines, 2);
   }
 
   .tick {
@@ -96,24 +105,28 @@
 
   .programmes {
     :is(td, th):nth-child(1) { width: 40px; padding-right: 0; }
-    :is(td, th):nth-child(3) { width: 28%; }
-    :is(td, th):nth-child(4) { width: 160px; }
-    :is(td, th):nth-child(5) { width: 206px; }
+    th:nth-child(3) { width: 28%; }
+    th:nth-child(4) { width: 160px; }
+    th:nth-child(5) { width: 206px; }
     .state + .meta { padding-left: 13px; }
     td:first-child .tick { justify-content: center; width: 28px; height: 40px; margin-left: -7px; }
   }
 
+  /* The next step is what one comes here for, so it gets the most room */
   .taken {
+    --lines: 3;
     @media (min-width: 900px) { td { height: 36px; padding-block: 3px; } } /* most have one line only */
-    :is(td, th):nth-child(2) { width: 15%; }
-    :is(td, th):nth-child(3) { width: 156px; }
-    :is(td, th):nth-child(4) { width: 160px; }
-    :is(td, th):nth-child(5) { width: 24%; }
+    thead {
+      th:nth-child(1) { width: 29%; }
+      th:nth-child(2) { width: 14%; }
+      th:nth-child(3) { width: 156px; }
+      th:nth-child(4) { width: 146px; }
+    }
 
     /* A choice that looks like the text it is until somebody comes near */
     td select {
       width: auto;
-      max-width: 100%;
+      max-width: calc(100% + 18px);
       margin-left: -9px;
       border-color: transparent;
       background-color: transparent;
@@ -125,7 +138,7 @@
 
   .part {
     th, &:is(h2) {
-      padding: 18px var(--gutter) 6px;
+      padding: 10px var(--gutter) 4px;
       border-bottom: 1px solid var(--line);
       font-weight: 600;
       text-align: left;
@@ -184,7 +197,7 @@
     gap: 14px;
     align-items: center;
     width: 100%;
-    height: 34px;
+    height: 30px;
     padding: 0 calc(var(--gutter) + 8px) 0 var(--gutter);
     border: 0;
     border-bottom: 1px solid var(--line);
@@ -228,7 +241,7 @@
 
     i {
       position: absolute;
-      inset-block: 12px;
+      inset-block: 10px;
       border-radius: 5px 0 0 5px;
       background: var(--accent-bright);
       transition: inset-block var(--fast);
@@ -237,7 +250,7 @@
       &.danger { background: var(--danger-fill); }
     }
 
-    b { position: absolute; inset-block: 8px; width: 2px; margin-left: -2px; border-radius: 1px; background: var(--ink); }
+    b { position: absolute; inset-block: 6px; width: 2px; margin-left: -2px; border-radius: 1px; background: var(--ink); }
   }
 
   .sample {
@@ -263,8 +276,12 @@
   }
 
   @media (max-width: 1099px) {
-    .programmes :is(td, th):nth-child(3) { width: 24%; }
-    .programmes :is(td, th):nth-child(5) { width: 150px; }
+    .programmes th:nth-child(3) { width: 24%; }
+    .programmes th:nth-child(5) { width: 150px; }
+    .taken thead th:nth-child(1) { width: 27%; }
+    .taken thead th:nth-child(2) { width: 134px; }
+    .taken thead th:nth-child(3) { width: 142px; }
+    .taken thead th:nth-child(4) { width: 130px; }
     .line { grid-template-columns: minmax(140px, 230px) 50px 118px minmax(0, 1fr); gap: 10px; }
     .long { display: none; }
   }
@@ -297,18 +314,19 @@
     .taken td:nth-child(5) { grid-area: 3 / 1 / 4 / 3; padding-bottom: 5px !important; color: var(--ink-soft); }
     .taken td.none { display: none; }
     .taken td:first-child:has(~ .when.none) { grid-column: 1 / -1; }
-    .taken td select { margin-left: 0; padding-left: 0; font-size: var(--text); }
+    .taken td select { max-width: 100%; margin-left: 0; padding-left: 0; font-size: var(--text); }
     .taken td:nth-child(3) select { max-width: none; margin-right: -8px; }
   }
 
   @media (max-width: 699px) {
     .head { position: static; }
-    .head:has(.search) h1 { position: absolute; clip-path: inset(50%); }
-    .search { flex: 1 1 0; }
+
+    /* What to search for has a line of its own. It leaves with the list, what is shown stays */
+    .head:has(.search) { position: sticky; top: calc(-1 * var(--control) - 7px); h1 { position: absolute; clip-path: inset(50%); } }
+    .search { flex: 1 0 100%; }
     .search svg { top: calc(50% - 8px); width: 16px; height: 16px; }
     .search input { padding: 0 6px 0 34px; }
-    .head > select { flex: none; max-width: 42%; }
-    main > .tabs { position: sticky; top: 0; z-index: 3; background: var(--canvas); }
+    .head > select { flex: 1; max-width: none; }
 
     tr { column-gap: 10px; }
     .programmes tr { grid-template-columns: 30px minmax(0, 1fr) auto; }

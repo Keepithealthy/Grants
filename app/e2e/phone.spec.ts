@@ -62,6 +62,7 @@ test('a double tap opens the reasons and does not choose one', async ({ page }) 
     await page.waitForTimeout(600);
     expect(sent, choice).toBe(0);
     await expect(title(page)).toHaveText('Zdrowe Miasta 2027');
+    await expect(bar(page).getByRole('button', { name: choice === 'Nie' ? 'Nie nasz temat' : 'Zaproponuj' }), 'nor closes them').toBeVisible();
     await page.unroute('**/rest/v1/rpc/decide*');
     await page.getByRole('button', { name: 'Wróć' }).tap();
     await signOut(page);
@@ -91,6 +92,19 @@ test('what is under way fits in a few lines, without empty ones', async ({ page 
   await signIn(page, 'member', '#/kih/w-toku');
   await expect(line(page, 'Laboratorium Zdrowych Miast')).toBeVisible();
   await expect(line(page, 'Laboratorium Zdrowych Miast').getByText('–')).toBeHidden();
+});
+
+test('the states of programmes are one choice with their counts, in reach however far the list is scrolled', async ({ page }) => {
+  await signIn(page, 'member', '#/kih/programy');
+  await expect(page.getByRole('group', { name: 'Stan' })).toHaveCount(0);
+  const state = page.getByLabel('Stan');
+  await expect(state.locator('option:checked')).toHaveText(/^Wszystkie: \d+$/);
+  await page.locator('tbody tr').last().scrollIntoViewIfNeeded();
+  await expect(state).toBeInViewport({ ratio: 1 });
+  const [value] = await state.selectOption({ label: await state.locator('option', { hasText: 'Zakończone' }).innerText() });
+  await expect(state).toHaveValue(value as string);
+  await expect(line(page, 'Mikrogranty dla Dietetyki')).toBeVisible();
+  await expect(page.getByLabel('Zaznacz: Naukowiec w Firmie')).toHaveCount(0);
 });
 
 /** Everything that can be pressed and is smaller than a thumb, and whatever sticks out sideways. */

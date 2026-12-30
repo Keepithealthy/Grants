@@ -58,10 +58,23 @@ test.describe('searching', () => {
     await expect(line(page, 'Mikrogranty dla Dietetyki')).toContainText(/minął \d/);
   });
 
+  test('finds what we have filed as well, without asking for it apart', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/programy');
+    await search(page, 'aniolow');
+    await expect(names(page)).toHaveText(['Sieć Aniołów Zdrowia']);
+    await expect(tick(page, 'Sieć Aniołów Zdrowia')).toBeDisabled();
+  });
+
   test('says when nothing fits, and where it is when it is somewhere else', async ({ page }) => {
     await signIn(page, 'member', '#/kih/programy');
     await search(page, 'nie ma takiego');
     await expect(page.getByRole('heading', { name: 'Nic nie znaleźliśmy' })).toBeVisible();
+    await expect(page.getByText('Zmień słowo. Nowy program możesz dodać ręcznie.')).toBeVisible();
+    await state(page, 'Obserwujemy').click();
+    await search(page, 'mikrogranty');
+    await page.getByRole('button', { name: 'Zakończone: 1' }).click();
+    await expect(names(page)).toHaveText(['Mikrogranty dla Dietetyki']);
+    await state(page, 'Wszystkie').click();
     await search(page, 'podgorze');
     await expect(page.getByRole('heading', { name: 'Tu nic nie pasuje' })).toBeVisible();
     await page.getByRole('button', { name: 'Odrzucone przez Claude: 1' }).click();
@@ -108,7 +121,7 @@ test.describe('searching', () => {
     });
     await press(page, 'Tak');
     await press(page, 'Obserwujemy');
-    await expect(bar(page)).toContainText('Obserwujemy');
+    await expect(names(page).filter({ hasText: two })).toHaveCount(0);
     await expect(opened).toHaveText(two);
     await page.keyboard.press('j');
     await expect(opened).toHaveText(three);

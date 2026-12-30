@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { ACCOUNTS, answer, bar, card, line, message, panel, queueRows, signIn, title } from './helpers';
+import { ACCOUNTS, answer, bar, card, line, message, panel, press, queueRows, signIn, title } from './helpers';
 
 /** Tab until something with this name has the focus, the way a person would. */
 async function tabTo(page: Page, name: string | RegExp, role: 'button' | 'link' | 'textbox' | 'combobox' = 'button', key = 'Tab') {
@@ -134,6 +134,48 @@ test('arrows in a stage do not save what they pass; Escape gives it back, Enter 
   await expect(stage).toHaveValue('zlozone');
 });
 
+test.describe('Escape while an answer is begun', () => {
+  const escape = (page: Page) => page.keyboard.press('Escape');
+
+  test('takes it back one step at a time, leaves the card open, and what comes after it decides nothing', async ({ page }) => {
+    let sent = 0;
+    await page.route('**/rest/v1/rpc/decide*', (route) => { sent += 1; return route.fulfill({ json: 1 }); });
+    await signIn(page, 'owner', '#/kih/programy/OPP-8022-K');
+    const pressed = (name: string) => bar(page).getByRole('button', { name, exact: true });
+    await page.keyboard.press('n');
+    await expect(bar(page).getByText('Dlaczego?')).toBeVisible();
+    await escape(page);
+    await expect(bar(page).getByText('Dlaczego?')).toHaveCount(0);
+    await expect(pressed('Nie')).toBeFocused();
+    await page.keyboard.press('1');
+
+    await page.keyboard.press('t');
+    await page.keyboard.press('b');
+    await expect(bar(page).getByLabel('Kto prowadzi?')).toBeFocused();
+    await escape(page);
+    await expect(pressed('Bierzemy')).toBeFocused();
+    await expect(bar(page).getByLabel('Kto prowadzi?')).toHaveCount(0);
+    await escape(page);
+    await expect(pressed('Tak')).toBeFocused();
+    await expect(pressed('Tak')).toHaveAttribute('aria-pressed', 'false');
+    await expect(pressed('Bierzemy')).toBeDisabled();
+    await expect(panel(page)).toBeVisible();
+    await escape(page);
+    await expect(panel(page)).toHaveCount(0);
+    expect(sent).toBe(0);
+  });
+
+  test('leaves a decision looked at again as it was', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/programy/OPP-8016-K');
+    await press(page, 'Zmień decyzję');
+    await expect(bar(page).getByRole('button', { name: 'Bez zmian' })).toBeVisible();
+    await escape(page);
+    await expect(bar(page)).toContainText('Nie dla nas: nie spełniamy warunków');
+    await expect(title(page)).toBeFocused();
+    await expect(panel(page)).toBeVisible();
+  });
+});
+
 test.describe('letters', () => {
   test('decide without looking for a button, one programme after another, and take the last one back', async ({ page }) => {
     const sent: unknown[] = [];
@@ -181,6 +223,20 @@ test.describe('letters', () => {
     await expect(title(page)).toHaveText('Granty na Dane Medyczne');
   });
 
+  test('are not needed in the queue: the arrows go through it, and Enter leads into the card', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/decyzje');
+    const names = await queueRows(page).locator('strong').allInnerTexts();
+    await expect(title(page)).toHaveText(names[0] as string);
+    await queueRows(page).first().focus();
+    for (const [key, at] of [['ArrowDown', 1], ['ArrowDown', 2], ['ArrowUp', 1], ['ArrowUp', 0], ['ArrowUp', 0]] as const) {
+      await page.keyboard.press(key);
+      await expect(title(page)).toHaveText(names[at] as string);
+      await expect(queueRows(page).nth(at)).toBeFocused();
+    }
+    await page.keyboard.press('Enter');
+    await expect(title(page)).toBeFocused();
+  });
+
   test('stand on the buttons and in a list, and can be turned off', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8022-K');
     const yes = bar(page).getByRole('button', { name: 'Tak', exact: true });
@@ -188,6 +244,7 @@ test.describe('letters', () => {
     await page.keyboard.press('?');
     const keys = page.getByRole('dialog', { name: 'Skróty klawiszowe' });
     await expect(keys).toContainText('Zaproponuj');
+    await expect(keys.getByRole('button', { name: 'Zamknij' })).toBeFocused();
     await keys.getByLabel('Skróty włączone').uncheck();
     await keys.getByRole('button', { name: 'Zamknij' }).click();
     await expect(yes.locator('kbd')).toBeHidden();
@@ -198,9 +255,9 @@ test.describe('letters', () => {
     await expect(yes.locator('kbd')).toBeHidden();
   });
 
-  test('a stroke begins a search', async ({ page }) => {
-    await signIn(page, 'member', '#/kih/programy');
-    await expect(page.getByLabel('Szukaj')).toBeVisible();
+  test('a stroke begins a search, from any screen', async ({ page }) => {
+    await signIn(page, 'member', '#/kih/terminy');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terminy');
     await page.keyboard.press('/');
     await page.keyboard.type('zielonogorz');
     await expect(page.locator('tbody .name')).toHaveText(['Pilotaż Miasto Zdrowia']);

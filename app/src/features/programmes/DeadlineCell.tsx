@@ -1,5 +1,5 @@
 import type { ItemRow } from '../../lib/contract';
-import { deadlineCell, orderText, overdue, toneOf } from '../../lib/queue';
+import { deadlineCell, overdue, startText, toneOf } from '../../lib/queue';
 
 /** The deadline, and with it the day to start for as long as there is something to prepare, or how late we are. */
 export function DeadlineCell({ row, today }: { row: ItemRow; today: string }) {
@@ -8,7 +8,7 @@ export function DeadlineCell({ row, today }: { row: ItemRow; today: string }) {
   return (
     <td className={late ? 'when danger' : 'when'}>
       {deadlineCell(row, today)}
-      {(late || ahead) && <span className={`meta ${toneOf(row, today)}`}>{orderText(row, today)}</span>}
+      {(late || ahead) && <span className={`meta ${toneOf(row, today)}`}>{startText(row, today)}</span>}
     </td>
   );
 }
