@@ -86,6 +86,45 @@ test('what came of a decision stays above the card, which does not jump up when 
   expect(await place()).toBe(before);
 });
 
+test('the next programme stands in its place from the beginning, not only once the answer has come', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // it is measured before it would have come to rest
+  await page.route('**/rest/v1/rpc/decide*', async (route) => { await page.waitForTimeout(700); await route.fulfill({ json: 1 }); });
+  await signIn(page, 'member', '#/kih/decyzje');
+  await queueRows(page).first().tap();
+  const first = await title(page).innerText();
+  await press(page, 'Nie');
+  await press(page, 'Za dużo pracy za tę kwotę');
+  await expect(title(page)).not.toHaveText(first);
+  const place = async () => (await title(page).boundingBox())?.y;
+  const before = await place();
+  await expect(message(page)).toContainText(`${first}: nie dla nas, za dużo pracy`);
+  expect(await place()).toBe(before);
+});
+
+test('what Claude thinks stands in one line on every phone, and nothing in it covers the rest', async ({ page }) => {
+  await page.route('**/rest/v1/rpc/items*', async (route) => {
+    const response = await route.fetch(), rows = await response.json() as { assessment: string }[];
+    await route.fulfill({ response, json: rows.map((row) => ({ ...row, assessment: 'do sprawdzenia' })) });
+  });
+  await signIn(page, 'member', '#/kih/decyzje/OPP-8022-K');
+  await expect(card(page).getByText('do sprawdzenia')).toBeVisible();
+  for (const width of [360, 375, 390, 393, 402, 412, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    const parts = await card(page).locator('.rating dd').evaluateAll((all) => all.map((part) => {
+      const text = document.createRange();
+      text.selectNodeContents(part);
+      const { left, right, top } = text.getBoundingClientRect();
+      return { left, right, top };
+    }));
+    expect(parts).toHaveLength(4);
+    parts.slice(1).forEach((part, i) => {
+      expect(part.left - (parts[i]?.right ?? 0), `${width} px, mark ${i + 1}`).toBeGreaterThan(5);
+      expect(Math.abs(part.top - (parts[0]?.top ?? 0)), `${width} px, mark ${i + 1}`).toBeLessThan(8);
+    });
+    expect(parts.at(-1)?.right, `${width} px`).toBeLessThanOrEqual(width - 15);
+  }
+});
+
 test('a button does not look chosen because it has been tapped', async ({ page }) => {
   await page.route('**/rest/v1/rpc/decide*', (route) => route.abort());
   await signIn(page, 'member', '#/kih/programy/OPP-8022-K');

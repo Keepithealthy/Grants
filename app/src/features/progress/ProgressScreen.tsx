@@ -32,7 +32,7 @@ export function ProgressScreen(props: ScreenProps) {
               </tr>
               {some.map((row) => (
                 <ProgrammeRow key={row.key} row={row} current={row.key === route.key} onOpen={() => go({ key: row.key })}
-                              below={[row.operator, row.submitted_on && `złożone ${formatDayYear(row.submitted_on)}`].filter(Boolean).join(', ')}>
+                              below={[row.submitted_on && `złożone ${formatDayYear(row.submitted_on)}`, row.operator].filter(Boolean).join(', ')}>
                   <td><LeadSelect project={route.project} row={row} isOwner={isOwner} /></td>
                   <td><StageSelect row={row} isOwner={isOwner} label={`Etap: ${row.title}`} /></td>
                   <DeadlineCell row={row} today={today} />

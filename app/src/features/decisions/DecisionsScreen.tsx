@@ -125,6 +125,11 @@ export function DecisionsScreen(props: ScreenProps) {
       <h2 id={EMPTY_TITLE} tabIndex={-1}>{title}</h2>
       {done.length > 0 && <p><b>Dziś ocenione: {done.length}</b><br />{sums.map(([what, n]) => `${what} ${n}`.replaceAll(' ', '\u00a0')).join(', ')}</p>}
       <p>{why}</p>
+      {isOwner && tab !== 'zgoda' && count('zgoda') > 0 && (
+        <p className="ways">
+          <button type="button" className="button" onClick={() => { moved.current = true; choose('zgoda'); }}>Czekają na Twoją zgodę: {count('zgoda')}</button>
+        </p>
+      )}
     </div>
   );
   return (

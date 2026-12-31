@@ -226,9 +226,11 @@
       /* Somebody waits for this very person */
       &.mine b { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--warn-soft); color: var(--warn); font-weight: 600; line-height: 18px; text-align: center; }
 
-      /* The next one is not one of the others. Said after this one, so that in a new line that one starts where all lines do */
-      &:has(+ .apart) { position: relative; margin-right: 15px; }
-      &:has(+ .apart)::after { content: ""; position: absolute; inset: 6px -9px 6px auto; width: 1px; background: var(--line-strong); }
+      /* Not one of the others. The room before it belongs to the one before, so that in a new line it starts where all lines do,
+         and there the line on its left is cut off */
+      &:has(+ .apart) { margin-right: 15px; }
+      &.apart { position: relative; }
+      &.apart::before { content: ""; position: absolute; inset: 6px auto 6px -9px; width: 1px; background: var(--line-strong); }
     }
   }
 

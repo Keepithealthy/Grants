@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { menu, message, panel, signIn } from './helpers';
+import { inDays, menu, message, panel, signIn } from './helpers';
 
 type Row = { key: string; state: string; status: string; deadline_on: string | null; start_by: string | null; call_state: string };
 /** The same programmes, with some of their dates changed on the way to the app. */
@@ -10,7 +10,6 @@ async function withDates(page: Page, changes: Record<string, Partial<Row>>) {
     await route.fulfill({ response, json: rows.map((row) => ({ ...row, ...changes[row.key] })) });
   });
 }
-const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 test('the next ninety days: what we take, what waits, and what has no date', async ({ page }) => {
   await signIn(page, 'member', '#/kih/terminy');

@@ -34,7 +34,7 @@ export function ProgrammesScreen(props: ScreenProps) {
   const [text, setText] = useDraft(`${route.project} szukaj`);
   const [kind, setKind] = useDraft(`${route.project} rodzaj`);
   const [chosen, setChosen] = useDraft(`${route.project} stan`);
-  const state = chosen as State | '', filter: Filter = { text, state, kind };
+  const state = chosen as State | '', filter: Filter = { text, state, kind }, refused = state === 'odrzucone_claude';
   /** What the person saw when they ticked it. A row that has changed since is not ticked any more. */
   const [ticks, setTicks] = useState<ReadonlyMap<string, Seen>>(new Map());
   const last = useRef<string>(null);
@@ -94,7 +94,7 @@ export function ProgrammesScreen(props: ScreenProps) {
         </div>
       )}
       {found.length > 0 && (
-        <table className="programmes">
+        <table className={refused ? 'programmes refused' : 'programmes'}>
           <thead>
             <tr>
               <th>
@@ -104,7 +104,7 @@ export function ProgrammesScreen(props: ScreenProps) {
                          checked={free.length > 0 && freeTicked === free.length} onChange={(e) => tick(free, e.target.checked)} />
                 </label>
               </th>
-              <th>Program</th><th>Rodzaj i kwota</th><th>Termin</th><th>Stan</th>
+              <th>Program</th><th>Rodzaj i kwota</th><th>Termin</th><th>{refused ? 'Powód' : 'Stan'}</th>
             </tr>
           </thead>
           <tbody>
@@ -139,11 +139,14 @@ export function ProgrammesScreen(props: ScreenProps) {
   );
 }
 
+/** What may be cut after its second line is there whole for whoever points at it. */
+const LongCell = ({ children }: { children: string }) => <td className="meta" title={children}><span className="clamp">{children}</span></td>;
+
 interface LineProps { row: ItemRow; today: string; current: boolean; ticked: boolean; onTick: (on: boolean, shift: boolean) => void; onOpen: () => void }
 
 function Line({ row, today, current, ticked, onTick, onOpen }: LineProps) {
   const what = [row.kind && capital(row.kind), row.item_type === 'program' && amount(row)].filter(Boolean).join(', ');
-  const [state, note] = stateText(row).split(', ');
+  const [state, ...notes] = stateText(row).split(', '), note = notes.join(', ');
   return (
     <ProgrammeRow row={row} below={row.operator ?? ''} current={current} ticked={ticked} onOpen={onOpen} before={(
       <td>
@@ -153,12 +156,14 @@ function Line({ row, today, current, ticked, onTick, onOpen }: LineProps) {
         </label>
       </td>
     )}>
-      <td className="meta" title={what}><span className="clamp">{what}</span></td>
+      <LongCell>{what}</LongCell>
       <DeadlineCell row={row} today={today} />
-      <td>
-        <span className={`state ${row.state ? MARKS[row.state] : ''}`}>{state}{note && <span className="vh">, </span>}</span>
-        {note && <span className="meta">{note}</span>}
-      </td>
+      {row.state === 'odrzucone_claude' ? <LongCell>{capital(row.blocker ?? row.why ?? '')}</LongCell> : (
+        <td>
+          <span className={`state ${row.state ? MARKS[row.state] : ''}`}>{state}{note && <span className="vh">, </span>}</span>
+          {note && <span className="meta">{note}</span>}
+        </td>
+      )}
     </ProgrammeRow>
   );
 }

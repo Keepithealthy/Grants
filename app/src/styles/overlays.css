@@ -266,6 +266,13 @@
 
     .toast button { height: var(--control); padding: 0 12px; }
     .skeleton .card { display: none; }
+
+    /* The name on one line and what came of it on the next: always as high as before there was anything to say */
+    .panel-bar .toast p:not(.failed) {
+      height: calc(var(--control) + 14px);
+      > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      b { display: block; overflow: hidden; text-overflow: ellipsis; }
+    }
   }
 
   @keyframes appear { from { opacity: 0; } }

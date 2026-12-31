@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ItemRow } from './contract';
 import {
   GROUP_PL, about, amount, answeredOn, byDeadline, byStart, checkedText, daysBetween, deadlineCell, deadlineLong, deadlineShort, decisionText, find, fold, formatDay, formatDayYear,
-  gaps, groupOf, kinds, openingText, overdue, parseDate, programmes, queue, scores, sentences, similar, startText, stateText, toneOf, warsawToday,
+  gaps, glue, groupOf, kinds, openingText, overdue, parseDate, programmes, queue, scores, sentences, similar, startText, stateText, toneOf, warsawToday,
   workdays,
 } from './queue';
 
@@ -43,6 +43,16 @@ describe('dates', () => {
   });
 });
 
+describe('the end of a line', () => {
+  it('never comes after a number, or after a word of one letter', () => {
+    const joined = (text: string) => glue(text).replaceAll('\u00a0', '_');
+    expect(joined('do 8 633 000 zł, w tym 3 tys. gotówki')).toBe('do 8_633_000_zł, w_tym 3_tys._gotówki');
+    expect(joined('1,5 mln EUR (z czego 150 tys. EUR) i 60% kosztów')).toBe('1,5_mln_EUR (z_czego 150_tys._EUR) i_60% kosztów');
+    expect(joined('A także 8 dni i 12 osób')).toBe('A_także 8_dni i_12_osób');
+    expect(joined('Do 31.12.2027 r. albo przez 3 lata')).toBe('Do 31.12.2027_r. albo przez 3_lata');
+  });
+});
+
 describe('search', () => {
   it('ignores diacritics and letter case', () => {
     expect(fold('Złożone')).toBe('zlozone');
@@ -57,6 +67,7 @@ describe('what a row says', () => {
     ['start today', { deadline_on: '2027-01-24', effort_days: 10, start_by: '2027-01-10' }, 'tydzien', 'warn', '14 dni', 'zacząć dziś'],
     ['start in seven days', { deadline_on: '2027-01-31', effort_days: 10, start_by: '2027-01-17' }, 'tydzien', 'warn', '21 dni', 'zacząć do 17 sty'],
     ['start in eight days', { deadline_on: '2027-02-01', effort_days: 10, start_by: '2027-01-18' }, 'miesiac', '', '22 dni', 'zacząć do 18 sty'],
+    ['start in a year', { deadline_on: '2028-01-04', effort_days: 3, start_by: '2027-12-30' }, 'pozniej', '', '359 dni', 'zacząć do 30 gru 2027'],
     ['start in thirty days', { deadline_on: '2027-02-23', effort_days: 10, start_by: '2027-02-09' }, 'miesiac', '', '44 dni', 'zacząć do 9 lut'],
     ['start in thirty-one days', { deadline_on: '2027-02-24', effort_days: 10, start_by: '2027-02-10' }, 'pozniej', '', '45 dni', 'zacząć do 10 lut'],
     ['tomorrow, effort unknown', { deadline_on: '2027-01-11' }, 'tydzien', '', '1 dzień', 'nakład nieznany'],
@@ -130,6 +141,8 @@ describe('what a row says', () => {
     const cell = (given: Partial<ItemRow>) => deadlineCell(row(given), today);
     expect(cell({ deadline_on: '2027-02-24' })).toBe('24 lut, za 45 dni');
     expect(cell({ deadline_on: '2027-01-10' })).toBe('10 sty, dziś');
+    expect(cell({ deadline_on: '2027-10-01' })).toBe('1 paź, za 264 dni');
+    expect(cell({ deadline_on: '2027-12-31' }), 'without its year it would be a day of last month').toBe('31 gru 2027');
     expect(cell({ deadline_on: '2027-01-09' })).toBe('minął 9 sty');
     expect(cell({ deadline_on: '2026-12-20' })).toBe('minął 20 gru');
     expect(cell({ deadline_on: '2025-03-12' })).toBe('minął 12 mar 2025');
@@ -205,6 +218,7 @@ describe('what the card lists', () => {
   it('names the state the way each list needs it', () => {
     expect(stateText(row({ state: 'obserwujemy', status: 'obserwuje', decided_at: null }))).toBe('Obserwujemy, wstępnie Claude');
     expect(stateText(row({ state: 'obserwujemy', status: 'obserwuje', decided_at: '2027-01-01T10:00:00Z' }))).toBe('Obserwujemy');
+    expect(stateText(row({ state: 'nie_dla_nas', status: 'nie', reason: 'Inny region' }))).toBe('Nie dla nas, inny region');
     expect(stateText(row({ state: 'zakonczone', status: 'przyznane' }))).toBe('Przyznane');
     expect(stateText(row({ item_type: 'zgloszenie', state: 'zakonczone', status: 'wyjasnic' }))).toBe('Wynik nieznany');
     expect(stateText(row({ item_type: 'zgloszenie', state: 'w_toku', status: 'zlozone' }))).toBe('Złożone');
@@ -255,6 +269,12 @@ describe('looking for a programme', () => {
     expect(keys('centrum łódzkie')).toEqual(['lodz']);
     expect(keys('  ')).toEqual(['lodz', 'run', 'app', 'past']);
     expect(keys('nic takiego')).toEqual([]);
+  });
+
+  it('names first what somebody still looks after, unless the whole name of another one has been typed', () => {
+    const some = [row({ key: 'cl', title: 'Ulga IP', state: 'odrzucone_claude' }), row({ key: 'ours', title: 'Ulga na badania i rozwój' })];
+    expect(similar(some, 'ulga').map((r) => r.key)).toEqual(['ours', 'cl']);
+    expect(similar([...some, row({ key: 'more', title: 'Ulga na IP' })], 'ulga ip').map((r) => r.key)).toEqual(['cl', 'more']);
   });
 
   it('knows what somebody is about to add a second time, from its first letters to its whole name with more words around it', () => {

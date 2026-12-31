@@ -37,7 +37,8 @@ kliknięcie „Decyzje" prowadzi na początek kolejki.
 
 Odpowiadasz na dwa pytania: „Dla nas?" i „Warto?". Odpowiedź, która jeszcze o coś pyta (powód, pytanie, kto prowadzi),
 cofniesz, naciskając ją drugi raz. „Nie wiem" przekazuje pytanie Claude'owi. Po decyzji od razu otwiera się następny
-program, a gdy kolejka się skończy, widać, ile czego dziś wybrano. Opinie widzi każdy, kto ma dostęp do projektu.
+program, a gdy kolejka się skończy, widać, ile czego dziś wybrano, a Ty przejdziesz stąd do propozycji, które czekają na
+Twoją zgodę. Opinie widzi każdy, kto ma dostęp do projektu.
 
 **Terminy.** Najbliższe 90 dni. Pasek to czas na przygotowanie, kreska to termin naboru, a jego data stoi obok nazwy. Na górze
 to, co bierzemy, a termin już minął. Pod „W toku" napis „Bez terminu" liczy zgłoszenia, które przygotowujemy, a nikt nie wpisał
@@ -50,8 +51,9 @@ pojawia się czerwona liczba. Program z wynikiem znika stąd i jest w Programach
 
 **Programy.** Wszystkie programy i nasze zgłoszenia, z wyszukiwarką, także bez polskich liter. Gdy nic nie pasuje,
 aplikacja podpowiada, w jakim stanie jest to, czego szukasz. Na telefonie stan wybiera się z listy. Można zaznaczyć kilka
-i odrzucić je jednym powodem; przy więcej niż dwudziestu aplikacja prosi o drugie kliknięcie. „Odrzucone przez Claude"
-pokazuje to, co Claude odrzucił wstępnie: przywróć, co odrzucił za szybko, resztę potwierdź.
+i odrzucić je jednym powodem; przy więcej niż dwudziestu aplikacja prosi o drugie kliknięcie. „Cofnij" przywraca też
+zaznaczenie, więc przy pomyłce wybierasz tylko inny powód. „Odrzucone przez Claude" pokazuje to, co Claude odrzucił wstępnie,
+z powodem przy każdym programie: przywróć, co odrzucił za szybko, resztę potwierdź.
 
 **Dodaj program.** Wystarczy nazwa. Podczas pisania widać podobne programy, które już są na liście, a kliknięcie otwiera
 kartę. Drugi raz ten sam program doda się dopiero po naciśnięciu „Dodaj mimo to". Zaraz po dodaniu można go wycofać

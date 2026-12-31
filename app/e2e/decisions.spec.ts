@@ -70,6 +70,18 @@ test('the last one decided: the queue says that it is done, and how much was don
   await expect(page.getByText('obserwujemy 1')).toBeVisible();
 });
 
+test('an emptied queue leads the owner on to what still waits for them', async ({ page }) => {
+  await page.route('**/rest/v1/rpc/items*', async (route) => {
+    const response = await route.fetch(), rows = await response.json() as { state: string | null }[];
+    await route.fulfill({ response, json: rows.filter((row) => row.state !== 'ocena') });
+  });
+  await signIn(page, 'owner', '#/kih/decyzje');
+  await expect(page.getByRole('heading', { name: 'Wszystko ocenione' })).toBeVisible();
+  await page.getByRole('button', { name: /^Czekają na Twoją zgodę: \d+$/ }).click();
+  await expect(tab(page, 'Twoja zgoda')).toHaveAttribute('aria-pressed', 'true');
+  await expect(title(page)).toBeFocused();
+});
+
 test.describe('card', () => {
   test('shows everything needed to decide', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8001-K');

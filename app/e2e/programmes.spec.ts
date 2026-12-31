@@ -51,6 +51,19 @@ test.describe('searching', () => {
     await expect(tick(page, 'Naukowiec w Firmie')).toBeChecked();
   });
 
+  for (const view of ['programy', 'w-toku']) {
+    test(`a long name can be read to its end in ${view}`, async ({ page }) => {
+      const long = 'Wdrożenie rozwiązań cyfrowych w ochronie zdrowia, III nabór';
+      await page.route('**/rest/v1/rpc/items*', async (route) => {
+        const response = await route.fetch(), rows = await response.json() as { title: string }[];
+        await route.fulfill({ response, json: rows.map((row) => ({ ...row, title: long })) });
+      });
+      await signIn(page, 'member', `#/kih/${view}`);
+      await expect(names(page).first()).toHaveText(long);
+      expect(await names(page).evaluateAll((all) => all.filter((name) => name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight).length)).toBe(0);
+    });
+  }
+
   test('puts what can still be filed first and what has passed last', async ({ page }) => {
     await signIn(page, 'member', '#/kih/programy');
     await expect(names(page).first()).toHaveText('Akcelerator HealthHub Zima');
@@ -189,6 +202,16 @@ for (const width of [1440, 1280, 1024, 768]) {
   });
 }
 
+test('a tablet gives the reason more room than the kind, and all of them begin in one place', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await signIn(page, 'member', '#/kih/programy');
+  await state(page, 'Odrzucone przez Claude').click();
+  const width = async (text: string) => (await line(page, 'Inkubator Podgórze Start').locator('td', { hasText: text }).boundingBox())?.width ?? 0;
+  expect(await width('Siedziba i praca na Podkarpaciu')).toBeGreaterThan(await width('do 100 tys. zł'));
+  const starts = await page.locator('tbody td:nth-child(3)').evaluateAll((all) => all.map((cell) => cell.getBoundingClientRect().left));
+  expect(new Set(starts).size).toBe(1);
+});
+
 test.describe('deciding many at once', () => {
   test('one reason for three, one Cofnij for all of them', async ({ page }) => {
     await signIn(page, 'member', '#/kih/programy');
@@ -204,7 +227,7 @@ test.describe('deciding many at once', () => {
     await message(page).getByRole('button', { name: 'Cofnij' }).click();
     await expect(message(page)).toContainText('3 programy: cofnięto');
     for (const name of three) await expect(line(page, name)).toContainText('Do oceny');
-    await expect(page.getByText('Zaznaczone:')).toHaveCount(0);
+    await expect(page.getByText('Zaznaczone: 3'), 'whoever chose the wrong reason has only the reason to choose again').toBeVisible();
   });
 
   test('what Claude turned down can be brought back together, or confirmed', async ({ page }) => {
@@ -213,6 +236,8 @@ test.describe('deciding many at once', () => {
     await tick(page, 'Zielona Energia dla Wsi').check();
     await tick(page, 'Inkubator Podgórze Start').check();
     await expect(page.getByLabel('Powód')).toHaveCount(0);
+    await expect(page.getByRole('columnheader').last()).toHaveText('Powód');
+    await expect(line(page, 'Inkubator Podgórze Start'), 'nobody has to open it to learn why').toContainText('Siedziba i praca na Podkarpaciu');
     await page.getByRole('button', { name: 'Przywróć do oceny' }).click();
     await expect(message(page)).toContainText('2 programy: z powrotem do oceny');
     await expect(tick(page, 'Zielona Energia dla Wsi')).toHaveCount(0);

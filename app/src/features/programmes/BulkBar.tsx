@@ -30,8 +30,8 @@ export function BulkBar({ ticked, hidden, state, onClear }: BulkBarProps) {
 
   async function save(to: To, extra?: Extra) {
     const elsewhere = goneOn();
-    if (await decide(ticked, to, extra)) onClear();
-    else setAsked(elsewhere() ? null : { to, extra, closed: true });
+    // Once saved they are not ticked any more by themselves, and are again as soon as Cofnij has brought them back.
+    if (!await decide(ticked, to, extra)) setAsked(elsewhere() ? null : { to, extra, closed: true });
   }
   const button = (text: string, to: To, extra?: Extra, off = false) => (
     <Press locked={pending} off={off} autoFocus={asked?.to === to}

@@ -5,6 +5,7 @@ import type { DefaultOptions, QueryClient, QueryKey, UseMutationResult, UseQuery
 import { api, unanswered } from '../lib/api';
 import type { ApiError } from '../lib/api';
 import type { DecideArgs, DecideTo, HistoryRow, ItemRow, PersonRow, ProjectCode } from '../lib/contract';
+import { glue } from '../lib/queue';
 
 /**
  * `always`: without it a decision made without a connection waits in silence and is sent when the connection is back,
@@ -51,11 +52,19 @@ async function readAfter<T>(client: QueryClient, sent: Promise<T>, keys: QueryKe
   return answer;
 }
 
+/** What Claude has written about a programme. */
+const PROSE = [
+  'value_text', 'contribution_text', 'state_aid_text', 'eligibility', 'consortium_text', 'obligations_text', 'deadline_note', 'why', 'blocker',
+  'next_step', 'application_note',
+] as const;
+/** Done once, when the list comes, so that no screen tears an amount in two at the end of a line. */
+const glued = (row: ItemRow): ItemRow => ({ ...row, ...Object.fromEntries(PROSE.map((name) => [name, row[name] && glue(row[name])])) });
+
 const programmesAndApplications = (rows: ItemRow[]) => rows.filter((r) => r.item_type !== 'zadanie');
 
 export function useItems(project: ProjectCode): UseQueryResult<ItemRow[], ApiError> {
   return useQuery<ItemRow[], ApiError>({
-    queryKey: itemsKey(project), queryFn: () => api.items(project), select: programmesAndApplications,
+    queryKey: itemsKey(project), queryFn: async () => (await api.items(project)).map(glued), select: programmesAndApplications,
   });
 }
 

@@ -39,7 +39,7 @@ export function CardPanel({ programme, title, go, steps, children }: CardPanelPr
         <button type="button" className="link" onClick={() => dialog.current?.close()}><BackIcon />Wróć</button>
         <span className="named ellipsis" aria-hidden="true">{title}</span>
         {/* On a phone it has a row of its own and stays there, as beside the queue: were it to go, the card would jump up. */}
-        <ToastSlot place={wide ? 'panel' : 'queue'} />
+        <ToastSlot place={wide ? 'panel' : 'queue'} waits={!wide && pending} />
         {pending && <span className="meta slow">Zapisuję…</span>}
         {steps}
       </div>

@@ -51,6 +51,13 @@ describe('reading', () => {
     expect(card.current.items.data?.map((r) => r.key)).toEqual(['A', 'B']);
   });
 
+  it('keeps amounts in one piece on every screen, and names as they were written', async () => {
+    answer = async () => ok([item('150 tys. EUR', { value_text: 'do 150 tys. EUR' })]);
+    const { result } = renderHook(() => useItems('kih'), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.[0]).toMatchObject({ title: '150 tys. EUR', value_text: 'do 150\u00a0tys.\u00a0EUR' });
+  });
+
   it('keeps the last list when a refresh fails, and does not talk about saving', async () => {
     const card = await openCard();
     answer = noConnection;

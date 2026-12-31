@@ -8,6 +8,9 @@ export const ACCOUNTS = {
 } as const;
 export type Who = keyof typeof ACCOUNTS;
 
+/** So many days from today, which begins at midnight in Warsaw and not in London. */
+export const inDays = (days: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(Date.now() + days * 86_400_000);
+
 export async function fillSignIn(page: Page, email: string) {
   await page.getByLabel('Adres e-mail').fill(email);
   await page.getByLabel('Hasło').fill('grants-local-dev');

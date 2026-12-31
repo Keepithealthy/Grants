@@ -13,6 +13,8 @@ test.describe('in progress', () => {
     await expect(line(page, 'Prototyp MedTech')).toContainText('Wysłać kosztorys do księgowości');
     await expect(line(page, 'Laboratorium Zdrowych Miast')).toContainText('Osoba z arkusza');
     await expect(line(page, 'Laboratorium Zdrowych Miast').getByRole('cell').last()).toHaveText('nie podano');
+    await expect(line(page, 'Wizytówka Innowacji').locator('.meta').first(), 'a long organiser cannot cut the date off')
+      .toHaveText(/^złożone \d{1,2} \p{L}{3} \d{4}, Izba Gospodarcza Południe$/u);
     await expect(line(page, 'Sieć Aniołów Zdrowia').getByRole('cell').nth(3), 'filed: no deadline matters any more').toHaveText('');
   });
 

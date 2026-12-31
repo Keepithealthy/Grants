@@ -39,7 +39,8 @@ Montserrat for everything, Playfair Display 700 only for a programme's name on i
 sizes: 12, 13, 15 and 21 px (12.5, 14, 15 and 21 on a phone). Weight, not size, makes the hierarchy: 400 to read, 500 to name,
 600 for headings and the figures that decide. Digits are of one width only where they stand under one another or change while
 somebody looks: lists, counts, dates in a column. Words side by side stand on one baseline, whatever their size. Running text
-stays under 72 characters a line.
+stays under 72 characters a line. In what Claude writes no line ends with a number torn from what it counts, or with a word of
+one letter.
 
 ## Size and space
 
@@ -72,7 +73,9 @@ of them waits out of sight. Where scrollbars take up room, that room is always k
 5. **Opinions and history.**
 
 A row of the queue says in two lines what is needed to choose the next one: the name and the days left, then the kind with
-the amount and the day the work has to start.
+the amount and the day the work has to start. A day more than 300 days away has its year. In Programy and W toku a long name
+takes a second line instead of being cut: it is what one looks for there. What Claude turned down says why, not in what state it
+is: that would be the same in every row.
 
 ## Motion
 
@@ -90,11 +93,12 @@ closing the gap after a decision or a message, 260 for a panel or window. Only `
 - One press is one answer: the second half of a double click is not a press, and what decides at one press about a proposal
   that has just come up by itself waits 0.4 s.
 - While something is being saved its button dims but keeps its place and its focus. Rows, counts and messages never shift what is
-  about to be pressed.
-- A list keeps its filter, ticks and scroll position when a card is closed. *Decyzje* opened again goes on with the programme
-  last open; pressed once more, it starts from the top.
+  about to be pressed or read: on a phone the strip for the message is there from the moment the next programme comes.
+- A list keeps its filter, ticks and scroll position when a card is closed, and *Cofnij* brings the ticks back as well: often
+  only the reason was wrong. *Decyzje* opened again goes on with the programme last open; pressed once more, it starts from the top.
 - What cannot be saved is said while it is typed, and nothing typed is cut off.
-- An emptied queue says what the day's decisions came to. A search that finds nothing says where else it would.
+- An emptied queue says what the day's decisions came to, and leads the owner on to the proposals that wait for them. A search
+  that finds nothing says where else it would.
 - *Dodaj program* names similar programmes while somebody types.
 
 ## Keyboard and touch

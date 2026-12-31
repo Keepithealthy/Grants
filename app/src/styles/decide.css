@@ -75,11 +75,10 @@
     display: flex;
     flex-direction: column;
     overflow: auto;
-    /* Where scrollbars take up room, a longer card is not narrower than a shorter one, and the dock's line goes to the end */
-    scrollbar-gutter: stable;
-    background: linear-gradient(var(--canvas) calc(var(--bar) - 1px), var(--line) 0 var(--bar), var(--surface) 0);
+    scrollbar-gutter: stable; /* where scrollbars take up room, a longer card is not narrower than a shorter one */
     scroll-padding-top: 60px;
     container-type: inline-size;
+    background: var(--surface);
   }
 
   .card-head {
@@ -275,6 +274,7 @@
     padding: var(--head) var(--side) calc(var(--head) - 1px);
     border-bottom: 1px solid var(--line);
     background: var(--canvas);
+    box-shadow: 20px -1px var(--canvas), 20px 0 var(--line); /* to the edge, over the room kept for the scrollbar */
 
     /* Never more than its line: an opinion is read after the buttons are there, and they must not move */
     .proposal { flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -424,12 +424,15 @@
       dl:first-child { order: -1; }
       > div + div > dl { margin-top: -18px; }
     }
-
-    .rating { grid-template: auto auto / repeat(4, auto); grid-auto-flow: column; justify-content: space-between; dt { font-size: var(--text-s); } }
   }
-  @container (max-width: 389px) { .rating i { --step: 9px; } }
+
+  /* What Claude thinks in one line: on a smaller phone the marks are shorter, never one over another */
+  @container (min-width: 340px) and (max-width: 649px) {
+    .rating { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; > div { display: block; } dt { font-size: var(--text-s); } }
+  }
+  @container (max-width: 411px) { .rating i { --step: 9px; } }
+  @container (max-width: 373px) { .rating { i { --step: 8px; } dd { gap: 6px; } } }
   @container (max-width: 339px) {
-    .rating { grid-template: repeat(4, auto) / auto auto; justify-content: start; column-gap: 44px; }
     .ask { flex-wrap: wrap; gap: 2px; > span { width: 100%; } }
   }
 
@@ -451,7 +454,7 @@
     .group { top: var(--bar); margin: 0; padding-inline: 16px; }
     .row { padding-inline: 16px; background: var(--surface); }
 
-    .card { --side: 16px; --name: 112px; background: var(--surface); scroll-padding: 0 0 72px; }
+    .card { --side: 16px; --name: 112px; scroll-padding: 0 0 72px; }
     .card-head { padding-top: 16px; grid-template-columns: minmax(0, 1fr); }
     .links .link { min-height: var(--control); }
     .card-body { padding-top: 6px; }

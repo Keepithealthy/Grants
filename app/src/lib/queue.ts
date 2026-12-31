@@ -25,6 +25,10 @@ export function formatDayYear(value: string | null | undefined): string {
   return p ? `${p.d} ${MONTHS_SHORT_PL[p.m - 1]} ${p.y}` : '';
 }
 
+/** A day so far ahead that without its year it would be taken for one that has just passed. */
+const FAR = 300;
+const dayAhead = (day: string, today: string) => ((daysBetween(today, day) ?? 0) > FAR ? formatDayYear(day) : formatDay(day));
+
 export function daysBetween(from: string, to: string): number | null {
   const a = parseDate(from), b = parseDate(to);
   if (!a || !b) return null;
@@ -147,7 +151,8 @@ export function deadlineShort(row: ItemRow, today: string): string {
 export function deadlineCell(row: ItemRow, today: string): string {
   const days = daysLeft(row, today);
   if (days === null || closed(row, today)) return deadlineShort(row, today);
-  return days < 0 ? `minął ${dayPassed(row.deadline_on ?? '', today)}` : `${formatDay(row.deadline_on)}, ${inDays(days)}`;
+  if (days < 0) return `minął ${dayPassed(row.deadline_on ?? '', today)}`;
+  return days > FAR ? formatDayYear(row.deadline_on) : `${formatDay(row.deadline_on)}, ${inDays(days)}`;
 }
 
 /** For the card: the whole date, how far it is, and the one before it when the operator moved it. */
@@ -169,7 +174,7 @@ export function startText(row: ItemRow, today: string): string {
   if (row.status === 'zlozone') return 'złożone';
   if (row.effort_days === null) return 'nakład nieznany';
   if (days === null) return `${workdays(row.effort_days)} pracy`;
-  return days < 0 ? 'za mało czasu' : days === 0 ? 'zacząć dziś' : `zacząć do ${formatDay(row.start_by)}`;
+  return days < 0 ? 'za mało czasu' : days === 0 ? 'zacząć dziś' : `zacząć do ${dayAhead(row.start_by ?? '', today)}`;
 }
 
 /** A call that cannot be applied to yet. */
@@ -210,6 +215,14 @@ export function queue(rows: ItemRow[], state: State, today: string): { group: Gr
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** Lower-cases a first letter for the middle of a sentence, but leaves an abbreviation such as TRL or B+R alone. */
 export const inline = (text: string) => (/^\p{Lu}[\p{Lu}\d+&]/u.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
+
+/**
+ * Keeps on one line what is read as one thing: a number with what comes after it, "8 633 000 zł" or "3 lata", and a word of
+ * one letter with the next one. In Polish neither ends a line.
+ */
+export const glue = (text: string): string => text
+  .replace(/(?<=\d|tys\.|mln|mld) (?=[\p{L}\d])/gu, '\u00a0')
+  .replace(/(?<=(?:^|[\s(])[aiouwz]) /giu, '\u00a0');
 
 const pieces = (text: string | null, separator: string | RegExp) => (text ?? '').split(separator)
   .map((part) => capital(part.trim().replace(/\.$/, ''))).filter(Boolean);
@@ -292,10 +305,11 @@ export function decisionText(to: Status | null, detail: string | null, from: Sta
   }
 }
 
-/** The state for the full list: with the result, and with a note when only Claude has looked at the programme. */
+/** The state for the full list: with the result, why it is not for us, or a note when only Claude has looked at it. */
 export function stateText(row: ItemRow): string {
   if (row.item_type === 'zgloszenie' || row.state === 'zakonczone') return resultText(row.status);
   if (row.state === 'obserwujemy' && !row.decided_at) return 'Obserwujemy, wstępnie Claude';
+  if (row.state === 'nie_dla_nas' && row.reason) return decisionText('nie', row.reason);
   return row.state ? STATE_PL[row.state] : '';
 }
 
@@ -316,15 +330,17 @@ const wordsOf = (text: string) => fold(text).split(/[^\p{L}\d]+/u).filter(Boolea
 
 /**
  * What may be the same as something somebody is typing in, whatever its state: its name has all the words typed so far, or
- * all the words of its name have been typed. The shortest name first, because it has the least that was not typed.
+ * all the words of its name have been typed. The shortest name first, because it has the least that was not typed; what
+ * Claude turned down only after what somebody still looks after, unless its whole name is there.
  */
 export function similar(rows: ItemRow[], title: string): ItemRow[] {
   const typed = wordsOf(title);
   if (typed.join('').length < 3) return [];
-  return rows.filter((r) => {
-    const name = r.item_type === 'zadanie' ? [] : wordsOf(r.title);
-    return typed.every((word) => name.some((w) => w.startsWith(word))) || (name.length > 1 && name.every((word) => typed.includes(word)));
-  }).sort((a, b) => a.title.length - b.title.length);
+  const whole = (name: string[]) => name.length > 1 && name.every((word) => typed.includes(word));
+  const begun = (name: string[]) => typed.every((word) => name.some((w) => w.startsWith(word)));
+  const later = (r: ItemRow) => Number(r.state === 'odrzucone_claude' && !whole(wordsOf(r.title)));
+  return rows.filter((r) => r.item_type !== 'zadanie' && (whole(wordsOf(r.title)) || begun(wordsOf(r.title))))
+    .sort((a, b) => later(a) - later(b) || a.title.length - b.title.length);
 }
 
 /** Every kind the list can show in this state, once: the import writes some with a small letter. */

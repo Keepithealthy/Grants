@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { card, field, message, signIn, title } from './helpers';
+import { card, field, inDays, message, signIn, title } from './helpers';
 
 const form = (page: Page) => page.getByRole('dialog', { name: 'Dodaj program' });
 async function open(page: Page) {
   await page.getByRole('button', { name: 'Dodaj program' }).click();
   await expect(form(page).getByLabel('Nazwa')).toBeFocused();
 }
-const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 test('a name, a link and a date are enough; it opens in the queue', async ({ page }) => {
   await signIn(page, 'member', '#/kih/programy');
@@ -123,7 +122,7 @@ test('one we already know is named with its state, can be opened or added anyway
   await open(page);
   await form(page).getByLabel('Nazwa').fill('Eksport usług medycznych');
   await form(page).getByRole('button', { name: 'Dodaj', exact: true }).click();
-  await expect(form(page).getByRole('alert')).toContainText('Ten program już jest na liście: Eksport Usług Medycznych, nie dla nas.');
+  await expect(form(page).getByRole('alert')).toContainText('Ten program już jest na liście: Eksport Usług Medycznych, nie dla nas, nie spełniamy warunków.');
   await expect(form(page).getByRole('button', { name: 'Dodaj', exact: true })).toHaveCount(0);
   await expect(form(page).getByRole('button', { name: 'Otwórz' })).toBeFocused();
   await form(page).getByRole('button', { name: 'Otwórz' }).click();

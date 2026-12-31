@@ -93,8 +93,11 @@ export function useToast(): ToastApi {
   return value;
 }
 
-/** Always in the page, also when empty: a screen reader announces only changes in a region it already knows. */
-export function ToastSlot({ place }: { place: Place }) {
+/**
+ * Always in the page, also when empty: a screen reader announces only changes in a region it already knows. While it `waits`
+ * for what will come of a decision it takes up as much room as that will, so that nothing moves when it comes.
+ */
+export function ToastSlot({ place, waits: kept = false }: { place: Place; waits?: boolean }) {
   const shown = useContext(Shown);
   if (!shown) throw new Error('ToastSlot poza ToastProvider');
   const { messages, slot, enter, close, undo } = shown;
@@ -113,9 +116,9 @@ export function ToastSlot({ place }: { place: Place }) {
 
   return (
     <div role="status" className={`${place}-says`}>
-      {here && (
+      {(here || kept) && (
         <div className="toast" onFocus={hold} onBlur={release} onMouseEnter={hold} onMouseLeave={release}>
-          {messages.map((m) => (
+          {here ? messages.map((m) => (
             <p key={m.id} className={m.failed ? 'failed' : undefined}>
               {m.failed ? <AlertIcon /> : <CheckIcon />}
               <span>{m.title && <b>{m.title}: </b>}{m.text}</span>
@@ -127,7 +130,7 @@ export function ToastSlot({ place }: { place: Place }) {
               {m.open && <button type="button" onClick={() => { close(); m.open?.(); }}>Otwórz</button>}
               {lasting && m === messages.at(-1) && <button type="button" onClick={close}>Zamknij</button>}
             </p>
-          ))}
+          )) : <p />}
         </div>
       )}
     </div>
