@@ -27,6 +27,9 @@ export const BackIcon = icon(<path d="m12 19-7-7 7-7M19 12H5" />);
 export const UpIcon = icon(<path d="m18 15-6-6-6 6" />);
 export const DownIcon = icon(<path d="m6 9 6 6 6-6" />);
 export const MoreIcon = icon(<path d="m7 15 5 5 5-5M7 9l5-5 5 5" />);
+export const PeopleIcon = icon(<>
+  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" /><circle cx="9" cy="7" r="4" />
+</>);
 export const LeaveIcon = icon(<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />);
 export const KeyboardIcon = icon(<><rect width="20" height="14" x="2" y="5" rx="2" /><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 15h8" /></>);
 export const SearchIcon = icon(<><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>);

@@ -1,6 +1,6 @@
 import { devices, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { answer, bar, card, inReach, line, menu, message, panel, press, queueRows, rowOf, signIn, signOut, tab, title } from './helpers';
+import { ACCOUNTS, access, answer, bar, card, inReach, line, menu, message, openAccess, panel, personRow, press, queueRows, rowOf, signIn, signOut, tab, title } from './helpers';
 
 const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['iPhone 14'];
 test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
@@ -46,6 +46,18 @@ test('the buttons and the name stay in reach while a long card scrolls', async (
   await expect(yes).toBeInViewport({ ratio: 1 });
   await expect(page.getByLabel('Twoja opinia')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.named')).toHaveCSS('opacity', '1');
+});
+
+test('who sees what: a tick says which project it is, and nothing is out of reach', async ({ page }) => {
+  await signIn(page, 'owner', '#/kih/programy');
+  await openAccess(page);
+  for (const project of ['KIH i Dr Kiwi', 'Projekt senioralny']) {
+    const tick = personRow(page, ACCOUNTS.member.name).getByText(project, { exact: true });
+    await expect(tick).toBeInViewport({ ratio: 1 });
+    expect((await tick.locator('xpath=..').boundingBox())?.height).toBeGreaterThanOrEqual(38);
+  }
+  await inReach(access(page));
+  expect(await access(page).evaluate((window) => window.scrollWidth <= window.clientWidth)).toBe(true);
 });
 
 test('a double tap opens the reasons and does not choose one', async ({ page }) => {

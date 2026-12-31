@@ -1,6 +1,6 @@
 -- Deciding: who may, from where, on what they saw; what is recorded; and undoing it.
 begin;
-select plan(98);
+select plan(103);
 
 insert into grants.member (id, email, name, role, auth_id) values
   ('11111111-1111-1111-1111-111111111111', 'jan@example.test',  'Jan Testowy', 'owner',
@@ -144,6 +144,8 @@ select throws_ok($$ select api.decide('alfa', array['OPP-9001-A'], 'decyzja', pg
                  '42501', 'not_an_owner', 'only the owner changes a taken programme');
 select throws_ok($$ select api.decide('alfa', array['OPP-9001-A'], 'nie', pg_temp.saw('{"OPP-9001-A":"w_toku"}'), 'powód') $$,
                  'P0001', 'bad_value', 'and it cannot be turned down straight away');
+select throws_ok($$ select api.decide('alfa', array['OPP-9001-A'], 'odpuszczone', pg_temp.saw('{"OPP-9001-A":"w_toku"}')) $$,
+                 '42501', 'not_an_owner', 'nor let go by anyone else');
 select is(api.decide('alfa', array['OPP-9001-A'], 'zlozone', pg_temp.saw('{"OPP-9001-A":"w_toku"}')), 1, 'anyone can mark it submitted');
 select results_eq($$ select state, submitted_on, owner from api.items('alfa') where key = 'OPP-9001-A' $$,
                   $$ values ('w_toku', private.today(), 'Ola Testowa') $$, 'with today''s date, and the person stays');
@@ -182,6 +184,14 @@ select is(api.decide('alfa', array['OPP-9007-A'], 'przygotowanie', pg_temp.saw('
           'going back to preparation keeps the person');
 select results_eq($$ select owner, submitted_on from api.items('alfa') where key = 'OPP-9007-A' $$,
                   $$ values ('Ola Testowa', null::date) $$, 'and drops the date of submission');
+select is(api.decide('alfa', array['OPP-9007-A'], 'odpuszczone', pg_temp.saw('{"OPP-9007-A":"w_toku"}')), 1,
+          'the owner lets a taken programme go in one step');
+select is(pg_temp.st('OPP-9007-A'), 'odpuszczone', 'and it is not in progress any more');
+select api.decide('alfa', array['OPP-9007-A'], 'cofnij', '{}');
+select results_eq($$ select state, owner from api.items('alfa') where key = 'OPP-9007-A' $$,
+                  $$ values ('w_toku', 'Ola Testowa') $$, 'which can be undone, and the person is still there');
+select throws_ok($$ select api.decide('alfa', array['APP-9001'], 'odpuszczone', pg_temp.saw('{"APP-9001":"w_toku"}')) $$,
+                 'P0001', 'bad_value', 'an application filed before has a result instead');
 
 -- ---- observing again
 update grants.opportunity set opened_at = now() - interval '1 day' where opp_no = 'OPP-9006';

@@ -112,7 +112,7 @@ function Answers({ project, row, today, me, isOwner, decide, saving: locked }: A
         : says(resultText(row.status), <><StageSelect row={row} isOwner={isOwner} />{isOwner && button('Przywróć do oceny', to('decyzja'))}</>);
     case 'w_toku':
       return says(`Bierzemy. Prowadzi${row.owner ? ` ${row.owner}` : ': nie wskazano'}, ${inline(resultText(row.status))}`,
-        isOwner && button('Przywróć do oceny', to('decyzja')));
+        isOwner && <>{button('Odpuszczamy', to('odpuszczone'))}{button('Przywróć do oceny', to('decyzja'))}</>);
     case 'pytanie':
       return says(decisionText('wyjasnic', row.question), button('Oceń bez czekania', () => reconsider(true)));
     case 'odrzucone_claude': {

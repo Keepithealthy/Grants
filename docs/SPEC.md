@@ -1,8 +1,8 @@
 # SPEC — Grants
 
-Approved by the owner on 2026-12-30. This is the agreed product; anything not written here is not agreed. The
-accepted look is the clickable mock-up in `docs/mockup/` (invented data). Work is split into stages in
-`docs/superpowers/plans/`.
+Approved by the owner on 2026-12-30, the window *Dostęp* on 2026-12-31. This is the agreed product; anything not
+written here is not agreed. The accepted look is the clickable mock-up in `docs/mockup/` (invented data). Work is split
+into stages in `docs/superpowers/plans/`.
 
 ## 1. Purpose
 
@@ -43,7 +43,8 @@ Two questions: *Dla nas?*, then *Warto?*. The second unlocks after *Tak*, which 
 | Obserwujemy | anyone | Leaves the queue. Returns when the call opens or a new deadline appears. |
 | Odpuszczamy | anyone | It fits, but is not worth the time. Leaves the queue for good. |
 
-- *Cofnij* works right after a decision, *Zmień decyzję* always. Only the owner changes *Bierzemy*.
+- *Cofnij* works right after a decision, *Zmień decyzję* always. Only the owner changes *Bierzemy*: back to the queue, or
+  straight to *Odpuszczamy*.
 - Every decision records who and when. The team's opinions sit below it.
 - If someone else decided in the meantime, their decision is shown instead of being overwritten.
 - Programmes Claude turned down on import sit under a separate filter, where they can be restored or confirmed in
@@ -87,6 +88,8 @@ Four screens in the layout of the mock-up, all of them usable on a phone.
 | W toku | the programmes we take: who leads, stage, next step, link to Plane |
 | Programy | the full list with search, filters and deciding many at once |
 
+The owner also has the window *Dostęp*, in the menu under their name (section 6).
+
 Differences from the mock-up: a group *Termin nieznany*; progress and the next step come from Plane; the *Wnioski*
 tab stays hidden until the information matrix exists.
 
@@ -127,9 +130,11 @@ Everything works from the keyboard.
 
 ## 6. Access and confidentiality
 
-- The owner creates accounts; there is no sign-up. Sign-in is by e-mail and password.
-- The owner sees both projects and grants each one to other people separately. Without access a project looks
-  exactly like one that does not exist.
+- The owner sees both projects and grants each one to other people separately, in the window *Dostęp*. Without access a
+  project looks exactly like one that does not exist. Whoever sees a project may do everything in it except *Bierzemy*.
+- There is no sign-up. The owner adds a person by name and address and sends them a link, which works once, for 7 days;
+  the person sets a password with it. A new link, also for a forgotten password, ends the earlier one. Sign-in is by
+  e-mail and password.
 - The app holds no contacts, no amounts of public aid received and no data on the company's capital.
 - The code is public, the data is not: the repository holds invented examples only.
 

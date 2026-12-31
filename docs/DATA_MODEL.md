@@ -18,8 +18,9 @@ Migrated from the "Programy finansowania 2027" dashboard. Two ideas run through 
 | `private` | membership checks and the rules behind the states (section 3) | no |
 
 RLS is on for every table with no policies, so nothing is reachable except through an `api` RPC. No grants to
-`anon`. `grants.member` is the allowlist: rows are created by hand, there is no sign-up, and `auth_id` is bound
-on the member's first sign-in.
+`anon`. `grants.member` is the allowlist: the owner adds people in the app (their own row was made by hand), there is no
+sign-up, and `auth_id` is bound on the member's first sign-in, once they have used their link. `seen_on` is the day they
+last opened the app.
 
 ## 2. Tables
 
@@ -27,6 +28,7 @@ on the member's first sign-in.
 |---|---|---|
 | `project` | 2 | a workspace: `kih`, `senior` |
 | `member_project` | — | which projects a member may see; the owner sees all without a row |
+| `invitation` | — | the link that lets a member set a password: one a person, only its SHA-256, gone once used |
 | `opportunity` | 634 | programme facts as read at the operator, shared by both workspaces |
 | `item` | 1,021 | one row per thing a workspace tracks: 894 programmes, 100 applications, 27 tasks |
 | `item_link` | 28 | synergy / exclusion / dependency / double-funding risk between two programmes |

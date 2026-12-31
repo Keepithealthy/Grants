@@ -23,9 +23,9 @@ interface ToastApi {
  * Where a message may stand; the last of these that is on the screen gets it. `page`: at the foot of the page, when there is
  * nothing better. `bar`: beside the buttons for everything ticked, because they are needed again right after a failure.
  * `panel`: over the open card and never in it, because by then it may be the card of another programme. `queue`: beside the
- * queue, where it covers nothing and may stay until the next decision.
+ * queue, where it covers nothing and may stay until the next decision. `window`: in the window that lies over all of these.
  */
-const PLACES = ['page', 'bar', 'panel', 'queue'] as const;
+const PLACES = ['page', 'bar', 'panel', 'queue', 'window'] as const;
 type Place = (typeof PLACES)[number];
 interface Slot { id: string; place: Place }
 interface Screen {

@@ -6,7 +6,7 @@ import type { MemberRow, ProjectCode } from '../../lib/contract';
 import { focusScreen, focusSearch } from '../../lib/focus';
 import { formatRoute } from '../../lib/route';
 import type { Route, View } from '../../lib/route';
-import { CalendarIcon, InboxIcon, KeyboardIcon, LeaveIcon, ListIcon, Mark, MoreIcon, PlusIcon, ProgressIcon } from './icons';
+import { CalendarIcon, InboxIcon, KeyboardIcon, LeaveIcon, ListIcon, Mark, MoreIcon, PeopleIcon, PlusIcon, ProgressIcon } from './icons';
 import { ToastSlot } from './Toast';
 
 export const MENU: { view: View; label: string; Icon: () => ReactNode }[] = [
@@ -27,13 +27,15 @@ interface ShellProps {
   late: number;
   onAdd: () => void;
   onKeys: () => void;
+  /** Only for the owner. */
+  onAccess?: () => void;
   /** Signing out waits for what is still being saved. */
   leaving: boolean;
   onSignOut: () => void;
   children: ReactNode;
 }
 
-export function Shell({ member, route, go, waiting, late, onAdd, onKeys, leaving, onSignOut, children }: ShellProps) {
+export function Shell({ member, route, go, waiting, late, onAdd, onKeys, onAccess, leaving, onSignOut, children }: ShellProps) {
   const projects = PROJECTS.filter((p) => member.projects.includes(p.code));
   const account = useRef<HTMLDivElement>(null);
   // All screens scroll in the same place; a new one starts at its top, where the most urgent things are.
@@ -78,6 +80,7 @@ export function Shell({ member, route, go, waiting, late, onAdd, onKeys, leaving
         </button>
         <div id="account" popover="auto" className="popup" ref={account}>
           <p className="meta">Zalogowano jako {member.name}</p>
+          {onAccess && <button type="button" onClick={() => { account.current?.hidePopover(); onAccess(); }}><PeopleIcon />Dostęp</button>}
           <button type="button" aria-keyshortcuts="?" onClick={() => { account.current?.hidePopover(); onKeys(); }}>
             <KeyboardIcon />Skróty klawiszowe<kbd aria-hidden="true">?</kbd>
           </button>

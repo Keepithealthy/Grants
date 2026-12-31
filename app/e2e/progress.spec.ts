@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ACCOUNTS, line, message, signIn, signOut, state } from './helpers';
+import { ACCOUNTS, bar, line, message, panel, press, signIn, signOut, state } from './helpers';
 
 test.describe('in progress', () => {
   test('lists what we take, what is being prepared first, with who leads and the next step', async ({ page }) => {
@@ -76,6 +76,35 @@ test.describe('in progress', () => {
     await expect(line(page, 'Akcelerator Klinika Jutra')).toContainText('Odrzucone');
     await message(page).getByRole('button', { name: 'Cofnij' }).click();
     await expect(line(page, 'Akcelerator Klinika Jutra')).toHaveCount(0);
+  });
+
+  test('the owner lets go of what we took, from the list or from the card, and Cofnij brings it back to whoever led it', async ({ page }) => {
+    const name = 'Akcelerator Klinika Jutra', letGo = (where: string) => page.getByLabel(`Etap: ${where}`).locator('option', { hasText: 'Odpuszczamy' });
+    await signIn(page, 'member', '#/kih/w-toku');
+    await expect(line(page, name)).toBeVisible();
+    await expect(letGo(name)).toHaveCount(0);
+    await line(page, name).getByRole('button', { name }).click();
+    await expect(panel(page)).toContainText('Bierzemy. Prowadzi');
+    await expect(bar(page).getByRole('button')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await signOut(page);
+
+    await signIn(page, 'owner', '#/kih/w-toku');
+    await expect(letGo('Sieć Aniołów Zdrowia'), 'an application has been sent').toHaveCount(0);
+    await page.getByLabel(`Etap: ${name}`).selectOption({ label: 'Odpuszczamy' });
+    await expect(message(page)).toContainText(`${name}: odpuszczamy`);
+    await expect(line(page, name)).toHaveCount(0);
+    await message(page).getByRole('button', { name: 'Cofnij' }).click();
+    await expect(page.getByLabel(`Prowadzi: ${name}`).locator('option:checked')).toHaveText(ACCOUNTS.member.name);
+
+    await line(page, name).getByRole('button', { name }).click();
+    await expect(bar(page)).toContainText(`Bierzemy. Prowadzi ${ACCOUNTS.member.name}`);
+    const taken = await bar(page).textContent() as string; // another test may have changed the stage
+    await press(page, 'Odpuszczamy');
+    await expect(message(page)).toContainText(`${name}: odpuszczamy`);
+    await expect(bar(page)).toContainText('Odpuszczone');
+    await message(page).getByRole('button', { name: 'Cofnij' }).click();
+    await expect(bar(page)).toHaveText(taken);
   });
 
   test('says when we have not taken anything yet', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { closeCard, formatRoute, parseRoute, useRoute } from './route';
+import { closeCard, formatRoute, invitationLink, parseRoute, useInvitation, useRoute } from './route';
 
 describe('addresses', () => {
   it('reads the project, the screen and the open programme', () => {
@@ -69,5 +69,24 @@ describe('moving between addresses', () => {
     act(() => result.current[1]({ key: 'OPP-8003-K' }, true)); // the next one after a decision
     act(() => closeCard(result.current[1]));
     expect(back).toHaveBeenCalledOnce();
+  });
+});
+
+describe('an invitation', () => {
+  it('is in the address its link leads to, and in no other', () => {
+    const { result } = renderHook(useInvitation);
+    const open = (address: string) => act(() => {
+      history.replaceState(null, '', address);
+      window.dispatchEvent(new Event('hashchange'));
+    });
+    open('#/kih/programy/OPP-8001-K');
+    expect(result.current).toBeNull();
+    open(invitationLink('0123abcd'));
+    expect(result.current).toBe('0123abcd');
+    expect(location.hash).toBe('#/start/0123abcd');
+    open('#/start/0123abcd).');
+    expect(result.current, 'with what stood behind it in the message').toBe('0123abcd');
+    open('#/start');
+    expect(result.current).toBeNull();
   });
 });

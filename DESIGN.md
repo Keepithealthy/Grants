@@ -87,8 +87,8 @@ closing the gap after a decision or a message, 260 for a panel or window. Only `
 
 - A saved decision shows what was saved and *Cofnij*, and so does a new leader or a programme just added. Every message has a
   place of its own and covers nothing: under the queue, where it stays until the next decision; in the bar above a card laid over
-  a list, never in the card, which may be about another programme by then; beside the buttons for everything ticked; as a dark
-  strip at the foot of the other screens, for ten seconds or as long as the pointer is on it.
+  a list, never in the card, which may be about another programme by then; beside the buttons for everything ticked; at the
+  foot of an open window; as a dark strip at the foot of the other screens, for ten seconds or as long as the pointer is on it.
 - When nobody has answered, the message offers *Spróbuj ponownie*. When somebody else was faster, it leads to the programme.
 - One press is one answer: the second half of a double click is not a press, and what decides at one press about a proposal
   that has just come up by itself waits 0.4 s.

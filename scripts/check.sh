@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs every automated check of the project against the LOCAL Supabase stack (Docker). Nothing here touches a
 # hosted project. Usage: scripts/check.sh [--no-e2e]
-# Steps: SQL lint, local stack up, db reset, pgTAP. The app/ steps are added automatically once app/ exists.
+# Steps: SQL lint, local stack up, db reset, pgTAP, the Edge Function. The app/ steps are added automatically once app/ exists.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
@@ -17,7 +17,7 @@ step() { # step <name> <command...>
 }
 
 stack_up() {
-  # db, auth, rest, kong are enough; the rest is excluded to save pulls.
+  # db, auth, rest, kong are enough; the rest is excluded to save pulls. Playwright runs the Edge Function by itself.
   if $SUPA status >/dev/null 2>&1; then echo "local stack already running"; return 0; fi
   $SUPA start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,studio,mailpit,postgres-meta,supavisor
 }
@@ -35,6 +35,15 @@ app_env() {
 
 in_app() { (cd "$ROOT/app" && "$@"); }
 
+# Builds the function as a deployment does. Its libraries stay in the volume `supabase functions serve` reads them from;
+# they are fetched here, because only here can the runtime be given the certificates of a machine behind a proxy.
+build_function() {
+  docker run --rm --entrypoint edge-runtime -v supabase_edge_runtime_grants:/root/.cache/deno \
+    -v "${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}:/etc/ssl/certs/ca-certificates.crt:ro" -e DENO_TLS_CA_STORE=system \
+    -v "$ROOT/supabase/functions:/functions:ro" -w /tmp public.ecr.aws/supabase/edge-runtime:v1.77.8 \
+    bundle --entrypoint /functions/start/index.ts --output /tmp/start.eszip
+}
+
 # Some machines already ship a Chromium; point Playwright at it rather than downloading a second one.
 if [[ -z "${PLAYWRIGHT_CHROMIUM_PATH:-}" && -x /opt/pw-browsers/chromium ]]; then
   export PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium
@@ -49,6 +58,8 @@ if compgen -G 'supabase/tests/*.sql' >/dev/null; then
 else
   echo; echo "=== pgTAP: skipped (no supabase/tests/*.sql yet)"
 fi
+
+step "Edge Function: start" build_function
 
 if [[ -d app ]]; then
   step "app: address and key of the local stack" app_env

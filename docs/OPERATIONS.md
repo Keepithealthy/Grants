@@ -1,6 +1,6 @@
 # Instrukcja dla właściciela — Grants
 
-**Stan: start dla dwóch osób.** W chmurze (Supabase) są prawdziwe dane, a decyzje zapisują się na stałe. Aplikacja
+**Stan: aplikacja działa.** W chmurze (Supabase) są prawdziwe dane, a decyzje zapisują się na stałe. Aplikacja
 jest pod adresem <https://grants-alpha-orcin.vercel.app>, logujesz się adresem e-mail i hasłem.
 
 **Nic jeszcze nie dzieje się samo.** Na pytania z „Nie wiem" Claude odpowiada, a programy dodane ręcznie uzupełnia dopiero
@@ -18,13 +18,13 @@ wpisane raz; każdy projekt ma własną ocenę i własną decyzję.
 
 ## Kto co widzi i może
 
-Konta nie powstają same: konto dla nowej osoby zakładasz Ty i Ty dajesz jej dostęp do każdego projektu osobno. Projekt
+O tym, kto co widzi, decydujesz tylko Ty, osobno dla każdego projektu: w oknie „Dostęp", w menu pod Twoim imieniem. Projekt
 bez dostępu wygląda dla tej osoby tak, jakby go nie było. Ty widzisz oba.
 
 „Bierzemy" zatwierdzasz tylko Ty, i tylko Ty możesz to potem zmienić. Całą resztę może zrobić każdy, kto ma dostęp do
 projektu: odrzucić, zadać pytanie, zaproponować, odłożyć na później, dopisać program albo opinię.
 
-Jak dodać osobę albo zmienić jej dostęp, opisuje część „Nowa osoba".
+Jak dodać osobę albo zmienić jej dostęp, opisuje część „Dostęp".
 
 ## Ekrany
 
@@ -46,8 +46,9 @@ ich terminu. Na dole terminy dalsze niż 90 dni, nabory ciągłe, takie, któryc
 już zamknął.
 
 **W toku.** To, co bierzemy: kto prowadzi, na jakim etapie i jaki jest następny krok. Prowadzącego zmieniasz Ty, etap może
-zmienić każdy. Gdy termin minie, a wniosek jest nadal w przygotowaniu, program trafia na górę, a w menu przy „W toku"
-pojawia się czerwona liczba. Program z wynikiem znika stąd i jest w Programach, pod stanem „Zakończone".
+zmienić każdy. Gdy rezygnujemy, wybierz przy etapie „Odpuszczamy" albo naciśnij ten przycisk na karcie; to możesz tylko Ty.
+Gdy termin minie, a wniosek jest nadal w przygotowaniu, program trafia na górę, a w menu przy „W toku" pojawia się czerwona
+liczba. Program z wynikiem znika stąd i jest w Programach, pod stanem „Zakończone".
 
 **Programy.** Wszystkie programy i nasze zgłoszenia, z wyszukiwarką, także bez polskich liter. Gdy nic nie pasuje,
 aplikacja podpowiada, w jakim stanie jest to, czego szukasz. Na telefonie stan wybiera się z listy. Można zaznaczyć kilka
@@ -103,17 +104,29 @@ i zakończonych ten przycisk masz tylko Ty.
 - **Projekt Supabase na darmowym planie zasypia** po tygodniu bez ruchu i wtedy nie da się zalogować. Dane zostają.
   Wejdź na stronę projektu w Supabase i kliknij *Restore project* albo poproś o to Claude'a.
 
-## Nowa osoba
+## Dostęp
 
-1. W Supabase wejdź w *Authentication → Users → Add user*, wpisz adres i hasło (co najmniej 12 znaków) i zaznacz
-   *Auto confirm user*. Hasło przekaż tej osobie osobiście.
-2. Napisz do Claude'a, kto to jest i które projekty ma widzieć: Keep It Healthy, Senior czy oba. Claude wpisze to konto na
-   listę osób. Bez tego wpisu samo konto nic nie pokazuje.
+Okno „Dostęp" otwierasz z menu pod swoim imieniem. Widzisz je tylko Ty.
 
-Gdy ktoś odchodzi, najpierw napisz do Claude'a, żeby zabrał dostęp. Potem usuń konto tam, gdzie je dodajesz.
-Decyzje i opinie tej osoby zostają.
+**Nowa osoba.** „Dodaj osobę", wpisz imię i nazwisko oraz adres e-mail, zaznacz projekty i naciśnij „Utwórz link". Skopiuj
+link i wyślij go tylko tej osobie, w prywatnej wiadomości: kto go ma, może założyć konto. Zaproszona osoba sama ustawia
+hasło. Link działa raz, przez 7 dni, a okno pokaże go tylko teraz. Gdy zginie albo trafi do kogoś innego, naciśnij przy
+osobie „nowy link" i wyślij go: poprzedni od razu przestaje działać.
 
-Gdy ktoś zapomni hasła, usuń jego konto i dodaj je od nowa z tym samym adresem i nowym hasłem. Dostęp i decyzje zostają.
+**Zmiana.** Zaznacz albo odznacz projekt przy osobie. Działa od razu, także gdy ktoś ma aplikację otwartą. „Cofnij" przywraca
+poprzednie ustawienie.
+
+**Ktoś odchodzi.** Odznacz oba projekty: konto zostaje, ale niczego już nie pokazuje. Decyzje i opinie tej osoby zostają. Gdy
+prowadzi coś w toku, przy jej nazwisku stoi, ile to programów, dopóki nie wskażesz kogoś innego w „W toku".
+
+**Zapomniane hasło.** Naciśnij „nowe hasło" przy osobie i wyślij jej link. Dopóki go nie użyje, działa stare hasło.
+
+**Twoje hasło.** Dla siebie linku nie zrobisz, bo kto by go przejął, miałby wszystko. Gdy zapomnisz hasła, wejdź w Supabase
+w *Authentication → Users*, usuń swoje konto i dodaj je od nowa (*Add user*) z tym samym adresem i nowym hasłem, z zaznaczonym
+*Auto confirm user*. Dostęp i decyzje zostają.
+
+**Pomyłka w adresie.** Odznacz tej osobie projekty i dodaj ją jeszcze raz z dobrym adresem. Zły wpis usunie Claude, gdy
+o to poprosisz.
 
 ## Kopia zapasowa
 

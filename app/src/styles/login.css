@@ -33,10 +33,12 @@
       text-wrap: balance;
     }
 
-    form {
+    > main > :not(.slow) {
       display: grid;
       gap: 14px;
       width: min(300px, 100%);
+      overflow-wrap: anywhere;
+      text-wrap: pretty;
       --control: 36px;
       --text: 14px;
       font-size: 14px;
@@ -115,7 +117,7 @@
       > main { place-items: start center; padding-top: 28px; }
       .motto { font-size: 20px; }
       .picture { gap: 7px; i { height: 5px; &::after { inset-block: -3px; } &:nth-child(n + 7) { display: none; } } }
-      form { width: min(360px, 100%); --control: 44px; font-size: 15px; }
+      > main > :not(.slow) { width: min(360px, 100%); --control: 44px; font-size: 15px; }
     }
   }
 }

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { ACCOUNTS, answer, bar, card, fillSignIn, line, menu, message, press, queueRows, rowOf, signIn, signOut, tab, title } from './helpers';
+import { ACCOUNTS, answer, bar, card, fillSignIn, line, menu, message, press, queueNames, queueRows, rowOf, signIn, signOut, tab, title } from './helpers';
 
 /**
  * Decisions that take `ms` to save. Nothing reaches the database, so these tests take no programme away from the others;
@@ -403,8 +403,7 @@ test.describe('moving around', () => {
   test('Decyzje goes on where one stopped, and pressed once more starts from the top', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
     await signIn(page, 'owner', '#/kih/decyzje');
-    await expect(queueRows(page).first()).toBeVisible();
-    const names = await queueRows(page).locator('strong').allInnerTexts();
+    const names = await queueNames(page);
     const [top, name] = [names[0] as string, names.at(-1) as string];
     const [decisions, deadlines] = ['Decyzje', 'Terminy'].map((view) => menu(page).getByRole('link', { name: view })) as [Locator, Locator];
     const project = page.getByLabel('Projekt');

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { ACCOUNTS, answer, bar, card, line, message, panel, press, queueRows, signIn, title } from './helpers';
+import { ACCOUNTS, answer, bar, card, line, message, panel, press, queueNames, queueRows, signIn, title } from './helpers';
 
 /** Tab until something with this name has the focus, the way a person would. */
 async function tabTo(page: Page, name: string | RegExp, role: 'button' | 'link' | 'textbox' | 'combobox' = 'button', key = 'Tab') {
@@ -229,7 +229,7 @@ test.describe('letters', () => {
 
   test('lead from one programme to the next and back', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje');
-    const names = await queueRows(page).locator('strong').allInnerTexts();
+    const names = await queueNames(page);
     await expect(title(page)).toHaveText(names[0] as string);
     await expect(card(page).getByRole('button', { name: 'Poprzedni program' })).toBeDisabled();
     await page.keyboard.press('j');
@@ -251,7 +251,7 @@ test.describe('letters', () => {
 
   test('are not needed in the queue: the arrows go through it, and Enter leads into the card', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje');
-    const names = await queueRows(page).locator('strong').allInnerTexts();
+    const names = await queueNames(page);
     await expect(title(page)).toHaveText(names[0] as string);
     await queueRows(page).first().focus();
     for (const [key, at] of [['ArrowDown', 1], ['ArrowDown', 2], ['ArrowUp', 1], ['ArrowUp', 0], ['ArrowUp', 0]] as const) {

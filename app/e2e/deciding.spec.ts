@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { ACCOUNTS, answer, bar, card, countOf, field, menu, message, press, queueRows, rowOf, signIn, tab, title } from './helpers';
+import { ACCOUNTS, answer, bar, card, countOf, field, menu, message, press, queueNames, rowOf, signIn, tab, title } from './helpers';
 
 test.describe('deciding', () => {
   test('Nie asks why, takes the programme out of the queue and opens the next one', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje/OPP-8033-K');
-    const rows = await queueRows(page).locator('strong').allInnerTexts();
+    const rows = await queueNames(page);
     const next = rows[rows.indexOf('Kapitał na Rozwój') + 1] as string;
     await press(page, 'Nie');
     await expect(bar(page).getByText('Dlaczego?')).toBeVisible();

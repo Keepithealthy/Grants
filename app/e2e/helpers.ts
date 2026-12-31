@@ -11,9 +11,9 @@ export type Who = keyof typeof ACCOUNTS;
 /** So many days from today, which begins at midnight in Warsaw and not in London. */
 export const inDays = (days: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(Date.now() + days * 86_400_000);
 
-export async function fillSignIn(page: Page, email: string) {
+export async function fillSignIn(page: Page, email: string, password = 'grants-local-dev') {
   await page.getByLabel('Adres e-mail').fill(email);
-  await page.getByLabel('Hasło').fill('grants-local-dev');
+  await page.getByLabel('Hasło').fill(password);
   await page.getByRole('button', { name: 'Zaloguj' }).click();
 }
 
@@ -34,6 +34,11 @@ export async function signOut(page: Page) {
 export const card = (page: Page): Locator => page.getByRole('article');
 export const queueRows = (page: Page): Locator => page.getByRole('region', { name: 'Kolejka' }).locator('.row');
 export const rowOf = (page: Page, title: string): Locator => queueRows(page).filter({ hasText: title });
+/** The programmes in the queue from the top, once it has been read. */
+export async function queueNames(page: Page): Promise<string[]> {
+  await expect(queueRows(page).first()).toBeVisible();
+  return queueRows(page).locator('strong').allInnerTexts();
+}
 export const tab = (page: Page, name: string): Locator => page.getByRole('group', { name: 'Kolejka' }).getByRole('button', { name });
 /** A line of the card: what stands next to a field's name. */
 export const field = (page: Page, name: string): Locator =>
@@ -58,6 +63,14 @@ export async function inReach(where: Locator) {
 }
 export const countOf = async (page: Page, name: string): Promise<number> => Number(await tab(page, name).locator('b').innerText());
 export const panel = (page: Page): Locator => page.getByRole('dialog', { name: 'Karta programu' });
+/** The owner's list of people. */
+export const access = (page: Page): Locator => page.getByRole('dialog', { name: 'Dostęp' });
+export const personRow = (page: Page, name: string): Locator => access(page).getByRole('listitem').filter({ hasText: name });
+export async function openAccess(page: Page) {
+  await page.getByRole('button', { name: /^Konto: / }).click();
+  await page.getByRole('button', { name: 'Dostęp', exact: true }).click();
+  await expect(personRow(page, ACCOUNTS.owner.name)).toBeVisible();
+}
 /** The states above the list of programmes. */
 export const state = (page: Page, name: string): Locator => page.getByRole('group', { name: 'Stan' }).getByRole('button', { name: new RegExp(`^${name} \\d+$`) });
 /** A row of a table, by the programme in it. */

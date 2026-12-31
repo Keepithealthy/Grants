@@ -23,6 +23,7 @@ export const ERR = {
   NOT_YOUR_ROW: 'not_your_row',
   CHANGED: 'changed_meanwhile',
   EXISTS: 'already_exists',
+  BAD_LINK: 'bad_link',
 } as const;
 export type ErrorCode = (typeof ERR)[keyof typeof ERR];
 
@@ -36,6 +37,7 @@ export const ERROR_TEXT_PL: Record<ErrorCode, string> = {
   not_your_row: 'Usuwać można tylko programy dodane ręcznie.',
   changed_meanwhile: 'Ktoś właśnie to zmienił. Pokazuję aktualny stan.',
   already_exists: 'Ten program już jest na liście.',
+  bad_link: 'Ten link już nie działa.',
 };
 
 /* Workspaces. The two the dashboard was built around; `code` is what every RPC takes as p_project. */
@@ -161,6 +163,14 @@ export interface ResourceRow {
 export interface MemberRow { id: string; email: string; name: string; role: 'owner' | 'member'; projects: ProjectCode[] }
 export interface PersonRow { id: string; name: string }
 
+/**
+ * Somebody on the owner's list. `seen_on`: the last day they opened the app; `link_until`: the last day their link works;
+ * `leads_unseen`: how many programmes in progress they lead in a project they do not see.
+ */
+export interface AccessRow extends MemberRow { seen_on: string | null; link_until: string | null; leads_unseen: number }
+/** Whom an invitation link is for, as the Edge Function `start` tells whoever opens it. */
+export interface Invited { name: string; email: string; projects: ProjectCode[] }
+
 /** Decisions, undos, opinions and Claude's answers in one list, newest first. */
 export interface HistoryRow {
   at: string;
@@ -228,4 +238,8 @@ export const RPC = {
   removeItem: 'remove_item',
   history: 'history',
   addOpinion: 'add_opinion',
+  access: 'access',
+  setAccess: 'set_access',
+  addPerson: 'add_person',
+  newLink: 'new_link',
 } as const;

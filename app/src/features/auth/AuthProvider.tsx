@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
@@ -69,8 +69,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     enabled: Boolean(session),
     networkMode: 'always',
     retry: false,
-    staleTime: 5 * 60_000,
   });
+  const { refetch } = me;
+  const retry = useCallback(() => void refetch(), [refetch]);
 
   const refused = me.isError && me.error.code === 'not_a_member';
 
@@ -89,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refusal: refused ? me.error.message : null,
     ended,
     failure: me.isError && !refused && !me.data ? me.error.message : null,
-    retry: () => void me.refetch(),
+    retry,
     loading: !checked || (Boolean(session) && me.isPending),
     signOut,
   };

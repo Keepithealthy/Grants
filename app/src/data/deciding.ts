@@ -119,7 +119,7 @@ export function useDecidingValue(route: Route, go: Go, me: string): Deciding {
         }
       }
 
-      const stage = rows.every((r) => r.state === 'w_toku' || r.state === 'zakonczone');
+      const stage = to !== 'odpuszczone' && rows.every((r) => r.state === 'w_toku' || r.state === 'zakonczone');
       const what = to === 'decyzja' ? backText(current().filter((r) => keys.includes(r.key)))
         : stage ? inline(resultText(to === 'cofnij' ? null : to))
           : inline(decisionText(to === 'cofnij' ? null : to, to === 'nie' ? reason ?? null : person?.name ?? null));

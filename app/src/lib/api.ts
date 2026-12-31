@@ -1,7 +1,7 @@
 /** Every call the app makes. One place, so the contract is honoured in one place too. */
 import { ERR, ERROR_TEXT_PL, RPC } from './contract';
 import type {
-  DecideArgs, ErrorCode, HistoryRow, ItemRow, MemberRow, NewItem, PersonRow, ProjectCode, ResourceRow, SavePatch,
+  AccessRow, DecideArgs, ErrorCode, HistoryRow, Invited, ItemRow, MemberRow, NewItem, PersonRow, ProjectCode, ResourceRow, SavePatch,
 } from './contract';
 import { supabase } from './supabase';
 
@@ -76,6 +76,16 @@ async function readAll<T>(name: string, args: Record<string, unknown>): Promise<
   }
 }
 
+/**
+ * The Edge Function `start`, for whoever has a link and no account yet. Nothing here says whether a password has been
+ * saved: signing in with it tells that better than an answer that can get lost.
+ */
+async function start<T>(body: { token: string; password?: string }): Promise<T> {
+  const { data, error, response } = await supabase.functions.invoke('start', { body });
+  const said = error && await response?.json().catch(() => null) as { error?: string } | null;
+  return settle<T>(Promise.resolve({ data, error: error && { message: said?.error ?? String(error) }, status: response?.status ?? 0 }), false);
+}
+
 export const api = {
   me: () => read<MemberRow[]>(RPC.me, {}).then((rows) => rows[0] ?? null),
   people: (project: ProjectCode) => read<PersonRow[]>(RPC.people, { p_project: project }),
@@ -97,4 +107,12 @@ export const api = {
       p_url: url ?? null, p_deadline: deadline ?? null, p_anyway: anyway ?? false,
     }),
   removeItem: (project: ProjectCode, key: string) => write<number>(RPC.removeItem, { p_project: project, p_key: key }),
+  access: () => read<AccessRow[]>(RPC.access, {}),
+  setAccess: (member: string, project: ProjectCode, on: boolean) =>
+    write<AccessRow[]>(RPC.setAccess, { p_member: member, p_project: project, p_on: on }).then((rows) => rows[0] as AccessRow),
+  addPerson: (name: string, email: string, projects: ProjectCode[]) =>
+    write<string>(RPC.addPerson, { p_name: name, p_email: email, p_projects: projects }),
+  newLink: (member: string) => write<string>(RPC.newLink, { p_member: member }),
+  invited: (token: string) => start<Invited>({ token }),
+  setPassword: (token: string, password: string) => start<unknown>({ token, password }),
 };

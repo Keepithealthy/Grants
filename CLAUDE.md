@@ -19,7 +19,8 @@ first. The screens in `app/` follow them. The cloud project holds real data and 
 ## Layout
 
 - `supabase/` — Supabase CLI layout: `config.toml` (exposes only schema `api`), `migrations/*.sql`,
-  `tests/*.sql` (pgTAP), `seed.sql` (synthetic only).
+  `tests/*.sql` (pgTAP), `seed.sql` (synthetic only), `functions/start/` (what an invitation link opens; the only code
+  that holds the secret key).
 - `docs/` — specification and the owner manual.
 - `scripts/check.sh` — every automated check against the local stack; `scripts/lint_sql_where.py` guards
   `UPDATE`/`DELETE` without `WHERE` (pg_safeupdate).
@@ -34,7 +35,8 @@ first. The screens in `app/` follow them. The cloud project holds real data and 
 | where | command |
 |---|---|
 | repo root | `npx supabase@2.122.0 start` / `db reset` / `test db` / `stop` (Docker; ports 54330–54339) |
-| repo root | `scripts/check.sh` runs SQL lint, db reset and pgTAP; it also runs the `app/` checks once `app/` exists |
+| repo root | `npx supabase@2.122.0 functions serve` runs the Edge Function beside `npm run dev`; Playwright starts it by itself |
+| repo root | `scripts/check.sh` runs SQL lint, db reset, pgTAP and the function's build; it also runs the `app/` checks once `app/` exists |
 
 Ports 5433x, not the Supabase default 5432x: RPWZL-CRM's local stack owns 5432x and the two must run side by
 side. Never use port 5432 (another project's database runs there).

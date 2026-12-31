@@ -1,6 +1,6 @@
 -- Nothing is reachable except through an api function, and only for an allowlisted, signed-in account.
 begin;
-select plan(14);
+select plan(16);
 
 select has_schema('grants', 'schema grants exists');
 select has_schema('api',    'schema api exists');
@@ -62,6 +62,20 @@ select is(
     where n.nspname = 'api' and 'p_project' = any (p.proargnames)
       and p.prosrc not like '%private.require_project(%'),
   null, 'every api function that takes a project checks access to it');
+
+select is(
+  (select array_agg(p.proname::text order by p.proname) from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'api'
+      and p.prosrc !~ '\mbegin\s+(perform|v_\w+\s*:=)\s+private\.require_(member|owner|project)\('),
+  null, 'every api function asks who is calling before it does anything');
+
+select is(
+  (select array_agg(p.proname::text order by p.proname) from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'private'
+      and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
+  null, 'nobody outside the database can run a helper');
 
 select * from finish();
 rollback;

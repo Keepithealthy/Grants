@@ -37,6 +37,11 @@ function subscribe(tell: () => void) {
   };
 }
 
+/** The secret part of an invitation link. Behind the `#` it reaches no server that the link passes on its way. */
+export const invitationLink = (token: string) => `${window.location.origin}${window.location.pathname}#/start/${token}`;
+/** Without the full stop or the bracket it was copied with. */
+export const useInvitation = () => useSyncExternalStore(subscribe, () => /^#\/start\/(\w+)/.exec(window.location.hash)?.[1] ?? null);
+
 export type Go = (next: Partial<Route>, replace?: boolean) => void;
 
 /** Marks a step made inside the app, so closing a card can take it back. */

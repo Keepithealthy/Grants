@@ -50,6 +50,12 @@ describe('the message after an action', () => {
     expect(screen.queryByText('Cofnij')).toBeNull();
   });
 
+  it('comes up in the open window and not behind it', () => {
+    render(<ToastProvider><Buttons /><section><ToastSlot place="queue" /></section><dialog open><ToastSlot place="window" /></dialog></ToastProvider>);
+    save();
+    expect(screen.getByText('Zapisano').closest('dialog')).not.toBeNull();
+  });
+
   it('keeps Cofnij beside the queue for as long as the database takes a decision back', () => {
     const { rerender } = render(<ToastProvider><Buttons undo={() => {}} /><ToastSlot place="page" /></ToastProvider>);
     rerender(<ToastProvider><Buttons undo={() => {}} /><ToastSlot place="page" /><section><ToastSlot place="queue" /></section></ToastProvider>);

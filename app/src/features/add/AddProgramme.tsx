@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent, InputHTMLAttributes } from 'react';
+import type { FormEvent } from 'react';
 import { useAddProgramme, useCurrentItems, useRemoveProgramme } from '../../data/grants';
 import { ApiError, unanswered } from '../../lib/api';
 import { PROJECTS } from '../../lib/contract';
@@ -10,6 +10,7 @@ import { webAddress } from '../../lib/link';
 import { STATE_PL, WAITING, inline, similar, stateText } from '../../lib/queue';
 import { closeCard, formatRoute } from '../../lib/route';
 import type { Go } from '../../lib/route';
+import { Field } from '../shell/Field';
 import { AlertIcon } from '../shell/icons';
 import { Press } from '../shell/Press';
 import { useToast } from '../shell/Toast';
@@ -132,19 +133,5 @@ export function AddProgramme({ project, today, go, onClose }: AddProgrammeProps)
         </form>
       </div>
     </dialog>
-  );
-}
-
-type FieldProps = { label: string; wrong?: string; onText: (text: string) => void } & InputHTMLAttributes<HTMLInputElement>;
-
-function Field({ label, wrong, onText, ...input }: FieldProps) {
-  const id = useId();
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} autoComplete="off" aria-invalid={wrong ? true : undefined} aria-describedby={wrong && `${id}-wrong`}
-             onChange={(e) => onText(e.target.value)} {...input} />
-      {wrong && <span id={`${id}-wrong`} className="danger">{wrong}</span>}
-    </div>
   );
 }
