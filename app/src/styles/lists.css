@@ -125,18 +125,9 @@
     }
   }
 
-  .part {
-    th, &:is(h2) {
-      padding: 10px var(--gutter) 4px;
-      border-bottom: 1px solid var(--line);
-      font-weight: 600;
-      text-align: left;
-    }
-
-    .meta { margin-left: 4px; font-weight: 500; }
-    &.late :is(th, span:first-child) { color: var(--danger); }
-    &.late .meta { color: inherit; }
-  }
+  .part th { padding: 0; }
+  tbody + tbody > .part th { padding-top: 10px; }
+  .timeline section + section { margin-top: 10px; }
 
   /* Under the list: what the search has found elsewhere */
   .more { padding: 14px var(--gutter) 24px; color: var(--ink-soft); }

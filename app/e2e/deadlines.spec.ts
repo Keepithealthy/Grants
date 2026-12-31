@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { inDays, menu, message, panel, signIn } from './helpers';
+import { inDays, menu, message, panel, programmesIn, signIn } from './helpers';
 
 type Row = { key: string; state: string; status: string; deadline_on: string | null; start_by: string | null; call_state: string };
 /** The same programmes, with some of their dates changed on the way to the app. */
@@ -88,8 +88,8 @@ test('a call the operator has closed leaves nothing to prepare, and nobody loses
   const berlin = page.getByRole('button', { name: /^Most Zdrowia Berlin termin/ });
   await expect(berlin).toContainText('nabór zamknięty');
   await expect(berlin.locator('.track i')).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Po terminie' }).getByRole('button')).toHaveText([/^Akcelerator Klinika Jutra.*nabór zamknięty$/]);
-  await expect(page.getByRole('region', { name: 'Już zamknięte' }).getByRole('button')).toHaveText([/^Stypendium Założyciele Jutra/]);
+  await expect(programmesIn(page, 'Po terminie')).toHaveText([/^Akcelerator Klinika Jutra.*nabór zamknięty$/]);
+  await expect(programmesIn(page, 'Już zamknięte')).toHaveText([/^Stypendium Założyciele Jutra/]);
   await page.goto('/#/kih/decyzje/OPP-8009-K');
   await expect(page.getByRole('region', { name: 'Już zamknięte' })).toContainText('Most Zdrowia Berlin');
 });
@@ -99,8 +99,7 @@ test('what we took and have not filed in time stands first, on every screen that
   await signIn(page, 'member', '#/kih/terminy');
   await expect(menu(page).getByRole('link', { name: 'W toku' })).toHaveAccessibleName('W toku 1 po terminie');
   await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('Po terminie 1');
-  const late = page.getByRole('region', { name: 'Po terminie' }).getByRole('button');
-  await expect(late).toHaveText([/^Prototyp MedTech.*2 dni po terminie$/]);
+  await expect(programmesIn(page, 'Po terminie')).toHaveText([/^Prototyp MedTech.*2 dni po terminie$/]);
   await menu(page).getByRole('link', { name: 'W toku' }).click();
   await expect(page.getByRole('rowgroup').filter({ hasText: /^Po terminie/ }).getByRole('row')).toHaveCount(2); // its heading and the one programme
   await expect(page.getByRole('row').filter({ hasText: 'Prototyp MedTech' })).toContainText('2 dni po terminie');
@@ -116,7 +115,7 @@ test('what we took and have not filed in time stands first, on every screen that
 test('a deadline further than ninety days away is listed under the axis, and one card leads to the next', async ({ page }) => {
   await withDates(page, { 'OPP-8007-K': { deadline_on: inDays(140), start_by: inDays(84) } });
   await signIn(page, 'member', '#/kih/terminy');
-  const far = page.getByRole('region', { name: 'Termin za ponad 90 dni' }).getByRole('button');
+  const far = programmesIn(page, 'Termin za ponad 90 dni');
   await expect(far).toHaveCount(1);
   await expect(far).toContainText('EuroPrevent, konkurs 3');
   await far.click();

@@ -5,8 +5,8 @@ test.describe('queue', () => {
   test('goes from what has to start first to what has no date', async ({ page }) => {
     await signIn(page, 'member', '#/kih/decyzje');
     await expect(page.getByRole('region', { name: 'Kolejka' }).getByRole('heading', { level: 2 })).toHaveText([
-      'Zacząć w ciągu tygodnia', 'Zacząć w ciągu miesiąca', 'Później', 'Nabór ciągły, od najwyżej ocenionych',
-      'Termin nieznany, od najwyżej ocenionych'].map((name) => new RegExp(`^${name} \\d+$`)));
+      'Zacząć w ciągu tygodnia', 'Zacząć w ciągu miesiąca', 'Później', 'Nabór ciągły, od najlepszych',
+      'Termin nieznany, od najlepszych'].map((name) => new RegExp(`^${name} \\d+$`)));
     await expect(queueRows(page).first()).toContainText('Szybka Ścieżka: Żywienie');
     await expect(queueRows(page).first()).toContainText('za mało czasu');
   });

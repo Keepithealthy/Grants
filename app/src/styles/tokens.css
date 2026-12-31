@@ -16,6 +16,8 @@
   --sunken: #ecf1ee;
   --line: #e2e8e5;
   --line-strong: #c2ccc7;
+  /* The heading of a part of a list: darker than anything beside it, so that the eye finds the next part at once */
+  --band: #cfdcd5;
   --field-line: #83918a;
 
   /* One accent. Tint is for what the pointer is on, soft for what is chosen */
@@ -57,6 +59,7 @@
   /* Sizes */
   --control: 28px;
   --row: 44px;
+  --part: 32px;
   --bar: 44px;
   --gutter: 16px;
   --radius: 6px;
@@ -79,6 +82,7 @@
     --text: 14px;
     --control: 38px;
     --row: 54px;
+    --part: 38px;
     --bar: 48px;
     --radius: 8px;
     --radius-l: 14px;
@@ -90,6 +94,7 @@
   :root {
     --control: 36px;
     --row: 50px;
+    --part: 36px;
     --bar: 50px;
   }
 }

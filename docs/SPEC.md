@@ -103,6 +103,8 @@ An old refusal does not rule a programme out.
 - Start date = deadline − effort in working days × 7/5, rounded up. Time zone `Europe/Warsaw`.
 - Groups: start within 7 days, within 30 days, later, continuous call (`stały`), unknown deadline. Without effort,
   the deadline alone picks the group and the row says *nakład nieznany*.
+- Every group, like the parts of *Terminy* and *W toku*, stands under a heading that sets it apart and folds it away. The
+  browser remembers that, and going from programme to programme passes over what is folded away.
 - Red when there is too little time, amber when at most 7 days are left to start, otherwise no colour.
 - Data refreshes after every save and when the window regains focus.
 - Missing facts show as *nie podano* and are listed under *Czego nie wiemy*. A changed deadline shows the new and

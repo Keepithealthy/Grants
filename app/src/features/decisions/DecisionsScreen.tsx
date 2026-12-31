@@ -5,6 +5,7 @@ import { STATES } from '../../lib/contract';
 import type { DecideTo } from '../../lib/contract';
 import { useDraft } from '../../lib/drafts';
 import { focusCard, focusRow } from '../../lib/focus';
+import { useFolded } from '../../lib/folded';
 import { GROUP_PL, STATE_PL, answeredOn, inline, queue } from '../../lib/queue';
 import { closeCard } from '../../lib/route';
 import { useSlide } from '../../lib/slide';
@@ -13,6 +14,7 @@ import { CardPanel } from '../card/CardPanel';
 import { OpenCard } from '../card/OpenCard';
 import { Steps } from '../card/Steps';
 import { ProgrammeTile } from '../programmes/ProgrammeTile';
+import { Fold } from '../shell/Fold';
 import { ToastSlot } from '../shell/Toast';
 import { CheckIcon } from '../shell/icons';
 import type { ScreenProps } from '../shell/screen';
@@ -40,6 +42,7 @@ export function DecisionsScreen(props: ScreenProps) {
   /** Whoever comes back from another screen goes on with the programme they left, as long as it still waits. */
   const [left] = useState(() => rows.find((r) => r.key === last && isTab(r.state)));
   const [tab, setTab] = useState<Tab>(isTab(left?.state) ? left.state : 'ocena');
+  const folding = useFolded(`${route.project} ${tab}`);
   const { returned, saving } = useDeciding();
   const [aligned, setAligned] = useState('');
   /** Where in the queue the open programme stands, or stood before it left: one goes on from there. */
@@ -55,18 +58,18 @@ export function DecisionsScreen(props: ScreenProps) {
     if (isTab(state) && state !== tab) setTab(state);
   }
 
-  // What has just been decided stays in its place until it is saved, but nothing leads to it any more.
-  const groups = queue(rows, tab, today);
-  const order = groups.flatMap((g) => g.rows.map((r) => r.key));
+  // What has just been decided stays in its place until it is saved, but nothing leads to it any more; nor to what is folded away.
+  const groups = queue(rows, tab, today), keys = (some: typeof groups) => some.flatMap((g) => g.rows.map((r) => r.key));
+  const order = keys(groups), away = keys(groups.filter((g) => folding.isFolded(GROUP_PL[g.group])));
   const at = order.indexOf(route.key ?? '');
   if (at >= 0 && at !== place) setPlace(at);
-  const free = (key: string) => !saving(key);
-  const first = order.find(free) ?? null;
+  const waits = (key: string) => !saving(key), free = (key: string) => waits(key) && !away.includes(key);
+  const first = order.find(free) ?? order.find(waits) ?? null;
   const next = order.slice(at < 0 ? place : at + 1).find(free);
   const previous = order.slice(0, at < 0 ? place : at).findLast(free);
   const count = (state: Tab) => rows.filter((r) => r.item_type === 'program' && r.state === state).length;
 
-  useSlide(list, order.join());
+  useSlide(list, order.join(), away.join());
   const resumed = useRef(left?.key ?? null);
   useEffect(() => {
     const back = resumed.current;
@@ -94,21 +97,24 @@ export function DecisionsScreen(props: ScreenProps) {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (!step || !wide) return;
     event.preventDefault();
-    const some = [...event.currentTarget.querySelectorAll<HTMLElement>('.row:not([aria-busy])')];
-    const row = some[some.indexOf(event.target as HTMLElement) + step];
+    const some = [...event.currentTarget.querySelectorAll<HTMLElement>('.fold, .row:not([aria-busy])')], from = some.indexOf(event.target as HTMLElement);
+    const row = (step > 0 ? some.slice(from + 1) : some.slice(0, Math.max(from, 0)).reverse()).find((e) => e.dataset.key);
     if (!row?.dataset.key) return;
     row.focus();
     go({ key: row.dataset.key }, true);
   }
 
+  /** Beside the list its first programme opens by itself. */
   function choose(tab: Tab) {
     setTab(tab);
-    go({ key: wide ? queue(rows, tab, today)[0]?.rows[0]?.key ?? null : null }, true);
+    go({ key: null }, true);
   }
 
   function onDecide(to: DecideTo): boolean {
     if (to === 'decyzja' || at < 0) return false;
-    const after = next ?? previous ?? null;
+    const after = next ?? previous ?? [...order.slice(at + 1), ...order.slice(0, at)].find(waits) ?? null;
+    const hidden = groups.find((g) => folding.isFolded(GROUP_PL[g.group]) && g.rows.some((r) => r.key === after));
+    if (hidden) folding.turn(GROUP_PL[hidden.group]); // nothing else is left in sight: the next part comes back, or the topmost one
     moved.current = true;
     if (after || wide) go({ key: after }, true);
     else closeCard(go);
@@ -148,11 +154,11 @@ export function DecisionsScreen(props: ScreenProps) {
           <div className="list" ref={list} onKeyDown={onArrow}>
             {groups.map(({ group, rows: programmes }) => (
               <section key={group} aria-label={GROUP_PL[group]}>
-                <h2 className="group">
-                  <span>{GROUP_PL[group]}{(group === 'ciagly' || group === 'nieznany') && <span className="meta">, od najwyżej ocenionych</span>}</span>
-                  {' '}<span className="meta" aria-hidden="true">{programmes.length}</span>
+                <h2 className="part">
+                  <Fold name={GROUP_PL[group]} order={group === 'ciagly' || group === 'nieznany' ? 'od najlepszych' : undefined}
+                        rows={programmes} folding={folding} open={route.key} />
                 </h2>
-                {programmes.map((row) => (
+                {!folding.isFolded(GROUP_PL[group]) && programmes.map((row) => (
                   <ProgrammeTile key={row.key} row={row} today={today} current={wide && row.key === route.key} saving={saving(row.key)}
                                  onOpen={() => open(row.key)} />
                 ))}

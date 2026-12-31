@@ -44,9 +44,9 @@ one letter.
 
 ## Size and space
 
-Controls 28 px, bars 44, rows 44 (30 on Terminy and 36 in W toku, where one line is enough). On a phone 38, 48 and 54; on a
-tablet or a touch laptop 36, 50 and 50. Radius 6 px for what is pressed, 10 for what floats. A line separates, a shadow only
-lifts what lies over something else (panel, window, message).
+Controls 28 px, bars 44, rows 44 (30 on Terminy and 36 in W toku, where one line is enough), the heading of a part of a list 32.
+On a phone 38, 48, 54 and 38; on a tablet or a touch laptop 36, 50, 50 and 36. Radius 6 px for what is pressed, 10 for what
+floats. A line separates, a shadow only lifts what lies over something else (panel, window, message).
 
 | width | layout |
 |---|---|
@@ -77,11 +77,25 @@ the amount and the day the work has to start. A day more than 300 days away has 
 takes a second line instead of being cut: it is what one looks for there. What Claude turned down says why, not in what state it
 is: that would be the same in every row.
 
+## The parts of a list
+
+Every part of the queue, of Terminy and of W toku begins with a band across the whole list (`--band`): darker than anything
+beside it and with a gap above, so that the eye finds the next part at once. It names the part, counts what is in it, and says
+what the order goes by where the rows do not show it. *Po terminie* is red. In the queue the band stays on top while its rows
+go by under it.
+
+The band is also what folds its part away. The name and the count stay, and a line on its left says that the open programme is
+in there. A band stuck to the top stays there when its rows go, so that a second press takes it back; only at the very end of a
+list it comes down with it. The browser remembers what is folded away, for each list on its own. Whoever goes from programme to
+programme passes over it; when nothing else is left to decide on, the next part comes back by itself, and after the last one the
+topmost.
+
 ## Motion
 
 Motion only answers what a person did, never plays by itself, and never delays the next press. 100 ms for a state, 180 for a row
-closing the gap after a decision or a message, 260 for a panel or window. Only `transform`, `opacity` and colours move. With
-*reduce motion* set in the system everything happens at once. The one loop is the loading skeleton.
+closing the gap after a decision or a message, 260 for a panel or window. The rows of a part folded away are gone at once: they
+may have a long way to go. Only `transform`, `opacity` and colours move. With *reduce motion* set in the system everything happens
+at once. The one loop is the loading skeleton.
 
 ## Feedback
 

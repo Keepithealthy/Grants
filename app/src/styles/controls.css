@@ -115,6 +115,32 @@
     svg { width: 16px; height: 16px; }
   }
 
+  /* The heading of a part of a list. The arrow says that it can be folded away, and whether it is */
+  .fold {
+    --ground: var(--band);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: var(--part);
+    padding: 0 14px 0 10px;
+    border: 0;
+    background: var(--ground);
+    font-weight: 600;
+    text-align: left;
+    transition: background-color var(--fast);
+
+    svg { flex: none; width: 15px; height: 15px; transition: rotate var(--fast); }
+    span span { font-weight: 500; }
+    b { font-weight: 600; }
+
+    @media (hover: hover) { &:hover { background: color-mix(in srgb, var(--ground), var(--ink) 8%); } }
+    &:focus-visible { outline-offset: -2px; }
+    &[aria-expanded="false"] svg { rotate: -90deg; }
+    &[aria-current] { box-shadow: inset 3px 0 var(--accent-bright); }
+    .late & { --ground: var(--danger-soft); color: var(--danger); }
+  }
+
   input, select, textarea {
     width: 100%;
     height: var(--control);

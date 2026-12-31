@@ -98,7 +98,7 @@
   }
 
   /* Numbers that stand under one another, or change while somebody looks at them, are all of one width. */
-  :is(.row, .when, .day, .steps, .tabs, .menu, .group, .part) {
+  :is(.row, .when, .day, .steps, .tabs, .menu, .fold) {
     font-variant-numeric: tabular-nums;
   }
 

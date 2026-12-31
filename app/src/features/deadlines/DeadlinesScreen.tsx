@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import type { ItemRow } from '../../lib/contract';
 import { bar, months } from '../../lib/axis';
+import { useFolded } from '../../lib/folded';
 import { GROUP_PL, WAITING, byStart, deadlineLong, formatDay, groupOf, overdue, startText, toneOf } from '../../lib/queue';
 import { formatRoute } from '../../lib/route';
 import { ListCard } from '../card/ListCard';
 import { ProgrammeTile } from '../programmes/ProgrammeTile';
+import { Fold } from '../shell/Fold';
 import type { ScreenProps } from '../shell/screen';
 
 const LATE = 'Po terminie', TAKEN = 'W toku';
@@ -13,6 +15,7 @@ const LATE = 'Po terminie', TAKEN = 'W toku';
 export function DeadlinesScreen(props: ScreenProps) {
   const { rows, today, route, go } = props;
   const lines = months(today);
+  const folding = useFolded(`${route.project} terminy`);
   const byDay = (a: ItemRow, b: ItemRow) => (a.deadline_on ?? '').localeCompare(b.deadline_on ?? '') || byStart(today)(a, b);
 
   // Everything somebody still has to do something about. A filed application has no deadline any more, and that is fine.
@@ -31,6 +34,7 @@ export function DeadlinesScreen(props: ScreenProps) {
     ...(['ciagly', 'nieznany', 'zamkniete'] as const).map((group): [string, ItemRow[]] =>
       [GROUP_PL[group], rest.filter((r) => !r.deadline_on && groupOf(r, today) === group)]),
   ];
+  const all = [...parts, ...lists], keys = (some: typeof all) => some.flatMap(([, rows]) => rows.map((r) => r.key));
   const nothing = parts.every(([, some]) => some.length === 0);
   /** Applications come from a sheet that hardly ever has a deadline: without a word about them this would seem to be all. */
   const undated = rows.filter((r) => r.item_type === 'zgloszenie' && r.status === 'przygotowanie' && !r.deadline_on).length;
@@ -39,9 +43,9 @@ export function DeadlinesScreen(props: ScreenProps) {
     const more = name === TAKEN && undated > 0;
     return (some.length > 0 || more) && (
       <section key={name} aria-label={name}>
-        <h2 className={name === LATE ? 'part late' : 'part'}><span>{name}</span> <span className="meta" aria-hidden="true">{some.length || ''}</span></h2>
-        {content}
-        {more && <p className="undated"><a className="link" href={formatRoute({ project: route.project, view: 'w-toku', key: null })}>Bez terminu: {undated}</a></p>}
+        <h2 className={name === LATE ? 'part late' : 'part'}><Fold name={name} rows={some} folding={folding} open={route.key} /></h2>
+        {!folding.isFolded(name) && content}
+        {more && !folding.isFolded(name) && <p className="undated"><a className="link" href={formatRoute({ project: route.project, view: 'w-toku', key: null })}>Bez terminu: {undated}</a></p>}
       </section>
     );
   };
@@ -74,7 +78,7 @@ export function DeadlinesScreen(props: ScreenProps) {
           </div>
         )))}
       </div>
-      {route.key && <ListCard {...props} programme={route.key} order={[...parts, ...lists].flatMap(([, some]) => some.map((r) => r.key))} />}
+      {route.key && <ListCard {...props} programme={route.key} order={keys(all)} away={keys(all.filter(([name]) => folding.isFolded(name)))} />}
     </>
   );
 }

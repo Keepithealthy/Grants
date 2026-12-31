@@ -39,6 +39,8 @@ export async function queueNames(page: Page): Promise<string[]> {
   await expect(queueRows(page).first()).toBeVisible();
   return queueRows(page).locator('strong').allInnerTexts();
 }
+/** The programmes in one part of Terminy. */
+export const programmesIn = (page: Page, part: string): Locator => page.getByRole('region', { name: part }).locator('[data-key]');
 export const tab = (page: Page, name: string): Locator => page.getByRole('group', { name: 'Kolejka' }).getByRole('button', { name });
 /** A line of the card: what stands next to a field's name. */
 export const field = (page: Page, name: string): Locator =>

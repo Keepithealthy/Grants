@@ -50,6 +50,11 @@ zmienić każdy. Gdy rezygnujemy, wybierz przy etapie „Odpuszczamy" albo naci�
 Gdy termin minie, a wniosek jest nadal w przygotowaniu, program trafia na górę, a w menu przy „W toku" pojawia się czerwona
 liczba. Program z wynikiem znika stąd i jest w Programach, pod stanem „Zakończone".
 
+**Sekcje.** Decyzje, Terminy i W toku są podzielone na sekcje. Każda zaczyna się paskiem z nazwą i liczbą programów, a
+kliknięcie w pasek zwija ją albo rozwija. Przeglądarka to pamięta, osobno dla każdej listy. Przechodząc do następnego
+programu, omijasz zwinięte sekcje, a gdy w kolejce nie zostanie nic innego, następna rozwinie się sama. Zielona kreska po lewej
+stronie paska znaczy, że otwarty program jest w tej zwiniętej sekcji.
+
 **Programy.** Wszystkie programy i nasze zgłoszenia, z wyszukiwarką, także bez polskich liter. Gdy nic nie pasuje,
 aplikacja podpowiada, w jakim stanie jest to, czego szukasz. Na telefonie stan wybiera się z listy. Można zaznaczyć kilka
 i odrzucić je jednym powodem; przy więcej niż dwudziestu aplikacja prosi o drugie kliknięcie. „Cofnij" przywraca też

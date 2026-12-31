@@ -11,9 +11,9 @@ export function focusField(field: HTMLInputElement | null) {
 }
 export const focusSearch = () => focusField(document.querySelector<HTMLInputElement>('main [type="search"]'));
 
-/** The programme's place in the list behind the card, or the screen's heading when it is no longer there. */
+/** The programme's place in the list behind the card: its row, the heading it is folded away under, or else the screen's own. */
 export function focusRow(key: string | null) {
-  const row = key && document.querySelector<HTMLElement>(`main [data-key="${CSS.escape(key)}"]`);
+  const row = key && document.querySelector<HTMLElement>(`main :is([data-key="${CSS.escape(key)}"], [data-holds~="${CSS.escape(key)}"])`);
   if (row) row.focus();
   else focusHeading();
 }
